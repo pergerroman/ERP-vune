@@ -95,6 +95,8 @@
 .manual-dialog::backdrop { background: rgba(30, 30, 30, .35); }
 .time-actions button:hover { border-color: var(--vune-cyan); background: var(--vune-cyan); }
 .time-actions .material-symbols-outlined { font-size: 18px; }
+.metric-option[aria-pressed="true"] { border-color: var(--vune-ink); background: var(--vune-ink); color: var(--vune-cream); }
+.metric-option[aria-pressed="true"] > span:first-child { background: rgba(246, 243, 236, 0.14); }
 
 @media (max-width: 1023px) {
   :root { --sidebar-width: 76px; }

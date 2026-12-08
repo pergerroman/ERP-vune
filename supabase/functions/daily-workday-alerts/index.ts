@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 interface AlertPayload {
-  mode?: "morning_todo" | "eod_report";
+  mode?: "morning_todo" | "eod_report" | "eod_email_only";
   send_email?: boolean;
 }
 
@@ -88,12 +88,18 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: AlertPayload = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-    const mode = body.mode === "morning_todo" ? "morning_todo" : "eod_report";
-    const shouldSendEmail = body.send_email !== false && mode === "eod_report";
+    const mode: "morning_todo" | "eod_report" | "eod_email_only" =
+      body.mode === "morning_todo"
+        ? "morning_todo"
+        : body.mode === "eod_email_only"
+          ? "eod_email_only"
+          : "eod_report";
+    const shouldInsertNotification = mode !== "eod_email_only";
+    const shouldSendEmail = body.send_email !== false && (mode === "eod_report" || mode === "eod_email_only");
 
     let profilesQuery = adminClient
       .from("profiles")
-      .select("id, full_name, role, timezone, email_eod_enabled")
+      .select("id, user_code, full_name, role, timezone, email_eod_enabled")
       .in("role", ["admin", "designer"]);
     if (targetUserIds.length > 0) {
       profilesQuery = profilesQuery.in("id", targetUserIds);
@@ -110,7 +116,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: tasks } = await adminClient
         .from("tasks")
-        .select("id, name, project_id, start_date, due_date, status, dependency_type, dependency_note")
+        .select("id, task_code, name, project_id, start_date, due_date, status, dependency_type, dependency_note")
         .eq("assignee_id", profile.id)
         .neq("status", "done");
 
@@ -122,6 +128,7 @@ Deno.serve(async (req: Request) => {
       let payload: Record<string, unknown>;
       let title: string;
       let displayMode: "bell" | "both";
+      let openWithoutTime: typeof openTasks = [];
 
       if (mode === "morning_todo") {
         title = `Resumen de jornada · ${today}`;
@@ -155,7 +162,7 @@ Deno.serve(async (req: Request) => {
           if (entry.is_billable) billableSeconds += sec;
         }
 
-        const openWithoutTime = openTasks.filter(
+        openWithoutTime = openTasks.filter(
           (t) => (t.status === "in_progress" || t.status === "review") && !loggedTaskIds.has(t.id)
         );
 
@@ -172,36 +179,47 @@ Deno.serve(async (req: Request) => {
         };
       }
 
-      const { data: notif, error: notifErr } = await adminClient
-        .from("notifications")
-        .insert({
-          user_id: profile.id,
-          type: mode,
-          title,
-          payload_json: payload,
-          display_mode: displayMode,
-        })
-        .select("id")
-        .single();
-
-      if (notifErr) throw notifErr;
+      let notificationId: string | null = null;
+      if (shouldInsertNotification) {
+        const { data: notif, error: notifErr } = await adminClient
+          .from("notifications")
+          .insert({
+            user_id: profile.id,
+            type: mode === "morning_todo" ? "morning_todo" : "eod_report",
+            title,
+            payload_json: payload,
+            display_mode: displayMode,
+          })
+          .select("id")
+          .single();
+        if (notifErr) throw notifErr;
+        notificationId = notif.id;
+      }
 
       let emailStatus = "not_requested";
-      if (shouldSendEmail && profile.email_eod_enabled) {
-        if (!resendApiKey) {
+      if (shouldSendEmail) {
+        if (!profile.email_eod_enabled) {
+          emailStatus = "disabled_by_user";
+        } else if (!resendApiKey) {
           emailStatus = "skipped_missing_resend_api_key";
         } else {
           const { data: authUser } = await adminClient.auth.admin.getUserById(profile.id);
           const toEmail = authUser?.user?.email;
           if (toEmail) {
+            const unloggedList = openWithoutTime.length
+              ? `<ul>${openWithoutTime.map((t) => `<li><code>${escapeHtml(t.task_code || "")}</code> ${escapeHtml(t.name)}</li>`).join("")}</ul>`
+              : `<p style="color:#4a502d;">Sin tareas abiertas sin tiempo registrado hoy.</p>`;
             const html = `
               <div style="font-family: Inter, sans-serif; background: #F6F3EC; padding: 24px; color: #1E1E1E;">
-                <div style="max-width: 560px; margin: 0 auto; background: #FFFFFF; border: 1px solid rgba(91,51,33,0.12); border-radius: 16px; padding: 24px;">
+                <div style="max-width: 580px; margin: 0 auto; background: #FFFFFF; border: 1px solid rgba(91,51,33,0.12); border-radius: 16px; padding: 28px;">
                   <h1 style="margin: 0 0 8px; font-size: 22px;">${escapeHtml(title)}</h1>
-                  <p style="margin: 0 0 16px; color: rgba(30,30,30,0.72);">Hola ${escapeHtml(profile.full_name || "equipo")}, este es tu resumen automático del ERP Estudio Vuné.</p>
+                  <p style="margin: 0 0 16px; color: rgba(30,30,30,0.72);">Hola ${escapeHtml(profile.full_name || "equipo")} (${escapeHtml(profile.user_code || "")}), este es tu reporte diario de cierre de ERP Estudio Vuné.</p>
                   <p><strong>Horas registradas hoy:</strong> ${payload.hours_logged_today} h (${payload.billable_hours_today} h facturables)</p>
                   <p><strong>Cronómetro activo:</strong> ${payload.has_running_timer ? "Sí — recordá detenerlo" : "No"}</p>
                   <p><strong>Tareas vencidas abiertas:</strong> ${overdueTasks.length}</p>
+                  <h3 style="margin-top: 18px; font-size: 14px;">Tareas en curso sin tiempo cargado hoy</h3>
+                  ${unloggedList}
+                  <p style="margin-top: 20px; font-size: 12px; color: rgba(30,30,30,0.55);">Podés desactivar este correo desde Perfil en el ERP.</p>
                 </div>
               </div>`;
             const res = await fetch("https://api.resend.com/emails", {
@@ -226,7 +244,7 @@ Deno.serve(async (req: Request) => {
 
       results.push({
         user_id: profile.id,
-        notification_id: notif.id,
+        notification_id: notificationId,
         mode,
         email_status: emailStatus,
       });

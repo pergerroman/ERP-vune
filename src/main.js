@@ -101,7 +101,7 @@ function render() {
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
   else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, demoMode });
-  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: workspace ?? {}, ...auditFilters });
+  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio(pageProps);
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
@@ -160,6 +160,10 @@ function render() {
   } else if (route === 'clientes') {
     bindClientes({
       clients: workspace?.clients ?? [],
+      projects: workspace?.projects ?? [],
+      tasks: workspace?.tasks ?? [],
+      timeEntries: workspace?.timeEntries ?? [],
+      prospects: workspace?.prospects ?? [],
       showProspects,
       onProspectsToggle: (next) => { showProspects = next; render(); },
       onCreateClient: async (input) => { await createClient(input); await refreshWorkspace(); render(); },
@@ -210,6 +214,8 @@ function render() {
     } });
   } else if (route === 'configuracion') {
     bindConfiguracion({
+      templates: workspace?.projectTemplates ?? [],
+      data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes },
       onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
