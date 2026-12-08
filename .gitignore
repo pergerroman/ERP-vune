@@ -1,0 +1,13 @@
+# Dependencias y build
+node_modules/
+dist/
+.vercel/
+
+# Variables de entorno locales (nunca subir credenciales)
+.env
+.env.local
+.env.*.local
+
+# Sistema operativo y editores
+.DS_Store
+*.log

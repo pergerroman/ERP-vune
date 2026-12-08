@@ -1,0 +1,7 @@
+interface:
+  display_name: "Identidad Vuné"
+  short_description: "Aplica la identidad integral del estudio Vuné"
+  icon_small: "./assets/logos/favicon.svg"
+  icon_large: "./assets/logos/vune-logo.svg"
+  brand_color: "#32C8E1"
+  default_prompt: "Usá $vune-identity para crear esta pieza con la identidad, voz y criterio visual de Vuné."

@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+
+<html lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Calendario — ERP Estudio Vuné</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#c4c7c7",
+            "tertiary": "#030400",
+            "on-secondary-fixed-variant": "#004e5a",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#444748",
+            "primary-fixed-dim": "#c8c6c5",
+            "primary-fixed": "#e5e2e1",
+            "surface-container-highest": "#e5e2db",
+            "on-surface": "#1c1c18",
+            "surface": "#fcf9f2",
+            "on-tertiary-fixed": "#191e00",
+            "on-tertiary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-tint": "#5f5e5e",
+            "primary-container": "#1e1e1e",
+            "surface-container": "#f1eee7",
+            "inverse-primary": "#c8c6c5",
+            "on-primary-container": "#878585",
+            "inverse-on-surface": "#f3f0e9",
+            "tertiary-container": "#1b2000",
+            "secondary": "#006877",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#838a59",
+            "secondary-fixed-dim": "#4ad8f1",
+            "tertiary-fixed-dim": "#c4cb95",
+            "on-secondary-fixed": "#001f25",
+            "primary": "#040505",
+            "surface-bright": "#fcf9f2",
+            "secondary-container": "#5ee6ff",
+            "tertiary-fixed": "#e0e7af",
+            "surface-dim": "#dcdad3",
+            "surface-container-low": "#f6f3ec",
+            "on-primary-fixed-variant": "#474746",
+            "inverse-surface": "#31312c",
+            "on-background": "#1c1c18",
+            "background": "#fcf9f2",
+            "surface-container-high": "#ebe8e1",
+            "on-tertiary-fixed-variant": "#444a20",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#a3eeff",
+            "surface-variant": "#e5e2db",
+            "on-secondary-container": "#006573",
+            "on-primary-fixed": "#1b1b1c",
+            "error": "#ba1a1a",
+            "outline": "#747878",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "mono-lg": ["JetBrains Mono"],
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg-mobile": ["Averia Gruesa Libre"],
+            "headline-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "title-lg": ["Inter"],
+            "headline-lg": ["Averia Gruesa Libre"],
+            "body-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "mono-lg": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface antialiased">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest dark:bg-primary-container border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-6">
+<a class="font-headline-lg text-headline-lg text-primary dark:text-on-primary leading-none tracking-tight" href="#">Vuné</a>
+<span class="h-4 w-px bg-outline-variant"></span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">Martes 8 Dic 2026</span>
+<div class="relative">
+<select aria-label="Filtrar por cliente" class="font-label-lg text-label-lg text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg pl-3 pr-8 py-1.5 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary cursor-pointer">
+<option>Todos los clientes</option>
+<option>Casa Nube</option>
+<option>Estudio Sur</option>
+<option>Café Tostado</option>
+<option>Bodega Alta</option>
+</select>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<!-- Active Timer -->
+<div class="flex items-center gap-2.5 bg-surface-container-low border border-outline-variant rounded-full pl-2.5 pr-3.5 py-1">
+<button class="w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center active:scale-95 transition-all duration-150" id="timer-toggle" title="Pausar/Reanudar cronómetro" type="button">
+<span class="material-symbols-outlined text-base" data-icon="play_arrow">play_arrow</span>
+</button>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium" id="timer-display">01:24:15</span>
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span>
+</div>
+<!-- Primary Action -->
+<button class="font-label-lg text-label-lg bg-primary-container text-on-primary rounded-full px-4 py-1.5 hover:opacity-90 active:scale-95 transition-all duration-150" type="button">
+        + Nueva tarea
+      </button>
+<!-- Notifications -->
+<button aria-label="Notificaciones" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 relative" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<!-- User Avatar -->
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold" title="Avatar de usuario de Estudio Vuné">
+        RV
+      </div>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low dark:bg-primary-container border-r border-outline-variant dark:border-outline">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="px-3 pt-1">
+<div class="font-title-md text-title-md text-primary dark:text-on-primary">Estudio Vuné</div>
+<div class="font-label-md text-label-md text-on-surface-variant">ERP Interno</div>
+</div>
+<!-- Main Navigation -->
+<nav aria-label="Navegación principal" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="schedule">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="folder">folder</span>
+<span>Proyectos</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 pr-3 rounded-r-lg font-label-lg text-label-lg text-primary dark:text-on-primary font-semibold border-l-2 border-primary dark:border-on-primary pl-3 bg-surface-container/60 hover:bg-surface-container dark:hover:bg-inverse-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Clientes</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="request_quote">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+</nav>
+</div>
+<!-- Footer Navigation -->
+<nav aria-label="Configuración de cuenta" class="flex flex-col gap-1 pt-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span>Perfil</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Configuración</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="ml-60 pt-14 min-h-screen bg-surface-container-low">
+<div class="max-w-[1200px] mx-auto px-6 py-6 flex flex-col gap-6">
+<!-- Page Header -->
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-6">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Calendario</h1>
+<!-- Month Navigation -->
+<div class="flex items-center gap-2 bg-surface-container-lowest border border-outline-variant rounded-full px-2 py-1">
+<button aria-label="Mes anterior" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="chevron_left">chevron_left</span>
+</button>
+<span class="font-title-md text-title-md text-on-surface px-2 min-w-[124px] text-center">Diciembre 2026</span>
+<button aria-label="Mes siguiente" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+<button class="font-label-lg text-label-lg bg-surface-container-lowest text-on-surface border border-outline-variant rounded-full px-3.5 py-1.5 hover:bg-surface-container transition-colors" type="button">
+            Hoy
+          </button>
+</div>
+<!-- Filters & Primary Action -->
+<div class="flex items-center gap-3">
+<!-- Responsible Filter Pills -->
+<div aria-label="Filtrar por responsable" class="flex items-center bg-surface-container-lowest border border-outline-variant rounded-full p-0.5" role="group">
+<button class="filter-pill font-label-md text-label-md px-3 py-1 rounded-full bg-primary-container text-on-primary transition-colors" data-filter="todos" type="button">Todos</button>
+<button class="filter-pill font-label-md text-label-md px-3 py-1 rounded-full text-on-surface-variant hover:text-on-surface transition-colors" data-filter="roman" type="button">Román</button>
+<button class="filter-pill font-label-md text-label-md px-3 py-1 rounded-full text-on-surface-variant hover:text-on-surface transition-colors" data-filter="luana" type="button">Luana</button>
+</div>
+<!-- Project Selector -->
+<select aria-label="Filtrar por proyecto" class="font-label-lg text-label-lg text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg pl-3 pr-8 py-1.5 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary cursor-pointer">
+<option>Todos los proyectos</option>
+<option>Identidad Casa Nube</option>
+<option>Web Editorial</option>
+<option>Packaging 250g</option>
+<option>Manual de Marca</option>
+</select>
+<!-- Primary CTA -->
+<button class="font-label-lg text-label-lg bg-primary-container text-on-primary rounded-full px-4 py-2 hover:opacity-90 active:scale-95 transition-all duration-150" type="button">
+            + Nuevo hito
+          </button>
+</div>
+</div>
+<!-- Main Calendar Grid Panel -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<!-- Days of Week Header -->
+<div class="grid grid-cols-7 border-b border-outline-variant bg-surface-container-lowest">
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lunes</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant">Martes</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant">Miércoles</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant">Jueves</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant">Viernes</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant bg-surface">Sábado</div>
+<div class="py-2.5 px-3 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider border-l border-outline-variant bg-surface">Domingo</div>
+</div>
+<!-- Calendar Weeks (December 2026: starts on Tuesday 1) -->
+<div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
+<!-- Nov 30 -->
+<div class="min-h-[108px] p-2.5 bg-surface-container-low/50">
+<span class="font-mono-md text-mono-md text-outline">30</span>
+</div>
+<!-- Dec 1 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">1</span>
+</div>
+<!-- Dec 2 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">2</span>
+<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Kickoff Web Editorial">
+              Kickoff Web Editorial
+            </div>
+</div>
+<!-- Dec 3 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">3</span>
+</div>
+<!-- Dec 4 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">4</span>
+<div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Feedback Estudio Sur">
+              Feedback Estudio Sur
+            </div>
+</div>
+<!-- Dec 5 (Sat) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">5</span>
+</div>
+<!-- Dec 6 (Sun) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">6</span>
+</div>
+</div>
+<!-- Week 2 -->
+<div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
+<!-- Dec 7 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">7</span>
+<div class="px-2 py-1 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm truncate" title="Ajustes Packaging 250g">
+              Ajustes Packaging
+            </div>
+</div>
+<!-- Dec 8 (TODAY) -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 bg-surface-container-low/30">
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-container text-on-primary font-mono-md text-mono-md font-medium">8</span>
+<span class="font-label-sm text-label-sm text-secondary">Hoy</span>
+</div>
+<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Revisión interna Vuné">
+              Revisión interna
+            </div>
+</div>
+<!-- Dec 9 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">9</span>
+</div>
+<!-- Dec 10 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">10</span>
+<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Entrega Casa Nube">
+              Entrega Casa Nube
+            </div>
+</div>
+<!-- Dec 11 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">11</span>
+</div>
+<!-- Dec 12 (Sat) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">12</span>
+</div>
+<!-- Dec 13 (Sun) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">13</span>
+</div>
+</div>
+<!-- Week 3 -->
+<div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
+<!-- Dec 14 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">14</span>
+</div>
+<!-- Dec 15 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">15</span>
+<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Cierre Café Tostado">
+              Cierre Café Tostado
+            </div>
+</div>
+<!-- Dec 16 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">16</span>
+</div>
+<!-- Dec 17 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">17</span>
+</div>
+<!-- Dec 18 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">18</span>
+<div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Revisión Bodega Alta">
+              Revisión Bodega Alta
+            </div>
+</div>
+<!-- Dec 19 (Sat) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">19</span>
+</div>
+<!-- Dec 20 (Sun) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">20</span>
+</div>
+</div>
+<!-- Week 4 -->
+<div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
+<!-- Dec 21 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">21</span>
+</div>
+<!-- Dec 22 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">22</span>
+<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Entrega Manual de Marca">
+              Entrega Manual
+            </div>
+</div>
+<!-- Dec 23 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">23</span>
+</div>
+<!-- Dec 24 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">24</span>
+</div>
+<!-- Dec 25 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">25</span>
+</div>
+<!-- Dec 26 (Sat) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">26</span>
+</div>
+<!-- Dec 27 (Sun) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-on-surface-variant">27</span>
+</div>
+</div>
+<!-- Week 5 -->
+<div class="grid grid-cols-7 divide-x divide-outline-variant">
+<!-- Dec 28 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">28</span>
+</div>
+<!-- Dec 29 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">29</span>
+</div>
+<!-- Dec 30 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">30</span>
+<div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Cierre anual clientes">
+              Cierre anual
+            </div>
+</div>
+<!-- Dec 31 -->
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<span class="font-mono-md text-mono-md text-on-surface-variant">31</span>
+</div>
+<!-- Jan 1 -->
+<div class="min-h-[108px] p-2.5 bg-surface-container-low/50">
+<span class="font-mono-md text-mono-md text-outline">1</span>
+</div>
+<!-- Jan 2 (Sat) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-outline">2</span>
+</div>
+<!-- Jan 3 (Sun) -->
+<div class="min-h-[108px] p-2.5 bg-surface">
+<span class="font-mono-md text-mono-md text-outline">3</span>
+</div>
+</div>
+</section>
+<!-- Bottom 2-Column Panels -->
+<div class="grid grid-cols-2 gap-6">
+<!-- Panel 1: Entregas del mes -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h2 class="font-title-lg text-title-lg text-on-surface">Entregas del mes</h2>
+<span class="font-label-md text-label-md text-on-surface-variant">4 entregas</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-16">10 Dic</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Identidad Casa Nube</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Casa Nube</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">Al día</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-16">04 Dic</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Web Editorial</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Estudio Sur</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">Dep. cliente</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-16">15 Dic</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Packaging 250g</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Café Tostado</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm">Urgente</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-16">22 Dic</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Manual de Marca</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Bodega Alta</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">Al día</span>
+</div>
+</div>
+</section>
+<!-- Panel 2: Eventos y reuniones del mes -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h2 class="font-title-lg text-title-lg text-on-surface">Eventos y reuniones del mes</h2>
+<span class="font-label-md text-label-md text-on-surface-variant">4 eventos</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-24">08 Dic · 10:00</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Revisión interna Vuné</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Estudio Vuné</div>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">Román, Luana</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-24">10 Dic · 15:30</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Presentación identidad</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Casa Nube</div>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">Román</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-24">18 Dic · 11:00</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Revisión Bodega Alta</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Bodega Alta</div>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">Luana</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums w-24">30 Dic · 16:00</span>
+<div>
+<div class="font-body-md text-body-md text-on-surface font-medium">Cierre anual clientes</div>
+<div class="font-label-md text-label-md text-on-surface-variant">Estudio Sur</div>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">Román, Luana</span>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+<script>
+    // Filter pills interaction
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach(b => {
+          b.classList.remove('bg-primary-container', 'text-on-primary');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-primary-container', 'text-on-primary');
+        btn.classList.remove('text-on-surface-variant');
+      });
+    });
+
+    // Simple timer tick
+    let seconds = 1 * 3600 + 24 * 60 + 15;
+    let running = true;
+    const display = document.getElementById('timer-display');
+    const toggle = document.getElementById('timer-toggle');
+
+    setInterval(() => {
+      if (!running) return;
+      seconds++;
+      const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      display.textContent = `${h}:${m}:${s}`;
+    }, 1000);
+
+    toggle.addEventListener('click', () => {
+      running = !running;
+    });
+  </script>
+</body></html>

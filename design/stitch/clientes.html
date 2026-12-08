@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Clientes — ERP Estudio Vuné</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#444a20",
+            "inverse-primary": "#c8c6c5",
+            "on-tertiary-fixed": "#191e00",
+            "on-secondary-container": "#006573",
+            "on-surface-variant": "#444748",
+            "on-background": "#1c1c18",
+            "surface-container-low": "#f6f3ec",
+            "primary-container": "#1e1e1e",
+            "surface-dim": "#dcdad3",
+            "surface-variant": "#e5e2db",
+            "error-container": "#ffdad6",
+            "background": "#fcf9f2",
+            "inverse-surface": "#31312c",
+            "secondary-fixed-dim": "#4ad8f1",
+            "outline-variant": "#c4c7c7",
+            "secondary-container": "#5ee6ff",
+            "on-primary-container": "#878585",
+            "error": "#ba1a1a",
+            "surface-container-high": "#ebe8e1",
+            "surface-container-lowest": "#ffffff",
+            "surface-tint": "#5f5e5e",
+            "on-primary-fixed": "#1b1b1c",
+            "surface": "#fcf9f2",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#001f25",
+            "surface-bright": "#fcf9f2",
+            "secondary": "#006877",
+            "on-primary": "#ffffff",
+            "surface-container-highest": "#e5e2db",
+            "primary-fixed": "#e5e2e1",
+            "on-primary-fixed-variant": "#474746",
+            "on-secondary-fixed-variant": "#004e5a",
+            "tertiary": "#030400",
+            "on-tertiary-container": "#838a59",
+            "outline": "#747878",
+            "on-surface": "#1c1c18",
+            "inverse-on-surface": "#f3f0e9",
+            "surface-container": "#f1eee7",
+            "secondary-fixed": "#a3eeff",
+            "tertiary-container": "#1b2000",
+            "tertiary-fixed": "#e0e7af",
+            "tertiary-fixed-dim": "#c4cb95",
+            "on-error": "#ffffff",
+            "primary": "#040505",
+            "primary-fixed-dim": "#c8c6c5",
+            "on-error-container": "#93000a",
+            "on-tertiary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "body-md": ["Inter"],
+            "title-lg": ["Inter"],
+            "headline-lg": ["Averia Gruesa Libre"],
+            "mono-lg": ["JetBrains Mono"],
+            "headline-lg-mobile": ["Averia Gruesa Libre"],
+            "label-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "title-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "title-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "mono-lg": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest dark:bg-primary-container border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-6">
+<a class="font-headline-lg text-headline-lg text-primary dark:text-on-primary tracking-tight leading-none flex items-center" href="#">
+        Vuné
+      </a>
+<div class="h-4 w-px bg-outline-variant/60 hidden sm:block"></div>
+<span class="font-label-lg text-label-lg text-on-surface-variant hidden sm:inline-block">
+        Martes 8 Dic 2026
+      </span>
+<div class="hidden md:flex items-center">
+<div class="relative">
+<select aria-label="Selector de cliente" class="appearance-none bg-surface-container-low border border-outline-variant rounded-[10px] pl-3 pr-8 py-1.5 font-label-lg text-label-lg text-on-surface focus:outline-none focus:border-secondary-fixed-dim focus:ring-1 focus:ring-secondary-fixed-dim cursor-pointer transition-colors">
+<option value="all">Todos los clientes</option>
+<option value="cn">Casa Nube</option>
+<option value="es">Estudio Sur</option>
+<option value="ct">Café Tostado</option>
+<option value="ba">Bodega Alta</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant" style="font-size: 18px;">expand_more</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<!-- Cronómetro activo -->
+<div class="hidden lg:flex items-center gap-2.5 bg-surface-container-low border border-outline-variant rounded-full pl-3 pr-2 py-1">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim animate-pulse"></span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium" id="top-timer">01:24:08</span>
+<button aria-label="Pausar o iniciar cronómetro" class="w-7 h-7 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-secondary hover:bg-surface-container active:scale-95 transition-all duration-150" id="timer-toggle" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<!-- Botón primario + Nueva tarea -->
+<button class="rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg px-4 py-1.5 hover:bg-inverse-surface active:scale-95 transition-all duration-150" type="button">
+        + Nueva tarea
+      </button>
+<!-- Icono de alertas -->
+<button aria-label="Notificaciones" class="relative w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<!-- Avatar RV -->
+<button class="w-8 h-8 rounded-full bg-primary-container text-surface-container-low font-label-md text-label-md flex items-center justify-center border border-outline-variant active:scale-95 transition-all duration-150" title="Avatar de usuario de Estudio Vuné" type="button">
+        RV
+      </button>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low dark:bg-primary-container border-r border-outline-variant dark:border-outline">
+<div class="flex flex-col gap-6">
+<!-- Header del Sidebar -->
+<div class="px-3 pt-1">
+<div class="font-title-md text-title-md text-on-surface">Estudio Vuné</div>
+<div class="font-label-md text-label-md text-on-surface-variant">ERP Interno</div>
+</div>
+<!-- Navegación principal -->
+<nav aria-label="Navegación principal" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="schedule">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="folder">folder</span>
+<span>Proyectos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 pr-3 rounded-r-lg font-label-lg text-label-lg text-primary dark:text-on-primary font-semibold border-l-2 border-primary dark:border-on-primary pl-3 bg-surface-container/60 hover:bg-surface-container dark:hover:bg-inverse-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group" data-weight="fill" style="font-variation-settings: 'FILL' 1;">group</span>
+<span>Clientes</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="request_quote">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+</nav>
+</div>
+<!-- Footer del Sidebar -->
+<div class="flex flex-col gap-1 pt-4 border-t border-outline-variant/60">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span>Perfil</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Configuración</span>
+</a>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="ml-60 pt-14 min-h-screen">
+<div class="max-w-[1200px] mx-auto px-6 py-8 flex flex-col gap-6">
+<!-- Encabezado -->
+<div class="flex items-center justify-between">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Clientes</h1>
+<button class="rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg px-5 py-2.5 hover:bg-inverse-surface active:scale-95 transition-all duration-150" type="button">
+          + Nuevo cliente
+        </button>
+</div>
+<!-- Fila superior de 3 KPI cards -->
+<section aria-label="Resumen de clientes" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col gap-1.5">
+<span class="font-label-md text-label-md text-on-surface-variant">Cuentas activas</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">4 clientes · 2 prospectos</span>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col gap-1.5">
+<span class="font-label-md text-label-md text-on-surface-variant">Horas acumuladas mes</span>
+<span class="font-mono-lg text-mono-lg text-on-surface tabular-nums">86:20 h</span>
+</div>
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col gap-1.5">
+<span class="font-label-md text-label-md text-on-surface-variant">Proyectos asociados</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">7 proyectos</span>
+</div>
+</section>
+<!-- Controles de filtrado -->
+<section aria-label="Filtros de clientes" class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-3 flex-1">
+<!-- Barra de búsqueda -->
+<div class="relative w-full sm:w-80">
+<span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" style="font-size: 18px;">search</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-[10px] pl-9 pr-3 py-2 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-secondary-fixed-dim focus:ring-1 focus:ring-secondary-fixed-dim transition-colors" id="client-search" placeholder="Buscar cliente, CUIT o abreviatura..." type="text"/>
+</div>
+<!-- Filtro por rubro -->
+<div aria-label="Filtrar por rubro" class="flex items-center gap-1.5 flex-wrap" role="group">
+<button class="rubro-filter rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-primary-container text-surface-container-low border border-primary-container transition-colors" data-rubro="Todos" type="button">
+              Todos
+            </button>
+<button class="rubro-filter rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors" data-rubro="Arquitectura" type="button">
+              Arquitectura
+            </button>
+<button class="rubro-filter rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors" data-rubro="Editorial" type="button">
+              Editorial
+            </button>
+<button class="rubro-filter rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors" data-rubro="Gastronomía" type="button">
+              Gastronomía
+            </button>
+<button class="rubro-filter rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors" data-rubro="Vitivinícola" type="button">
+              Vitivinícola
+            </button>
+</div>
+</div>
+<!-- Pestaña secundaria discreta -->
+<button class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface underline underline-offset-4 decoration-outline-variant transition-colors" type="button">
+          Prospectos / Clientes rápidos
+        </button>
+</section>
+<!-- Panel blanco con tabla limpia de clientes -->
+<section aria-label="Listado de clientes" class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/50">
+<th class="py-3.5 px-6 font-label-md text-label-md text-on-surface-variant" scope="col">Cliente</th>
+<th class="py-3.5 px-4 font-label-md text-label-md text-on-surface-variant" scope="col">Rubro</th>
+<th class="py-3.5 px-4 font-label-md text-label-md text-on-surface-variant" scope="col">Proyectos activos</th>
+<th class="py-3.5 px-4 font-label-md text-label-md text-on-surface-variant" scope="col">Tareas abiertas</th>
+<th class="py-3.5 px-4 font-label-md text-label-md text-on-surface-variant" scope="col">Tiempo total invertido</th>
+<th class="py-3.5 px-4 font-label-md text-label-md text-on-surface-variant" scope="col">Estado</th>
+<th class="py-3.5 px-6 font-label-md text-label-md text-on-surface-variant text-right" scope="col">Acciones</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant" id="clients-table-body">
+<!-- Fila 1: Casa Nube -->
+<tr class="client-row hover:bg-surface-container-low/60 transition-colors" data-badge="CN" data-cuit="30-71548291-4" data-name="Casa Nube" data-rubro="Arquitectura">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center font-label-sm text-label-sm text-on-surface shrink-0">CN</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Casa Nube</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CUIT 30-71548291-4</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Arquitectura</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">2 proyectos</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">6 tareas</td>
+<td class="py-4 px-4 font-mono-md text-mono-md text-on-surface tabular-nums">34:15 h</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant px-2.5 py-0.5 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+                    Activo
+                  </span>
+</td>
+<td class="py-4 px-6 text-right">
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" href="#">Ver ficha / Config.</a>
+</td>
+</tr>
+<!-- Fila 2: Estudio Sur -->
+<tr class="client-row hover:bg-surface-container-low/60 transition-colors" data-badge="ES" data-cuit="30-71892345-8" data-name="Estudio Sur" data-rubro="Editorial">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center font-label-sm text-label-sm text-on-surface shrink-0">ES</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Estudio Sur</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CUIT 30-71892345-8</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Editorial</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">2 proyectos</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">8 tareas</td>
+<td class="py-4 px-4 font-mono-md text-mono-md text-on-surface tabular-nums">28:40 h</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant px-2.5 py-0.5 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+                    Activo
+                  </span>
+</td>
+<td class="py-4 px-6 text-right">
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" href="#">Ver ficha / Config.</a>
+</td>
+</tr>
+<!-- Fila 3: Café Tostado -->
+<tr class="client-row hover:bg-surface-container-low/60 transition-colors" data-badge="CT" data-cuit="30-71620419-2" data-name="Café Tostado" data-rubro="Gastronomía">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center font-label-sm text-label-sm text-on-surface shrink-0">CT</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Café Tostado</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CUIT 30-71620419-2</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Gastronomía</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">2 proyectos</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">3 tareas</td>
+<td class="py-4 px-4 font-mono-md text-mono-md text-on-surface tabular-nums">15:50 h</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant px-2.5 py-0.5 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+                    Activo
+                  </span>
+</td>
+<td class="py-4 px-6 text-right">
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" href="#">Ver ficha / Config.</a>
+</td>
+</tr>
+<!-- Fila 4: Bodega Alta -->
+<tr class="client-row hover:bg-surface-container-low/60 transition-colors" data-badge="BA" data-cuit="30-71409876-5" data-name="Bodega Alta" data-rubro="Vitivinícola">
+<td class="py-4 px-6">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center font-label-sm text-label-sm text-on-surface shrink-0">BA</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Bodega Alta</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CUIT 30-71409876-5</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Vitivinícola</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">1 proyecto</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">3 tareas</td>
+<td class="py-4 px-4 font-mono-md text-mono-md text-on-surface tabular-nums">07:35 h</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center gap-1.5 rounded-full bg-tertiary-fixed/50 text-on-tertiary-fixed-variant px-2.5 py-0.5 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+                    Activo
+                  </span>
+</td>
+<td class="py-4 px-6 text-right">
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors" href="#">Ver ficha / Config.</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pie del panel de tabla -->
+<div class="px-6 py-4 border-t border-outline-variant bg-surface-container-low/30 flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant" id="table-count">Mostrando 4 de 4 clientes activos</span>
+<button class="rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg px-4 py-1.5 hover:bg-surface-container active:scale-95 transition-all duration-150" type="button">
+            + Nuevo cliente
+          </button>
+</div>
+</section>
+</div>
+</main>
+<script>
+    (function () {
+      const searchInput = document.getElementById('client-search');
+      const rubroButtons = document.querySelectorAll('.rubro-filter');
+      const rows = document.querySelectorAll('.client-row');
+      const countLabel = document.getElementById('table-count');
+      let activeRubro = 'Todos';
+
+      function filterRows() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let visibleCount = 0;
+
+        rows.forEach((row) => {
+          const name = row.dataset.name.toLowerCase();
+          const badge = row.dataset.badge.toLowerCase();
+          const cuit = row.dataset.cuit.toLowerCase();
+          const rubro = row.dataset.rubro;
+
+          const matchesSearch = !query || name.includes(query) || badge.includes(query) || cuit.includes(query);
+          const matchesRubro = activeRubro === 'Todos' || rubro === activeRubro;
+
+          if (matchesSearch && matchesRubro) {
+            row.style.display = '';
+            visibleCount++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+
+        countLabel.textContent = `Mostrando ${visibleCount} de ${rows.length} clientes activos`;
+      }
+
+      searchInput.addEventListener('input', filterRows);
+
+      rubroButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeRubro = btn.dataset.rubro;
+          rubroButtons.forEach((b) => {
+            b.classList.remove('bg-primary-container', 'text-surface-container-low', 'border-primary-container');
+            b.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant');
+          });
+          btn.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border-outline-variant');
+          btn.classList.add('bg-primary-container', 'text-surface-container-low', 'border-primary-container');
+          filterRows();
+        });
+      });
+
+      // Cronómetro simple en topbar
+      const timerEl = document.getElementById('top-timer');
+      const timerBtn = document.getElementById('timer-toggle');
+      let seconds = 1 * 3600 + 24 * 60 + 8;
+      let running = false;
+      let intervalId = null;
+
+      function formatTime(totalSec) {
+        const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      }
+
+      timerBtn.addEventListener('click', () => {
+        running = !running;
+        if (running) {
+          intervalId = setInterval(() => {
+            seconds++;
+            timerEl.textContent = formatTime(seconds);
+          }, 1000);
+        } else {
+          clearInterval(intervalId);
+        }
+      });
+    })();
+  </script>
+</body></html>

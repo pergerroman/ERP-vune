@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+
+<html lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Proyectos — ERP Estudio Vuné</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#004e5a",
+            "secondary-fixed-dim": "#4ad8f1",
+            "tertiary": "#030400",
+            "surface-container-highest": "#e5e2db",
+            "primary-fixed-dim": "#c8c6c5",
+            "on-tertiary-container": "#838a59",
+            "background": "#fcf9f2",
+            "on-secondary-container": "#006573",
+            "surface-tint": "#5f5e5e",
+            "surface-variant": "#e5e2db",
+            "inverse-surface": "#31312c",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#001f25",
+            "surface-container": "#f1eee7",
+            "error": "#ba1a1a",
+            "primary-container": "#1e1e1e",
+            "on-secondary": "#ffffff",
+            "on-background": "#1c1c18",
+            "on-tertiary-fixed": "#191e00",
+            "surface-container-high": "#ebe8e1",
+            "on-primary-fixed": "#1b1b1c",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f6f3ec",
+            "primary-fixed": "#e5e2e1",
+            "secondary-fixed": "#a3eeff",
+            "error-container": "#ffdad6",
+            "on-primary-container": "#878585",
+            "on-primary-fixed-variant": "#474746",
+            "inverse-on-surface": "#f3f0e9",
+            "outline": "#747878",
+            "on-primary": "#ffffff",
+            "on-surface-variant": "#444748",
+            "secondary-container": "#5ee6ff",
+            "surface-dim": "#dcdad3",
+            "tertiary-fixed": "#e0e7af",
+            "surface": "#fcf9f2",
+            "on-surface": "#1c1c18",
+            "on-tertiary": "#ffffff",
+            "tertiary-container": "#1b2000",
+            "on-tertiary-fixed-variant": "#444a20",
+            "secondary": "#006877",
+            "inverse-primary": "#c8c6c5",
+            "tertiary-fixed-dim": "#c4cb95",
+            "surface-bright": "#fcf9f2",
+            "outline-variant": "#c4c7c7",
+            "on-error": "#ffffff",
+            "primary": "#040505"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "title-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg-mobile": ["Averia Gruesa Libre"],
+            "mono-lg": ["JetBrains Mono"],
+            "title-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Averia Gruesa Libre"],
+            "label-lg": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "title-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "mono-lg": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-6">
+<a class="font-headline-lg text-headline-lg text-primary tracking-tight leading-none" href="#">Vuné</a>
+<span class="h-4 w-px bg-outline-variant hidden md:inline-block"></span>
+<span class="font-label-lg text-label-lg text-on-surface-variant hidden md:inline-block">Martes 8 Dic 2026</span>
+<div class="hidden lg:flex items-center">
+<select aria-label="Selector global de cliente" class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-1.5 pl-3 pr-8 focus:border-secondary focus:ring-1 focus:ring-secondary">
+<option value="all">Todos los clientes</option>
+<option value="Casa Nube">Casa Nube</option>
+<option value="Estudio Sur">Estudio Sur</option>
+<option value="Café Tostado">Café Tostado</option>
+<option value="Bodega Alta">Bodega Alta</option>
+</select>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg px-4 py-1.5 hover:bg-inverse-surface active:scale-95 transition-all duration-150" type="button">
+        + Nueva tarea
+      </button>
+<!-- Cronómetro activo -->
+<button class="flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1.5 hover:bg-surface-container active:scale-95 transition-all duration-150" id="timer-toggle" title="Cronómetro activo" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+<span class="material-symbols-outlined text-[18px] text-secondary" data-icon="play_arrow">play_arrow</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium" id="timer-display">01:24:15</span>
+</button>
+<!-- Notificaciones -->
+<button aria-label="Notificaciones" class="relative p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<!-- Avatar RV -->
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold select-none" title="Avatar de usuario de Estudio Vuné">
+        RV
+      </div>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low border-r border-outline-variant">
+<div>
+<div class="px-3 py-2 mb-4">
+<div class="font-title-md text-title-md text-primary">Estudio Vuné</div>
+<div class="font-label-md text-label-md text-on-surface-variant">ERP Interno</div>
+</div>
+<nav aria-label="Navegación principal" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="home">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="schedule">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 rounded-r-lg text-primary font-semibold border-l-2 border-primary pl-3 bg-surface-container/60 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="folder">folder</span>
+<span>Proyectos</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="calendar_today">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+<span>Clientes</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="request_quote">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="receipt_long">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+</nav>
+</div>
+<div class="flex flex-col gap-1 pt-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="person">person</span>
+<span>Perfil</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span>Configuración</span>
+</a>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="ml-60 pt-14 min-h-screen">
+<div class="max-w-[1200px] mx-auto p-6 space-y-6">
+<!-- Encabezado -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<h1 class="font-headline-lg text-headline-lg text-primary">Proyectos</h1>
+<button class="rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg px-5 py-2.5 hover:bg-inverse-surface active:scale-95 transition-all duration-150 self-start sm:self-auto" type="button">
+          + Nuevo proyecto
+        </button>
+</div>
+<!-- Fila superior de 3 KPI cards -->
+<section aria-label="Indicadores de proyectos" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 flex flex-col justify-between gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Proyectos activos</span>
+<div class="font-headline-sm text-headline-sm text-primary">4 en curso · 2 completados</div>
+</div>
+<div class="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 flex flex-col justify-between gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Horas consumidas</span>
+<div class="font-mono-lg text-mono-lg text-primary tabular-nums">128:40 h</div>
+</div>
+<div class="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 flex flex-col justify-between gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Desvío general</span>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-lg text-label-lg px-3 py-1">
+              +4% dentro de margen
+            </span>
+</div>
+</div>
+</section>
+<!-- Barra de herramientas -->
+<section aria-label="Filtros y búsqueda" class="flex flex-wrap items-center justify-between gap-3">
+<div class="relative flex-1 min-w-[240px] max-w-md">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full rounded-[10px] border border-outline-variant bg-surface-container-lowest pl-9 pr-4 py-2 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-secondary focus:ring-1 focus:ring-secondary" id="search-input" placeholder="Buscar proyecto o cliente..." type="text"/>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<select aria-label="Filtrar por Cliente" class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 pl-3 pr-8 focus:border-secondary focus:ring-1 focus:ring-secondary" id="filter-client">
+<option value="all">Cliente: Todos</option>
+<option value="Casa Nube">Casa Nube</option>
+<option value="Estudio Sur">Estudio Sur</option>
+<option value="Café Tostado">Café Tostado</option>
+<option value="Bodega Alta">Bodega Alta</option>
+</select>
+<select aria-label="Filtrar por Estado" class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 pl-3 pr-8 focus:border-secondary focus:ring-1 focus:ring-secondary" id="filter-status">
+<option value="all">Estado: Todos</option>
+<option value="Activo">Activo</option>
+<option value="Pausado">Pausado</option>
+<option value="Completado">Completado</option>
+</select>
+<select aria-label="Filtrar por Modalidad" class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 pl-3 pr-8 focus:border-secondary focus:ring-1 focus:ring-secondary" id="filter-modality">
+<option value="all">Modalidad: Todas</option>
+<option value="Valor hora">Valor hora</option>
+<option value="Valor fijo">Valor fijo</option>
+</select>
+</div>
+</section>
+<!-- Panel blanco con tabla limpia de proyectos -->
+<section class="rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/50">
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant">Proyecto</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant">Cliente</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant">Modalidad</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant">Tareas activas</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant">Avance</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant">Estado</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant text-right">Acciones</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant" id="projects-tbody">
+<!-- Fila 1 -->
+<tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Casa Nube" data-modality="Valor fijo" data-project="Identidad Casa Nube CN-ID" data-status="Activo">
+<td class="py-4 px-5">
+<div class="font-title-md text-title-md text-primary">Identidad Casa Nube</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CN-ID</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Casa Nube</td>
+<td class="py-4 px-4">
+<div class="flex flex-col items-start gap-1">
+<span class="inline-flex items-center rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm px-2.5 py-0.5 border border-outline-variant">Valor fijo</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">$ 1.850.000 ARS</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface tabular-nums">4 tareas</td>
+<td class="py-4 px-4">
+<div class="flex items-center gap-3 min-w-[140px]">
+<div class="flex-1 h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-on-tertiary-container" style="width: 78%;"></div>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">78%</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm px-2.5 py-1">Activo</span>
+</td>
+<td class="py-4 px-5 text-right">
+<div class="inline-flex items-center gap-2">
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Config.</button>
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-primary font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Abrir ficha</button>
+</div>
+</td>
+</tr>
+<!-- Fila 2 -->
+<tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Estudio Sur" data-modality="Valor hora" data-project="Web Editorial ES-WEB" data-status="Activo">
+<td class="py-4 px-5">
+<div class="font-title-md text-title-md text-primary">Web Editorial</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">ES-WEB</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Estudio Sur</td>
+<td class="py-4 px-4">
+<div class="flex flex-col items-start gap-1">
+<span class="inline-flex items-center rounded-full bg-secondary-fixed/50 text-on-secondary-fixed-variant font-label-sm text-label-sm px-2.5 py-0.5">Valor hora</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">$ 42.000 ARS/h</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface tabular-nums">6 tareas</td>
+<td class="py-4 px-4">
+<div class="flex items-center gap-3 min-w-[140px]">
+<div class="flex-1 h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-on-tertiary-container" style="width: 54%;"></div>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">54%</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm px-2.5 py-1">Activo</span>
+</td>
+<td class="py-4 px-5 text-right">
+<div class="inline-flex items-center gap-2">
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Config.</button>
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-primary font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Abrir ficha</button>
+</div>
+</td>
+</tr>
+<!-- Fila 3 -->
+<tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Café Tostado" data-modality="Valor fijo" data-project="Packaging 250g CT-PKG" data-status="Activo">
+<td class="py-4 px-5">
+<div class="font-title-md text-title-md text-primary">Packaging 250g</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CT-PKG</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Café Tostado</td>
+<td class="py-4 px-4">
+<div class="flex flex-col items-start gap-1">
+<span class="inline-flex items-center rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm px-2.5 py-0.5 border border-outline-variant">Valor fijo</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">$ 960.000 ARS</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface tabular-nums">2 tareas</td>
+<td class="py-4 px-4">
+<div class="flex items-center gap-3 min-w-[140px]">
+<div class="flex-1 h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-on-tertiary-container" style="width: 92%;"></div>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">92%</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm px-2.5 py-1">Activo</span>
+</td>
+<td class="py-4 px-5 text-right">
+<div class="inline-flex items-center gap-2">
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Config.</button>
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-primary font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Abrir ficha</button>
+</div>
+</td>
+</tr>
+<!-- Fila 4 -->
+<tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Bodega Alta" data-modality="Valor hora" data-project="Manual de Marca BA-MM" data-status="Pausado">
+<td class="py-4 px-5">
+<div class="font-title-md text-title-md text-primary">Manual de Marca</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">BA-MM</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Bodega Alta</td>
+<td class="py-4 px-4">
+<div class="flex flex-col items-start gap-1">
+<span class="inline-flex items-center rounded-full bg-secondary-fixed/50 text-on-secondary-fixed-variant font-label-sm text-label-sm px-2.5 py-0.5">Valor hora</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">$ 45.000 ARS/h</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface tabular-nums">3 tareas</td>
+<td class="py-4 px-4">
+<div class="flex items-center gap-3 min-w-[140px]">
+<div class="flex-1 h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-on-tertiary-container" style="width: 35%;"></div>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">35%</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm px-2.5 py-1">Pausado</span>
+</td>
+<td class="py-4 px-5 text-right">
+<div class="inline-flex items-center gap-2">
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Config.</button>
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-primary font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Abrir ficha</button>
+</div>
+</td>
+</tr>
+<!-- Fila 5 -->
+<tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Estudio Sur" data-modality="Valor fijo" data-project="Rediseño Catálogo ES-CAT" data-status="Completado">
+<td class="py-4 px-5">
+<div class="font-title-md text-title-md text-primary">Rediseño Catálogo</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">ES-CAT</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface">Estudio Sur</td>
+<td class="py-4 px-4">
+<div class="flex flex-col items-start gap-1">
+<span class="inline-flex items-center rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm px-2.5 py-0.5 border border-outline-variant">Valor fijo</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">$ 1.200.000 ARS</span>
+</div>
+</td>
+<td class="py-4 px-4 font-body-md text-body-md text-on-surface tabular-nums">0 tareas</td>
+<td class="py-4 px-4">
+<div class="flex items-center gap-3 min-w-[140px]">
+<div class="flex-1 h-2 rounded-full bg-surface-container-high overflow-hidden">
+<div class="h-full rounded-full bg-on-tertiary-container" style="width: 100%;"></div>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums">100%</span>
+</div>
+</td>
+<td class="py-4 px-4">
+<span class="inline-flex items-center rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm px-2.5 py-1">Completado</span>
+</td>
+<td class="py-4 px-5 text-right">
+<div class="inline-flex items-center gap-2">
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Config.</button>
+<button class="rounded-full border border-outline-variant bg-surface-container-lowest text-primary font-label-md text-label-md px-3 py-1 hover:bg-surface-container active:scale-95 transition-all" type="button">Abrir ficha</button>
+</div>
+</td>
+</tr>
+<!-- Fila final interactiva -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="py-3.5 px-5" colspan="7">
+<button class="w-full text-left font-label-lg text-label-lg text-on-surface-variant hover:text-primary flex items-center gap-2 transition-colors" type="button">
+<span>+ Nuevo proyecto</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+<script>
+    (function () {
+      const searchInput = document.getElementById('search-input');
+      const filterClient = document.getElementById('filter-client');
+      const filterStatus = document.getElementById('filter-status');
+      const filterModality = document.getElementById('filter-modality');
+      const rows = document.querySelectorAll('.project-row');
+
+      function applyFilters() {
+        const query = (searchInput.value || '').toLowerCase().trim();
+        const client = filterClient.value;
+        const status = filterStatus.value;
+        const modality = filterModality.value;
+
+        rows.forEach((row) => {
+          const rowProject = (row.dataset.project || '').toLowerCase();
+          const rowClient = row.dataset.client || '';
+          const rowStatus = row.dataset.status || '';
+          const rowModality = row.dataset.modality || '';
+
+          const matchesSearch = !query || rowProject.includes(query) || rowClient.toLowerCase().includes(query);
+          const matchesClient = client === 'all' || rowClient === client;
+          const matchesStatus = status === 'all' || rowStatus === status;
+          const matchesModality = modality === 'all' || rowModality === modality;
+
+          row.style.display = (matchesSearch && matchesClient && matchesStatus && matchesModality) ? '' : 'none';
+        });
+      }
+
+      searchInput.addEventListener('input', applyFilters);
+      filterClient.addEventListener('change', applyFilters);
+      filterStatus.addEventListener('change', applyFilters);
+      filterModality.addEventListener('change', applyFilters);
+
+      // Cronómetro activo interactivo
+      let seconds = 1 * 3600 + 24 * 60 + 15;
+      let running = true;
+      const timerDisplay = document.getElementById('timer-display');
+      const timerToggle = document.getElementById('timer-toggle');
+
+      function formatTime(totalSec) {
+        const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      }
+
+      setInterval(() => {
+        if (running) {
+          seconds += 1;
+          timerDisplay.textContent = formatTime(seconds);
+        }
+      }, 1000);
+
+      timerToggle.addEventListener('click', () => {
+        running = !running;
+      });
+    })();
+  </script>
+</body></html>

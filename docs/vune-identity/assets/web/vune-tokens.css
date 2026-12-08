@@ -1,0 +1,35 @@
+/* Vuné — base opcional. Integrar al sistema de tokens del proyecto destino. */
+@import url('https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&family=Inter:opsz,wght@14..32,300..900&display=swap');
+
+:root {
+  --vune-cyan: #32c8e1;
+  --vune-cream: #f6f3ec;
+  --vune-ink: #1e1e1e;
+  --vune-brown: #5b3321;
+  --vune-orange: #bc5727;
+  --vune-green: #979e6c;
+  --vune-burgundy: #a1315b;
+  --vune-pink: #efbdf9;
+  --vune-warm-white: #f7f7f4;
+  --vune-font-body: 'Inter', system-ui, sans-serif;
+  --vune-font-display: 'Averia Gruesa Libre', cursive;
+  --vune-radius-card: 30px;
+  --vune-radius-pill: 999px;
+  --vune-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --vune-duration-fast: 300ms;
+}
+
+.vune-dots {
+  background-color: var(--vune-cream);
+  background-image: radial-gradient(circle, rgb(91 51 33 / 15%) 1px, transparent 1.2px);
+  background-size: 10px 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

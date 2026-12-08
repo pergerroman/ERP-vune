@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+
+<html lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Presupuestos — ERP Estudio Vuné</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#e0e7af",
+            "surface-variant": "#e5e2db",
+            "surface-container": "#f1eee7",
+            "on-secondary-fixed-variant": "#004e5a",
+            "inverse-primary": "#c8c6c5",
+            "secondary-fixed": "#a3eeff",
+            "inverse-surface": "#31312c",
+            "outline": "#747878",
+            "outline-variant": "#c4c7c7",
+            "primary-fixed-dim": "#c8c6c5",
+            "surface-container-high": "#ebe8e1",
+            "tertiary-fixed-dim": "#c4cb95",
+            "primary-fixed": "#e5e2e1",
+            "on-primary-fixed": "#1b1b1c",
+            "tertiary": "#030400",
+            "on-surface-variant": "#444748",
+            "surface-dim": "#dcdad3",
+            "error-container": "#ffdad6",
+            "tertiary-container": "#1b2000",
+            "on-secondary-fixed": "#001f25",
+            "on-tertiary-fixed-variant": "#444a20",
+            "on-surface": "#1c1c18",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "secondary": "#006877",
+            "on-error": "#ffffff",
+            "primary": "#040505",
+            "secondary-fixed-dim": "#4ad8f1",
+            "surface-container-highest": "#e5e2db",
+            "primary-container": "#1e1e1e",
+            "on-primary": "#ffffff",
+            "surface": "#fcf9f2",
+            "on-primary-container": "#878585",
+            "surface-container-low": "#f6f3ec",
+            "surface-tint": "#5f5e5e",
+            "background": "#fcf9f2",
+            "on-primary-fixed-variant": "#474746",
+            "surface-bright": "#fcf9f2",
+            "on-secondary-container": "#006573",
+            "on-tertiary": "#ffffff",
+            "on-background": "#1c1c18",
+            "secondary-container": "#5ee6ff",
+            "on-tertiary-container": "#838a59",
+            "inverse-on-surface": "#f3f0e9",
+            "on-tertiary-fixed": "#191e00",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "mono-lg": ["JetBrains Mono"],
+            "title-lg": ["Inter"],
+            "headline-lg": ["Averia Gruesa Libre"],
+            "body-md": ["Inter"],
+            "title-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-md": ["Inter"],
+            "mono-md": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "headline-lg-mobile": ["Averia Gruesa Libre"]
+          },
+          "fontSize": {
+            "mono-lg": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "title-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest dark:bg-primary-container border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-6">
+<a class="font-headline-lg text-headline-lg text-primary dark:text-on-primary leading-none" href="#">Vuné</a>
+<span class="hidden md:inline-block h-4 w-px bg-outline-variant"></span>
+<span class="hidden md:inline-block font-label-lg text-label-lg text-on-surface-variant">Martes 8 Dic 2026</span>
+<div class="hidden lg:flex items-center">
+<select aria-label="Selector de cliente" class="rounded-full bg-surface-container-lowest border border-outline-variant px-3.5 py-1.5 font-label-lg text-label-lg text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary cursor-pointer">
+<option value="todos">Todos los clientes</option>
+<option value="casa-nube">Casa Nube</option>
+<option value="estudio-sur">Estudio Sur</option>
+<option value="cafe-tostado">Café Tostado</option>
+<option value="bodega-alta">Bodega Alta</option>
+</select>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="rounded-full bg-primary-container text-surface-container-low px-4 py-1.5 font-label-lg text-label-lg hover:bg-primary transition-all duration-150 active:scale-95" type="button">
+        + Nueva tarea
+      </button>
+<!-- Cronómetro activo -->
+<div class="flex items-center gap-2 rounded-full bg-surface-container-low border border-outline-variant px-3 py-1">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-mono-md text-mono-md tabular-nums text-on-surface font-medium">01:24:18</span>
+<button aria-label="Pausar o iniciar cronómetro" class="flex items-center justify-center text-secondary hover:text-on-secondary-container transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">play_arrow</span>
+</button>
+</div>
+<button aria-label="Notificaciones" class="relative p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<div aria-label="Avatar de usuario de Estudio Vuné" class="w-8 h-8 rounded-full bg-primary-container text-surface-container-low flex items-center justify-center font-label-md text-label-md font-semibold" title="Avatar de usuario de Estudio Vuné">
+        RV
+      </div>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low dark:bg-primary-container border-r border-outline-variant dark:border-outline">
+<div class="flex flex-col gap-6">
+<div class="px-3 pt-1">
+<div class="font-title-md text-title-md text-primary dark:text-on-primary">Estudio Vuné</div>
+<div class="font-label-md text-label-md text-on-surface-variant">ERP Interno</div>
+</div>
+<nav aria-label="Navegación principal" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">folder</span>
+<span>Proyectos</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>Clientes</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2 rounded-r-lg font-label-lg text-label-lg text-primary dark:text-on-primary font-semibold border-l-2 border-primary dark:border-on-primary pl-3 bg-surface-container/60 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+</nav>
+</div>
+<div class="flex flex-col gap-1 pt-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">person</span>
+<span>Perfil</span>
+</a>
+<a class="flex items-center gap-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant dark:text-surface-variant pl-3 hover:bg-surface-container dark:hover:bg-inverse-surface hover:text-on-surface dark:hover:text-inverse-on-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>Configuración</span>
+</a>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="pt-14 pl-60 min-h-screen">
+<div class="max-w-[1200px] mx-auto p-6 flex flex-col gap-6">
+<!-- Page Header -->
+<div class="flex items-center justify-between">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Presupuestos</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Gestión de cotizaciones, propuestas comerciales y conversión a proyectos.</p>
+</div>
+<button class="rounded-full bg-primary-container text-surface-container-low px-5 py-2.5 font-label-lg text-label-lg hover:bg-primary transition-all duration-150 active:scale-95 flex items-center gap-2" type="button">
+<span>+ Nuevo presupuesto</span>
+</button>
+</div>
+<!-- KPI Cards Row -->
+<section aria-label="Indicadores de presupuestos" class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+<!-- KPI 1 -->
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface-variant">Tasa de conversión</span>
+<span class="material-symbols-outlined text-[20px] text-on-tertiary-container">trending_up</span>
+</div>
+<div class="flex items-baseline gap-3">
+<span class="font-mono-lg text-mono-lg text-on-surface tabular-nums text-[28px] leading-none font-semibold">68%</span>
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant">+4% vs mes ant.</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface-variant">Cotizado en el mes</span>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">payments</span>
+</div>
+<div class="flex items-baseline gap-3">
+<span class="font-mono-lg text-mono-lg text-on-surface tabular-nums text-[26px] leading-none font-semibold">$ 3.450.000 ARS</span>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface-variant">Pendientes de aprobación</span>
+<span class="material-symbols-outlined text-[20px] text-error">hourglass_top</span>
+</div>
+<div class="flex items-baseline gap-3">
+<span class="font-headline-md text-headline-md text-error font-semibold">3 presupuestos</span>
+<span class="font-label-md text-label-md text-on-surface-variant">Requieren seguimiento</span>
+</div>
+</div>
+</section>
+<!-- Filter Bar -->
+<section aria-label="Filtros de búsqueda" class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-3 flex-1">
+<!-- Search Input -->
+<div class="relative w-full sm:w-72">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full rounded-[10px] bg-surface-container-lowest border border-outline-variant pl-9 pr-3 py-2 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="search-input" placeholder="Buscar presupuesto o destinatario..." type="text"/>
+</div>
+<!-- Status Filter Pills -->
+<div aria-label="Filtrar por estado" class="flex flex-wrap items-center gap-1.5" id="status-filters" role="group">
+<button class="status-pill rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-primary-container text-surface-container-low transition-colors" data-status="todos" type="button">Todos</button>
+<button class="status-pill rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors" data-status="Borrador" type="button">Borrador</button>
+<button class="status-pill rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors" data-status="Enviado" type="button">Enviado</button>
+<button class="status-pill rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors" data-status="Aprobado" type="button">Aprobado</button>
+<button class="status-pill rounded-full px-3.5 py-1.5 font-label-md text-label-md bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors" data-status="Rechazado" type="button">Rechazado</button>
+</div>
+</div>
+<!-- Recipient Filter -->
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Destinatario:</span>
+<select aria-label="Filtrar por tipo de destinatario" class="rounded-[10px] bg-surface-container-lowest border border-outline-variant px-3 py-1.5 font-label-lg text-label-lg text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary cursor-pointer" id="recipient-filter">
+<option value="todos">Todos</option>
+<option value="Cliente">Clientes</option>
+<option value="Prospecto">Prospectos</option>
+</select>
+</div>
+</section>
+<!-- Table Panel -->
+<section aria-label="Listado de presupuestos" class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/50">
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase">N° Presupuesto</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase">Destinatario</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase">Fecha</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Total</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase">Estado</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Acciones</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant" id="quotes-tbody">
+<!-- Row 1 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Cliente" data-search="pres-2026-0014 casa nube" data-status="Aprobado">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0014</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Casa Nube</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">Cliente</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">04 Dic 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 890.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-fixed-variant"></span>
+                    Aprobado
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Prospecto" data-search="pres-2026-0013 editorial paramo" data-status="Enviado">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0013</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Editorial Páramo</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed-variant">Cliente rápido / Prospecto</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">02 Dic 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 640.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    Enviado
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Cliente" data-search="pres-2026-0012 estudio sur" data-status="Enviado">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0012</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Estudio Sur</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">Cliente</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">29 Nov 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 720.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    Enviado
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Prospecto" data-search="pres-2026-0011 atelier bruma" data-status="Borrador">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0011</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Atelier Bruma</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed-variant">Cliente rápido / Prospecto</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">26 Nov 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 410.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                    Borrador
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Cliente" data-search="pres-2026-0010 cafe tostado" data-status="Aprobado">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0010</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Café Tostado</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">Cliente</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">21 Nov 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 510.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-fixed-variant"></span>
+                    Aprobado
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+<!-- Row 6 -->
+<tr class="quote-row hover:bg-surface-container-low/60 transition-colors" data-recipient="Cliente" data-search="pres-2026-0009 bodega alta" data-status="Rechazado">
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface font-medium tabular-nums">PRES-2026-0009</td>
+<td class="py-4 px-5">
+<div class="flex items-center gap-2.5">
+<span class="font-title-md text-title-md text-on-surface">Bodega Alta</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">Cliente</span>
+</div>
+</td>
+<td class="py-4 px-5 font-body-md text-body-md text-on-surface-variant">15 Nov 2026</td>
+<td class="py-4 px-5 font-mono-md text-mono-md text-on-surface tabular-nums text-right">$ 280.000 ARS</td>
+<td class="py-4 px-5">
+<span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-error-container text-on-error-container">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                    Rechazado
+                  </span>
+</td>
+<td class="py-4 px-5">
+<div class="flex items-center justify-end gap-1.5">
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Ver PDF</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-secondary-container bg-secondary-fixed/40 hover:bg-secondary-fixed transition-colors" type="button">Convertir a cliente/proyecto</button>
+<button class="rounded-full px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button">Duplicar</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+<script>
+    (function () {
+      const searchInput = document.getElementById('search-input');
+      const recipientFilter = document.getElementById('recipient-filter');
+      const statusPills = document.querySelectorAll('.status-pill');
+      const rows = document.querySelectorAll('.quote-row');
+
+      let activeStatus = 'todos';
+
+      function filterRows() {
+        const query = searchInput.value.trim().toLowerCase();
+        const recipient = recipientFilter.value;
+
+        rows.forEach((row) => {
+          const rowStatus = row.getAttribute('data-status');
+          const rowRecipient = row.getAttribute('data-recipient');
+          const rowSearch = row.getAttribute('data-search');
+
+          const matchesStatus = activeStatus === 'todos' || rowStatus === activeStatus;
+          const matchesRecipient = recipient === 'todos' || rowRecipient === recipient;
+          const matchesQuery = !query || rowSearch.includes(query);
+
+          row.style.display = matchesStatus && matchesRecipient && matchesQuery ? '' : 'none';
+        });
+      }
+
+      statusPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          activeStatus = pill.getAttribute('data-status');
+
+          statusPills.forEach((p) => {
+            p.classList.remove('bg-primary-container', 'text-surface-container-low');
+            p.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+          });
+
+          pill.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+          pill.classList.add('bg-primary-container', 'text-surface-container-low');
+
+          filterRows();
+        });
+      });
+
+      searchInput.addEventListener('input', filterRows);
+      recipientFilter.addEventListener('change', filterRows);
+    })();
+  </script>
+</body></html>
