@@ -9,7 +9,7 @@ const demoKpis = [];
 export async function listProjects({ clientId = null } = {}) {
   if (!isSupabaseConfigured()) return demoProjects.filter((project) => !clientId || (project.clientId ?? project.client_id) === clientId);
   let query = supabase.from('projects')
-    .select('id, client_id, quote_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, created_at, client:clients(id, name, abbreviation), tasks(id, name, status, is_billable, tag, due_date, assignee_id)')
+    .select('id, project_code, client_id, quote_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, created_at, client:clients(id, client_code, name, abbreviation), tasks(id, task_code, name, status, is_billable, tag, due_date, assignee_id)')
     .order('created_at', { ascending: false });
   if (clientId) query = query.eq('client_id', clientId);
   const { data, error } = await query;
@@ -19,7 +19,8 @@ export async function listProjects({ clientId = null } = {}) {
 
 export async function createProject(input) {
   if (!isSupabaseConfigured()) {
-    const project = { id: crypto.randomUUID(), ...input, clientId: input.client_id, title: input.name, client: '', progress: 0 };
+    const nextNum = demoProjects.reduce((max, item) => Math.max(max, Number(String(item.project_code || '').replace(/\D/g, '')) || 0), 0) + 1;
+    const project = { id: crypto.randomUUID(), project_code: `PRY-${String(nextNum).padStart(4, '0')}`, ...input, clientId: input.client_id, title: input.name, client: '', progress: 0 };
     demoProjects.unshift(project);
     return project;
   }
@@ -28,7 +29,7 @@ export async function createProject(input) {
     billing_type: input.billing_type, hourly_rate: input.billing_type === 'hourly' ? input.hourly_rate : null,
     fixed_amount: input.billing_type === 'fixed' ? input.fixed_amount : null,
     time_limit_hours: input.time_limit_hours || null, currency: input.currency || 'ARS',
-  }).select('id, client_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, created_at').single();
+  }).select('id, project_code, client_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, created_at').single();
   if (error) throw error;
   return data;
 }

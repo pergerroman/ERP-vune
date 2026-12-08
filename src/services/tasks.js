@@ -5,7 +5,7 @@ import { tasks as demoTasks, taskHistory as demoTaskHistory } from '../data/mock
 export async function listTasks() {
   if (!isSupabaseConfigured()) return demoTasks;
   const { data, error } = await supabase.from('tasks')
-    .select('id, project_id, stage_id, assignee_id, name, start_date, due_date, is_billable, tag, status, dependency_type, dependency_note, description, created_at, project:projects(id, name, abbreviation, client_id, client:clients(id, name, abbreviation))')
+    .select('id, task_code, project_id, stage_id, assignee_id, name, start_date, due_date, is_billable, tag, status, dependency_type, dependency_note, description, created_at, project:projects(id, project_code, name, abbreviation, client_id, client:clients(id, client_code, name, abbreviation))')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -13,7 +13,8 @@ export async function listTasks() {
 
 export async function createTask(input) {
   if (!isSupabaseConfigured()) {
-    const task = { id: crypto.randomUUID(), ...input, title: input.name, done: false, elapsedSeconds: 0, elapsedLabel: '00:00' };
+    const nextNum = demoTasks.reduce((max, item) => Math.max(max, Number(String(item.task_code || '').replace(/\D/g, '')) || 0), 0) + 1;
+    const task = { id: crypto.randomUUID(), task_code: `TAR-${String(nextNum).padStart(4, '0')}`, ...input, title: input.name, done: false, elapsedSeconds: 0, elapsedLabel: '00:00' };
     demoTasks.unshift(task);
     return task;
   }

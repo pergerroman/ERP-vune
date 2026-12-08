@@ -37,7 +37,7 @@ export async function updatePassword(password) {
 export async function getCurrentProfile(userId) {
   if (!isSupabaseConfigured() || !userId) return null;
   const { data, error } = await supabase.from('profiles')
-    .select('id, full_name, role, avatar_initials, timezone')
+    .select('id, user_code, full_name, role, avatar_initials, workday_start_time, workday_end_time, timezone, email_eod_enabled')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;

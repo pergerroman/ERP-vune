@@ -5,7 +5,7 @@ import { recordAuditEvent } from './auditLogs.js';
 
 export async function listClients({ activeOnly = true } = {}) {
   if (!isSupabaseConfigured()) return demoClients.filter((client) => !activeOnly || client.is_active !== false);
-  let query = supabase.from('clients').select('id, name, abbreviation, tax_id_cuit, industry, is_active, created_at').order('name');
+  let query = supabase.from('clients').select('id, client_code, name, abbreviation, tax_id_cuit, industry, is_active, created_at').order('name');
   if (activeOnly) query = query.eq('is_active', true);
   const { data, error } = await query;
   if (error) throw error;
@@ -14,7 +14,8 @@ export async function listClients({ activeOnly = true } = {}) {
 
 export async function createClient(input) {
   if (!isSupabaseConfigured()) {
-    const client = { id: crypto.randomUUID(), ...input, is_active: true, created_at: new Date().toISOString() };
+    const nextNum = demoClients.reduce((max, item) => Math.max(max, Number(String(item.client_code || '').replace(/\D/g, '')) || 0), 0) + 1;
+    const client = { id: crypto.randomUUID(), client_code: `CLI-${String(nextNum).padStart(4, '0')}`, ...input, is_active: true, created_at: new Date().toISOString() };
     demoClients.unshift(client);
     return client;
   }
@@ -73,7 +74,7 @@ export async function convertProspectToClient(prospectId, { abbreviation, tax_id
     const client = await createClient({ name: prospect.company_name?.trim() || prospect.contact_name, abbreviation, tax_id_cuit, industry });
     prospect.converted_client_id = client.id;
     recordAuditEvent({ table_name: 'prospects', record_id: prospect.id, action: 'UPDATE', old_data: { converted_client_id: null }, new_data: { converted_client_id: client.id }, changed_fields: ['converted_client_id'] });
-    recordAuditEvent({ table_name: 'clients', record_id: client.id, action: 'INSERT', new_data: client, changed_fields: Object.keys(client) });
+    recordAuditEvent({ table_name: 'clients', record_id: client.id, record_code: client.client_code, action: 'INSERT', new_data: client, changed_fields: Object.keys(client) });
     return client;
   }
   const { data: clientId, error } = await supabase.rpc('convert_prospect_to_client', {
