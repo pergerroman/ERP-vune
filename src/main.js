@@ -12,7 +12,7 @@ import { bindConfiguracion, bindPerfil, renderConfiguracion, renderPerfil } from
 import { dataMode, disableDemoMode, enableDemoMode, isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { getInternalProfile, getSession, onAuthStateChange, resetPassword, signIn, signOut, updateInternalProfile, updatePassword } from './services/auth.js';
 import { convertProspectToClient, createClient, createProspect, updateClient } from './services/clients.js';
-import { createProject, createProjectStage, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getProjectProfitability, listProjectStages, listProjectTemplates, listUserKpis, updateUserKpi } from './services/projects.js';
+import { createProject, createProjectStage, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getProjectProfitability, listProjectStages, listProjectTemplates, listUserKpis, updateProjectTemplate, updateUserKpi } from './services/projects.js';
 import { createTask, updateTaskStatus } from './services/tasks.js';
 import { createTimeEntry, getActiveTimeEntry, startTimeEntry, stopTimeEntry, updateTimeEntry } from './services/timeEntries.js';
 import { listNotifications, markNotificationRead, dismissNotification } from './services/notifications.js';
@@ -101,7 +101,7 @@ function render() {
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
   else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, demoMode });
-  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, ...auditFilters });
+  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: workspace ?? {}, ...auditFilters });
   else content = renderInicio(pageProps);
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
@@ -211,6 +211,7 @@ function render() {
   } else if (route === 'configuracion') {
     bindConfiguracion({
       onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
+      onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onCreateKpi: async (input) => { await createUserKpi({ ...input, user_id: profile?.id ?? 'roman', is_active: true }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onDeleteKpi: async (id) => { await deleteUserKpi(id); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); },

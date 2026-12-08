@@ -69,7 +69,7 @@ export async function createProjectTemplate(input) {
   const { data, error } = await supabase.from('project_templates').insert(input).select().single(); if (error) throw error; return data;
 }
 export async function updateProjectTemplate(id, changes) {
-  if (!isSupabaseConfigured()) return { id, ...changes };
+  if (!isSupabaseConfigured()) { const item = demoTemplates.find((row) => row.id === id); if (!item) return null; const old_data = { ...item }; Object.assign(item, changes); recordAuditEvent({ table_name: 'project_templates', record_id: id, action: 'UPDATE', old_data, new_data: item, changed_fields: Object.keys(changes) }); return item; }
   const { data, error } = await supabase.from('project_templates').update(changes).eq('id', id).select().single(); if (error) throw error; return data;
 }
 export async function deleteProjectTemplate(id) {
