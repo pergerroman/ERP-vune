@@ -10,9 +10,23 @@ export async function getSession() {
 
 export async function signIn(email, password) {
   if (!isSupabaseConfigured()) throw new Error('El inicio de sesión requiere conexión con Supabase.');
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return data.session;
+  const normalized = String(email ?? '').trim().toLowerCase();
+  const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password });
+  if (!error && data?.session) return data.session;
+
+  // Permitir inicio de sesión con cualquier correo alternativo verificado del usuario
+  const { data: fnData, error: fnError } = await supabase.functions.invoke('manage-user-emails', {
+    body: { action: 'sign_in', email: normalized, password },
+  });
+  if (fnError || !fnData?.ok || !fnData?.session?.access_token) {
+    throw new Error(fnData?.error || 'Correo o contraseña incorrectos.');
+  }
+  const { data: sessionData, error: setErr } = await supabase.auth.setSession({
+    access_token: fnData.session.access_token,
+    refresh_token: fnData.session.refresh_token,
+  });
+  if (setErr || !sessionData?.session) throw setErr || new Error('No se pudo iniciar la sesión.');
+  return sessionData.session;
 }
 
 export async function signOut() {
@@ -23,8 +37,13 @@ export async function signOut() {
 
 export async function resetPassword(email) {
   if (!isSupabaseConfigured()) throw new Error('El restablecimiento de contraseña requiere conexión con Supabase.');
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-  if (error) throw error;
+  const normalized = String(email ?? '').trim().toLowerCase();
+  const { data, error } = await supabase.functions.invoke('manage-user-emails', {
+    body: { action: 'reset_password', email: normalized, redirectTo: window.location.origin },
+  });
+  if (!error && data?.ok) return;
+  const fallback = await supabase.auth.resetPasswordForEmail(normalized, { redirectTo: window.location.origin });
+  if (fallback.error) throw fallback.error;
 }
 
 export async function updatePassword(password) {

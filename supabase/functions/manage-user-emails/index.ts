@@ -21,6 +21,25 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+async function resolvePrimaryEmailForVerifiedAddress(
+  adminClient: ReturnType<typeof createClient>,
+  normalizedEmail: string
+): Promise<string> {
+  const { data: emailRow } = await adminClient
+    .from("user_emails")
+    .select("user_id, is_primary, is_verified")
+    .eq("email", normalizedEmail)
+    .eq("is_verified", true)
+    .maybeSingle();
+
+  if (!emailRow?.user_id || emailRow.is_primary) {
+    return normalizedEmail;
+  }
+
+  const { data: authUser } = await adminClient.auth.admin.getUserById(emailRow.user_id);
+  return authUser?.user?.email?.toLowerCase().trim() || normalizedEmail;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -40,6 +59,66 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const action = body.action as string;
+
+    if (action === "sign_in") {
+      const normalizedEmail = String(body.email ?? "").trim().toLowerCase();
+      const password = String(body.password ?? "");
+      if (!normalizedEmail || !password) {
+        return new Response(JSON.stringify({ ok: false, error: "Ingresá tu correo y contraseña." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const authEmail = await resolvePrimaryEmailForVerifiedAddress(adminClient, normalizedEmail);
+      const anonClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false },
+      });
+      const { data: signInData, error: signInErr } = await anonClient.auth.signInWithPassword({
+        email: authEmail,
+        password,
+      });
+
+      if (signInErr || !signInData?.session) {
+        return new Response(JSON.stringify({ ok: false, error: "Correo o contraseña incorrectos." }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          session: {
+            access_token: signInData.session.access_token,
+            refresh_token: signInData.session.refresh_token,
+          },
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (action === "reset_password") {
+      const normalizedEmail = String(body.email ?? "").trim().toLowerCase();
+      const redirectTo = String(body.redirectTo ?? appOrigin);
+      if (!normalizedEmail) {
+        return new Response(JSON.stringify({ ok: false, error: "Ingresá tu correo electrónico." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const authEmail = await resolvePrimaryEmailForVerifiedAddress(adminClient, normalizedEmail);
+      const anonClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false },
+      });
+      await anonClient.auth.resetPasswordForEmail(authEmail, { redirectTo });
+
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (action === "verify_token") {
       const rawToken = String(body.token ?? "").trim();
