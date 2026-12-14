@@ -1,3 +1,4 @@
+import { localizeError } from '../utils/errors.js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { listDocuments, createDocument, uploadDocument, createDocumentSignedUrl } from '../services/documents.js';
 import { escapeHtml } from '../utils/html.js';
@@ -123,7 +124,7 @@ export function bindFacturacionReportes({ projects = [], clients = [], timeEntri
       await uploadDocument(file, path);
       await createDocument({ client_id: data.get('client_id') || null, project_id: data.get('project_id') || null, quote_id: data.get('quote_id') || null, doc_type: data.get('doc_type'), file_name: file.name, file_path: path, mime_type: file.type || null, file_size: file.size });
       form.reset(); dialog.close(); await onRefresh();
-    } catch (cause) { error.textContent = cause.message || 'No se pudo subir el documento.'; }
+    } catch (cause) { error.textContent = localizeError(cause, 'No se pudo subir el documento.'); }
     finally { button.disabled = false; }
   });
   document.querySelectorAll('.document-open').forEach((button) => button.addEventListener('click', async () => {
@@ -132,7 +133,7 @@ export function bindFacturacionReportes({ projects = [], clients = [], timeEntri
       if (isSupabaseConfigured()) url = await createDocumentSignedUrl(button.dataset.path);
       else { onError('La descarga de archivos está disponible cuando se conecta Supabase.'); return; }
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (error) { onError(error.message || 'No se pudo abrir el archivo.'); }
+    } catch (error) { onError(localizeError(error, 'No se pudo abrir el archivo.')); }
   }));
   document.querySelector('#export-report').addEventListener('click', () => {
     const bounds = monthBounds(month || localMonth());

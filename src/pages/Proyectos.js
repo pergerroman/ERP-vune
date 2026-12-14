@@ -1,3 +1,4 @@
+import { localizeError } from '../utils/errors.js';
 import { escapeHtml, formatDate } from '../utils/html.js';
 import { formatTime } from '../utils/timer.js';
 
@@ -115,7 +116,7 @@ export function bindProyectos({ projects, clients, tasks, timeEntries, templates
       const rates = await onRateSuggestions(form.elements.client_id.value);
       suggestions.innerHTML = rates.length ? rates.slice(0, 4).map((item) => `<button class="rate-suggestion rounded-full border border-[var(--border-default)] px-2.5 py-1 tabular-nums hover:bg-[var(--surface-hover)]" data-rate="${Number(item.hourly_rate)}" type="button">${money(item.hourly_rate, item.currency || 'ARS')} / h</button>`).join('') : '<span class="muted">Sin referencias previas para este cliente.</span>';
       suggestions.querySelectorAll('.rate-suggestion').forEach((button) => button.addEventListener('click', () => { hourlyInput.value = button.dataset.rate; }));
-    } catch (error) { suggestions.textContent = error.message || 'No se pudo consultar la tarifa histórica.'; }
+    } catch (error) { suggestions.textContent = localizeError(error, 'No se pudo consultar la tarifa histórica.'); }
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); const values = new FormData(form); const button = form.querySelector('[type="submit"]'); const error = document.querySelector('#project-form-error');
@@ -125,7 +126,7 @@ export function bindProyectos({ projects, clients, tasks, timeEntries, templates
     const input = { client_id: values.get('client_id'), name: values.get('name').trim(), abbreviation: values.get('abbreviation').trim(), billing_type: billingType, hourly_rate: billingType === 'hourly' ? Number(values.get('hourly_rate')) : null, fixed_amount: billingType === 'fixed' ? Number(values.get('fixed_amount')) : null, time_limit_hours: values.get('time_limit_hours') ? Number(values.get('time_limit_hours')) : null, currency: 'ARS', initial_stages: stages };
     button.disabled = true; error.textContent = '';
     try { await onCreateProject(input); form.reset(); hourlyInput.required = true; fixedInput.required = false; fixedField.classList.add('hidden'); hourlyField.classList.remove('hidden'); dialog.close(); }
-    catch (reason) { error.textContent = reason.message || 'No se pudo crear el proyecto.'; }
+    catch (reason) { error.textContent = localizeError(reason, 'No se pudo crear el proyecto.'); }
     finally { button.disabled = false; }
   });
   document.querySelectorAll('.project-detail-button').forEach((button) => button.addEventListener('click', async () => {
@@ -136,6 +137,6 @@ export function bindProyectos({ projects, clients, tasks, timeEntries, templates
     try {
       const detail = await onProjectDetail(project.id);
       target.innerHTML = renderDetail(project, detail?.stages ?? [], detail?.profitability, { clients, tasks, entries: timeEntries });
-    } catch (error) { target.innerHTML = `<p class="text-[12px] text-[var(--status-danger-fg)]">${escapeHtml(error.message || 'No se pudo cargar la ficha.')}</p>`; }
+    } catch (error) { target.innerHTML = `<p class="text-[12px] text-[var(--status-danger-fg)]">${escapeHtml(localizeError(error, 'No se pudo cargar la ficha.'))}</p>`; }
   }));
 }

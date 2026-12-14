@@ -24,6 +24,7 @@ import { renderFacturacionReportes, bindFacturacionReportes, listDocuments as li
 import { createTimer } from './utils/timer.js';
 import { addSecondaryEmail, listUserEmails, removeSecondaryEmail, resendEmailVerification, verifySecondaryEmailToken } from './services/userEmails.js';
 import { localizeError } from './utils/errors.js';
+import { resolveInicioLayout } from './utils/inicioLayout.js';
 
 const app = document.querySelector('#app');
 const timer = createTimer();
@@ -58,7 +59,7 @@ function localDateKey(date) {
 }
 
 function getRoute() {
-  const route = window.location.hash.replace(/^#/, '');
+  const route = window.location.hash.replace(/^#/, '').split('?')[0];
   return ['inicio', 'tiempo-dia', 'proyectos', 'clientes', 'calendario', 'presupuestos', 'facturacion-reportes', 'perfil', 'configuracion'].includes(route) ? route : 'inicio';
 }
 
@@ -67,7 +68,7 @@ function renderEmailVerification() {
   const token = new URLSearchParams(window.location.hash.split('?')[1] || '').get('token');
   const state = emailVerificationState;
   app.innerHTML = `<main class="grid min-h-screen place-items-center px-5 py-12"><section class="panel w-full max-w-[480px] p-8 sm:p-10" aria-live="polite"><img class="mb-8 h-10 w-28 object-contain object-left" src="/assets/vune-logo.svg" alt="Vuné"/><p class="mb-2 text-[12px] muted">ERP interno · Estudio Vuné</p><h1 class="page-title mb-4 text-[32px]">${state?.ok ? 'Correo validado' : state?.error ? 'No se pudo validar el correo' : 'Validando correo'}</h1><p class="mb-7 text-[13px] muted">${state?.ok ? 'La dirección de correo quedó confirmada y asociada a tu cuenta.' : state?.error ? escapeHtml(state.error) : 'Estamos confirmando el enlace de validación…'}</p><a class="inline-flex rounded-full bg-[var(--action-primary-bg)] px-5 py-3 text-[13px] text-[var(--action-primary-fg)]" href="#inicio">Volver al ERP</a></section></main>`;
-  if (!state && token) verifySecondaryEmailToken(token).then(() => { emailVerificationState = { ok: true }; renderEmailVerification(); }).catch((error) => { emailVerificationState = { error: error.message || 'El enlace puede haber vencido o ya fue utilizado.' }; renderEmailVerification(); });
+  if (!state && token) verifySecondaryEmailToken(token).then(() => { emailVerificationState = { ok: true }; renderEmailVerification(); }).catch((error) => { emailVerificationState = { error: localizeError(error, 'El enlace puede haber vencido o ya fue utilizado.') }; renderEmailVerification(); });
   else if (!token && !state) { emailVerificationState = { error: 'El enlace no contiene un token de validación.' }; renderEmailVerification(); }
 }
 
@@ -100,6 +101,8 @@ function render() {
   const route = getRoute();
   document.title = `${routeTitles[route] || 'Inicio'} — Estudio Vuné ERP`;
   const demoMode = dataMode() === 'demo';
+  const activeKpis = userKpis.filter((item) => item.is_active);
+  const kpiData = Object.fromEntries(activeKpis.map((item) => [item.id, calculateInicioKpi(item)]));
   const pageProps = { selectedClient, timer, demoMode };
   let content;
   if (route === 'tiempo-dia') content = renderTiempoDia({ ...pageProps, selectedDate });
@@ -118,11 +121,12 @@ function render() {
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
   else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode, backgroundColors });
-  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
-  else content = renderInicio(pageProps);
+  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
+  else content = renderInicio({ ...pageProps, inicioLayout: profile?.inicio_layout_json ?? null, customKpis: userKpis, kpiData });
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
   app.innerHTML = `${renderShell(content, { route, selectedClient, demoMode, profile, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  if (route === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   bindShell({
     timer,
     onClientChange: (clientId) => { selectedClient = clientId; render(); },
@@ -226,12 +230,15 @@ function render() {
     bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id, hex) => { const changes = { background_color_id: id }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; document.documentElement.style.setProperty('--bg-app', hex); render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       if (!isSupabaseConfigured()) return 'Modo demo: el reporte requiere conexión con Supabase.';
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
-      if (error) throw error;
+      if (error) throw new Error(localizeError(error));
       return typeof data === 'string' ? data : JSON.stringify(data ?? { message: 'Reporte enviado.' });
     } });
   } else if (route === 'configuracion') {
     bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
+      inicioLayout: profile?.inicio_layout_json ?? null,
+      onSaveInicioLayout: async (layoutJson) => { const changes = { inicio_layout_json: layoutJson }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
+      onResetInicioLayout: async () => { const changes = { inicio_layout_json: null }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
       data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes },
       onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
@@ -247,10 +254,20 @@ function render() {
       onQuickStart: startTrackedTime,
       onTaskToggle: async (taskId, status) => {
         try { await updateTaskStatus(taskId, status); await refreshWorkspace(); render(); }
-        catch (error) { showFeedback(error.message); }
+        catch (error) { showFeedback(localizeError(error)); }
       },
     });
   }
+}
+
+function calculateInicioKpi(kpi) {
+  const filters = kpi.filters_json || {};
+  const data = workspace || {};
+  if (kpi.metric_key === 'tasks_open') return String((data.tasks || []).filter((item) => !['done', 'completed'].includes(item.status) && !item.done).length);
+  if (kpi.metric_key === 'tasks_completed') return String((data.tasks || []).filter((item) => ['done', 'completed'].includes(item.status) || item.done).length);
+  if (kpi.metric_key === 'active_projects') return String((data.projects || []).filter((item) => !['completed', 'archived', 'cancelled'].includes(item.status)).length);
+  if (kpi.metric_key === 'quotes_conversion') { const quotesForKpi = (workspace?.quotes || quotes).filter((item) => item.status === 'approved'); return `${(workspace?.quotes || quotes).length ? Math.round(quotesForKpi.length / (workspace?.quotes || quotes).length * 100) : 0}%`; }
+  return '—';
 }
 
 async function startTrackedTime(entry) {
@@ -266,7 +283,7 @@ async function persistStoppedEntry(entry) {
     const closed = await stopTimeEntry(entry.id, entry.ended_at);
     addStoppedTimeEntry({ ...entry, ...closed });
     render();
-  } catch (error) { showFeedback(`El cronómetro se detuvo, pero no se pudo guardar el cierre: ${error.message}`); }
+  } catch (error) { showFeedback(`El cronómetro se detuvo, pero no se pudo guardar el cierre: ${localizeError(error)}`); }
 }
 
 async function refreshWorkspace() { workspace = await dataStore.refresh(); if (getRoute() === 'presupuestos') quotes = await listQuotes(); }
@@ -336,13 +353,13 @@ async function showNotifications(panel) {
       : '<div class="p-3 text-[12px] muted">No hay notificaciones.</div>';
     panel.querySelectorAll('.notification-read').forEach((button) => button.addEventListener('click', async () => {
       try { await markNotificationRead(button.dataset.notificationId); await refreshWorkspace(); button.querySelector('span').classList.remove('bg-[var(--vune-cyan)]'); }
-      catch (error) { showFeedback(error.message); }
+      catch (error) { showFeedback(localizeError(error)); }
     }));
     panel.querySelectorAll('.notification-dismiss').forEach((button) => button.addEventListener('click', async () => {
       try { await dismissNotification(button.dataset.notificationId); await refreshWorkspace(); await showNotifications(panel); }
-      catch (error) { showFeedback(error.message); }
+      catch (error) { showFeedback(localizeError(error)); }
     }));
-  } catch (error) { panel.innerHTML = `<p class="p-3 text-[12px] text-[var(--status-danger-fg)]">${escapeHtml(error.message || 'No se pudieron cargar las notificaciones.')}</p>`; }
+  } catch (error) { panel.innerHTML = `<p class="p-3 text-[12px] text-[var(--status-danger-fg)]">${escapeHtml(localizeError(error, 'No se pudieron cargar las notificaciones.'))}</p>`; }
 }
 
 window.addEventListener('hashchange', render);

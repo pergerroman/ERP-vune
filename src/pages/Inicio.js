@@ -1,6 +1,7 @@
 import { assignments, calendar, clientDependencies, kpis, overdueTasks, projectBilling, projects, tasks, timeEntries } from '../data/mock-data.js';
 import { formatTime } from '../utils/timer.js';
 import { escapeHtml } from '../utils/html.js';
+import { COL_SPAN_CLASSES, resolveInicioLayout } from '../utils/inicioLayout.js';
 
 const icon = (name, extra = '') => `<span aria-hidden="true" class="material-symbols-outlined ${extra}">${name}</span>`;
 const panel = (title, body, trailing = '') => `
@@ -108,7 +109,7 @@ function inicioStats({ selectedClient = 'all', timer = null } = {}) {
 
 function money(value) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value); }
 
-export function renderInicio({ selectedClient = 'all', timer = null, demoMode = true } = {}) {
+export function renderInicio({ selectedClient = 'all', timer = null, demoMode = true, inicioLayout = null, customKpis = [], kpiData = {} } = {}) {
   const summary = demoMode ? null : inicioStats({ selectedClient, timer });
   const hoursToday = summary ? `${formatTime(summary.todayTotal).slice(0, 5)} hs` : `${kpis.hoursToday} hs`;
   const weeklyBalance = summary ? `${formatTime(summary.weekTotal).slice(0, 5)} / ${kpis.weeklyGoal} hs` : `${kpis.weeklyBalance} / ${kpis.weeklyGoal} hs`;
@@ -120,8 +121,29 @@ export function renderInicio({ selectedClient = 'all', timer = null, demoMode = 
       <article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">Monto facturable mes total</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-monthly-billable" class="tabular-nums text-[18px]">${monthlyBillable}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">${kpis.month}</span></div></article>
     </section>`;
 
-  return `<div class="flex items-center justify-between"><h1 class="text-[36px] leading-tight" style="font-family:var(--font-display)">Inicio</h1><button class="open-task-modal rounded-full bg-[var(--action-primary-bg)] px-5 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button></div>
+  const header = `<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-[36px] leading-tight" style="font-family:var(--font-display)">Inicio</h1><div class="flex flex-wrap items-center gap-2"><button class="open-task-modal rounded-full bg-[var(--action-primary-bg)] px-5 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button><a href="#configuracion?panel=pizarra" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Personalizar inicio</a></div></div>`;
+  if (inicioLayout) {
+    const layout = resolveInicioLayout(inicioLayout, customKpis);
+    const panels = { tasks_today: renderTasks(selectedClient), calendar_mini: renderCalendar(selectedClient), projects_progress: renderProjects(selectedClient), team_assignments: renderAssignments(), overdue_tasks: renderOverdue(selectedClient), client_dependencies: renderDependencies(selectedClient) };
+    const values = { kpi_hours_today: hoursToday, kpi_weekly_balance: weeklyBalance, kpi_monthly_billable: monthlyBillable };
+    const blocks = layout.blocks.filter((block) => block.visible !== false).map((block) => {
+      let html = panels[block.id];
+      if (values[block.id] !== undefined) {
+        const kpiId = { kpi_hours_today: 'inicio-hours-today', kpi_weekly_balance: 'inicio-weekly-balance', kpi_monthly_billable: 'inicio-monthly-billable' }[block.id];
+        html = `<article class="panel flex min-h-24 flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(block.title)}</span><span id="${kpiId}" class="tabular-nums text-[18px]">${values[block.id]}</span></article>`;
+      } else if (block.id.startsWith('custom_kpi:')) {
+        const kpi = customKpis.find((item) => String(item.id) === block.id.slice('custom_kpi:'.length));
+        html = `<article class="panel flex min-h-24 flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(kpi?.name || block.title)}</span><span class="tabular-nums text-[24px]">${escapeHtml(kpiData[kpi?.id] ?? '—')}</span></article>`;
+      }
+      return html ? `<div class="${COL_SPAN_CLASSES[block.colSpan] || COL_SPAN_CLASSES[4]}">${html}</div>` : '';
+    }).join('');
+    return `${header}<section aria-label="Pizarra personalizada de Inicio" class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">${blocks}</section>`;
+  }
+
+  const customStats = customKpis.filter((item) => item.is_active).map((item) => `<article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(item.name)}</span><span class="tabular-nums text-[18px]">${escapeHtml(kpiData[item.id] ?? '—')}</span></article>`).join('');
+  return `${header}
     ${stats}
+    ${customStats ? `<section aria-label="Indicadores personalizados" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">${customStats}</section>` : ''}
     <section aria-label="Resumen del trabajo" class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
       <div class="space-y-4 lg:col-span-5" id="today-column">${renderTasks(selectedClient)}${renderAssignments()}</div>
       <div class="space-y-4 lg:col-span-3" id="schedule-column">${renderCalendar(selectedClient)}${renderOverdue(selectedClient)}</div>
@@ -155,11 +177,11 @@ export function updateInicioStats({ selectedClient, timer, demoMode }) {
 }
 
 export function renderClientFilteredSections({ selectedClient, timer }) {
-  document.querySelector('#today-tasks').outerHTML = renderTasks(selectedClient);
-  document.querySelector('#calendar-panel').outerHTML = renderCalendar(selectedClient);
-  document.querySelector('#overdue-panel').outerHTML = renderOverdue(selectedClient);
-  document.querySelector('#projects-panel').outerHTML = renderProjects(selectedClient);
-  document.querySelector('#dependencies-panel').outerHTML = renderDependencies(selectedClient);
+  const today = document.querySelector('#today-tasks'); if (today) today.outerHTML = renderTasks(selectedClient);
+  const calendarEl = document.querySelector('#calendar-panel'); if (calendarEl) calendarEl.outerHTML = renderCalendar(selectedClient);
+  const overdueEl = document.querySelector('#overdue-panel'); if (overdueEl) overdueEl.outerHTML = renderOverdue(selectedClient);
+  const projectsEl = document.querySelector('#projects-panel'); if (projectsEl) projectsEl.outerHTML = renderProjects(selectedClient);
+  const dependenciesEl = document.querySelector('#dependencies-panel'); if (dependenciesEl) dependenciesEl.outerHTML = renderDependencies(selectedClient);
   bindInicio({ timer });
 }
 

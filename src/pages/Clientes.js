@@ -1,3 +1,4 @@
+import { localizeError } from '../utils/errors.js';
 import { escapeHtml, formatDate } from '../utils/html.js';
 
 const hoursForClient = (clientId, projects, entries) => entries.filter((entry) => projects.some((project) => project.id === entry.project_id && (project.client_id ?? project.clientId) === clientId)).reduce((sum, entry) => {
@@ -107,7 +108,7 @@ export function bindClientes({ clients = [], projects = [], tasks = [], timeEntr
     const input = { name: values.get('name').trim(), abbreviation: values.get('abbreviation').trim(), tax_id_cuit: values.get('tax_id_cuit').trim(), industry: values.get('industry').trim() };
     button.disabled = true; error.textContent = '';
     try { if (clientForm.dataset.clientId) await onUpdateClient(clientForm.dataset.clientId, input); else await onCreateClient(input); clientForm.reset(); clientDialog.close(); }
-    catch (reason) { error.textContent = reason.message || 'No se pudo guardar el cliente.'; }
+    catch (reason) { error.textContent = localizeError(reason, 'No se pudo guardar el cliente.'); }
     finally { button.disabled = false; }
   });
   const prospectForm = document.querySelector('#prospect-form');
@@ -116,7 +117,7 @@ export function bindClientes({ clients = [], projects = [], tasks = [], timeEntr
     const input = { contact_name: values.get('contact_name').trim(), company_name: values.get('company_name').trim(), email: values.get('email').trim(), phone: values.get('phone').trim(), notes: values.get('notes').trim() };
     button.disabled = true; error.textContent = '';
     try { await onCreateProspect(input); prospectForm.reset(); prospectDialog.close(); }
-    catch (reason) { error.textContent = reason.message || 'No se pudo guardar el contacto.'; }
+    catch (reason) { error.textContent = localizeError(reason, 'No se pudo guardar el contacto.'); }
     finally { button.disabled = false; }
   });
   document.querySelectorAll('.client-edit-button').forEach((button) => button.addEventListener('click', () => {
@@ -144,7 +145,7 @@ export function bindClientes({ clients = [], projects = [], tasks = [], timeEntr
     event.preventDefault(); const values = new FormData(convertForm); const button = convertForm.querySelector('[type="submit"]'); const error = document.querySelector('#convert-form-error');
     button.disabled = true; error.textContent = '';
     try { await onConvertProspect(convertForm.dataset.prospectId, { abbreviation: values.get('abbreviation').trim(), tax_id_cuit: values.get('tax_id_cuit').trim(), industry: values.get('industry').trim() }); convertForm.reset(); convertDialog.close(); }
-    catch (reason) { error.textContent = reason.message || 'No se pudo convertir el prospecto.'; }
+    catch (reason) { error.textContent = localizeError(reason, 'No se pudo convertir el prospecto.'); }
     finally { button.disabled = false; }
   });
 }

@@ -1,3 +1,4 @@
+import { localizeError } from '../utils/errors.js';
 import { clients, projectBilling, projects, taskHistory, timeEntries, users } from '../data/mock-data.js';
 import { formatTime } from '../utils/timer.js';
 
@@ -267,7 +268,7 @@ export function bindTiempoDia({ selectedDate, selectedClient, timer, onRefresh, 
     if (!projectId) { error.textContent = 'Seleccioná un proyecto para iniciar el registro.'; projectInput.focus(); return; }
     try {
       await onQuickStart(makeEntry({ description: descriptionInput.value.trim(), projectId, tag: tagInput.value, isBillable: billable, startedAt: new Date(), taskId: selectedHistory?.task_id, status: 'running' }));
-    } catch (reason) { error.textContent = reason.message || 'No se pudo iniciar el cronómetro.'; }
+    } catch (reason) { error.textContent = localizeError(reason, 'No se pudo iniciar el cronómetro.'); }
   });
 
   document.querySelector('#date-previous').addEventListener('click', () => onDateChange(-1));
@@ -301,7 +302,7 @@ export function bindTiempoDia({ selectedDate, selectedClient, timer, onRefresh, 
       latestEntryId = saved.id;
       dialog.close();
       onRefresh();
-    } catch (reason) { error.textContent = reason.message || 'No se pudo guardar el bloque.'; error.classList.remove('hidden'); }
+    } catch (reason) { error.textContent = localizeError(reason, 'No se pudo guardar el bloque.'); error.classList.remove('hidden'); }
   });
 
   document.querySelectorAll('.entry-resume').forEach((button) => button.addEventListener('click', () => {
@@ -328,7 +329,7 @@ export function bindTiempoDia({ selectedDate, selectedClient, timer, onRefresh, 
       const saved = await onEntryUpdate(entry.id, changes);
       Object.assign(entry, changes, saved);
       onRefresh();
-    } catch (reason) { form.insertAdjacentHTML('beforeend', `<p class="basis-full text-[12px] text-[var(--status-danger-fg)]">${html(reason.message || 'No se pudo actualizar el bloque.')}</p>`); }
+    } catch (reason) { form.insertAdjacentHTML('beforeend', `<p class="basis-full text-[12px] text-[var(--status-danger-fg)]">${html(localizeError(reason, 'No se pudo actualizar el bloque.'))}</p>`); }
   }));
 }
 
