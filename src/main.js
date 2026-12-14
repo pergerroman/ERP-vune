@@ -1,6 +1,7 @@
 import './styles/vune-tokens.css';
 import { bindShell, renderShell } from './components/Shell.js';
 import { bindNewTaskModal } from './components/TaskModal.js';
+import { bindOnboardingGuide, clearOnboardingHighlights, renderOnboardingGuide } from './components/OnboardingGuide.js';
 import { bindInicio, renderInicio, updateInicioStats } from './pages/Inicio.js';
 import { bindTiempoDia, addStoppedTimeEntry, renderTiempoDia, updateTiempoStats } from './pages/TiempoDia.js';
 import { bindProyectos, renderProyectos } from './pages/Proyectos.js';
@@ -52,6 +53,40 @@ let auditLogs = [];
 let auditFilters = { table_name: '', action: '' };
 let billingDocuments = [];
 let billingProfitabilities = {};
+let onboardingOpen = false;
+let onboardingStep = 0;
+let onboardingManual = false;
+let onboardingResumed = false;
+let onboardingDismissedThisVisit = false;
+let lastRenderedRoute = null;
+
+const onboardingStepKey = (userId) => `vune_onboarding_step_${userId}`;
+
+function openOnboardingManual() {
+  onboardingManual = true;
+  onboardingStep = 0;
+  onboardingResumed = false;
+  onboardingOpen = true;
+  render();
+}
+
+async function completeOnboarding() {
+  const userId = profile?.id;
+  onboardingOpen = false;
+  onboardingResumed = false;
+  onboardingDismissedThisVisit = false;
+  clearOnboardingHighlights();
+  if (userId) localStorage.removeItem(onboardingStepKey(userId));
+  if (profile && !profile.onboarding_completed_at) {
+    try {
+      profile = { ...profile, ...(await updateInternalProfile(profile.id, { onboarding_completed_at: new Date().toISOString() })) };
+    } catch (error) {
+      showFeedback(localizeError(error, 'No se pudo guardar el estado del tutorial.'));
+    }
+  }
+  onboardingManual = false;
+  render();
+}
 
 const routeTitles = { inicio: 'Inicio', 'tiempo-dia': 'Tiempo día', proyectos: 'Proyectos', clientes: 'Clientes', calendario: 'Calendario', presupuestos: 'Presupuestos', 'facturacion-reportes': 'Facturación/reportes', perfil: 'Perfil', configuracion: 'Configuración' };
 
@@ -100,6 +135,14 @@ function render() {
   if (recoveryMode) { renderAuthError('', true); return; }
   if (!session || !session.user?.email_confirmed_at || !profile) { renderAuthError(); return; }
   const route = getRoute();
+  if (lastRenderedRoute !== 'inicio' && route === 'inicio' && !profile.onboarding_completed_at && !onboardingOpen && !onboardingManual) {
+    const saved = localStorage.getItem(onboardingStepKey(profile.id));
+    onboardingStep = saved ? Math.max(0, Math.min(4, Number(saved) || 0)) : 0;
+    onboardingResumed = Boolean(onboardingDismissedThisVisit || (saved && Number(saved) > 0));
+    onboardingOpen = true;
+    onboardingDismissedThisVisit = false;
+  }
+  lastRenderedRoute = route;
   document.title = `${routeTitles[route] || 'Inicio'} — Estudio Vuné ERP`;
   const activeKpis = userKpis.filter((item) => item.is_active);
   const kpiData = Object.fromEntries(activeKpis.map((item) => [item.id, calculateInicioKpi(item)]));
@@ -126,7 +169,27 @@ function render() {
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
   const avatarColor = backgroundColors.find((item) => item.id === profile?.background_color_id) || backgroundColors[0] || { hex_color: '#1E1E1E', text_color: '#F6F3EC' };
-  app.innerHTML = `${renderShell(content, { route, selectedClient, profile, avatarColor, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  const onboardingHtml = renderOnboardingGuide({ open: onboardingOpen, step: onboardingStep, resumed: onboardingResumed });
+  app.innerHTML = `${renderShell(content, { route, selectedClient, profile, avatarColor, unreadCount })}${onboardingHtml}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  bindOnboardingGuide({
+    open: onboardingOpen,
+    step: onboardingStep,
+    onStepChange: (nextStep) => {
+      onboardingStep = nextStep;
+      onboardingResumed = false;
+      if (!onboardingManual && profile?.id) localStorage.setItem(onboardingStepKey(profile.id), String(nextStep));
+      render();
+    },
+    onComplete: completeOnboarding,
+    onSkip: completeOnboarding,
+    onDismiss: () => {
+      onboardingOpen = false;
+      onboardingDismissedThisVisit = true;
+      if (!onboardingManual && profile?.id) localStorage.setItem(onboardingStepKey(profile.id), String(onboardingStep));
+      clearOnboardingHighlights();
+      render();
+    },
+  });
   if (route === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   bindShell({
     timer,
@@ -228,7 +291,7 @@ function render() {
   } else if (route === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
   } else if (route === 'perfil') {
-    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
+    bindPerfil({ profile, onSignOut: handleSignOut, onOpenOnboarding: openOnboardingManual, onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw new Error(localizeError(error));
       return typeof data === 'string' ? data : 'Reporte diario enviado correctamente a tu correo.';
@@ -237,6 +300,7 @@ function render() {
     bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
+      onOpenOnboarding: openOnboardingManual,
       renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }),
       onSaveInicioLayout: async (layoutJson) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: layoutJson })) }; render(); },
       onResetInicioLayout: async () => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: null })) }; render(); },
@@ -319,6 +383,18 @@ async function establishSession(nextSession) {
       timer.start({ ...active, tag: task?.tag ?? 'General', description: active.description || task?.title || 'Trabajo general', project: project?.title ?? '', status: 'running' });
     }
     if (!window.location.hash || window.location.hash === '#login') window.history.replaceState(null, '', '#inicio');
+    if (!profile.onboarding_completed_at) {
+      const saved = localStorage.getItem(onboardingStepKey(profile.id));
+      onboardingStep = saved ? Math.max(0, Math.min(4, Number(saved) || 0)) : 0;
+      onboardingResumed = Boolean(saved && Number(saved) > 0);
+      onboardingManual = false;
+      onboardingDismissedThisVisit = false;
+      onboardingOpen = getRoute() === 'inicio';
+    } else {
+      onboardingOpen = false;
+      onboardingManual = false;
+    }
+    lastRenderedRoute = null;
     render();
   } catch (error) {
     session = null; profile = null; workspace = null; clearRuntimeData();
@@ -332,6 +408,8 @@ async function handleSignOut() {
     if (isSupabaseConfigured()) await signOut();
     sessionStorage.removeItem('vune_demo_session');
     session = null; profile = null; workspace = null; quotes = []; userKpis = []; profileEmails = []; auditLogs = []; recoveryMode = false;
+    onboardingOpen = false; onboardingStep = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
+    clearOnboardingHighlights();
     clearRuntimeData();
     document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
     window.history.replaceState(null, '', '#login');

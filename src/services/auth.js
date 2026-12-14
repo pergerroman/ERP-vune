@@ -74,7 +74,7 @@ export async function updatePassword(password) {
 export async function getCurrentProfile(userId) {
   if (!isSupabaseConfigured() || !userId) return null;
   const { data, error } = await supabase.from('profiles')
-    .select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, workday_start_time, workday_end_time, timezone, email_eod_enabled, inicio_layout_json')
+    .select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, workday_start_time, workday_end_time, timezone, email_eod_enabled, inicio_layout_json, onboarding_completed_at')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw new Error(localizeError(error));
@@ -88,7 +88,7 @@ export const getInternalProfile = getCurrentProfile;
 
 export async function updateInternalProfile(userId, changes) {
   const client = requireSupabase();
-  const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, timezone, workday_start_time, workday_end_time, email_eod_enabled, inicio_layout_json').single();
+  const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, timezone, workday_start_time, workday_end_time, email_eod_enabled, inicio_layout_json, onboarding_completed_at').single();
   if (error) throw new Error(localizeError(error));
   return data;
 }

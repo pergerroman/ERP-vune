@@ -104,6 +104,12 @@
   .inicio-grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .inicio-grid-12 > .inicio-span { grid-column: span var(--col-span, 4) / span var(--col-span, 4); }
 }
+.onboarding-target-highlight {
+  outline: 2px solid var(--vune-cyan) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(50, 200, 225, 0.22);
+  border-radius: 10px;
+}
 
 @media (max-width: 1023px) {
   :root { --sidebar-width: 76px; }
