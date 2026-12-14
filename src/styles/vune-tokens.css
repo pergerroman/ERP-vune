@@ -111,20 +111,66 @@
   border-radius: 10px;
 }
 
+.sidebar {
+  transition: width 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  overflow-x: hidden;
+}
+.sidebar-toggle { display: none; }
+
 @media (max-width: 1023px) {
   :root { --sidebar-width: 76px; }
+  .sidebar-toggle { display: grid; }
   .sidebar-label, .sidebar-brand-copy { display: none; }
   .sidebar-link { justify-content: center; padding-inline: 0; }
   .sidebar-link .material-symbols-outlined { font-size: 22px; }
   .sidebar-brand { justify-content: center; }
+
+  .sidebar.is-open {
+    width: 240px;
+    z-index: 45;
+    box-shadow: 8px 0 28px rgba(30, 30, 30, 0.14);
+  }
+  .sidebar.is-open .sidebar-label { display: inline; }
+  .sidebar.is-open .sidebar-brand-copy { display: block; }
+  .sidebar.is-open .sidebar-link { justify-content: flex-start; padding-inline: 12px; }
+  .sidebar.is-open .sidebar-brand { justify-content: flex-start; }
+}
+@media (max-width: 1023px) and (min-width: 701px) and (hover: hover) {
+  .sidebar:hover,
+  .sidebar:focus-within {
+    width: 240px;
+    z-index: 45;
+    box-shadow: 8px 0 28px rgba(30, 30, 30, 0.12);
+  }
+  .sidebar:hover .sidebar-label,
+  .sidebar:focus-within .sidebar-label { display: inline; }
+  .sidebar:hover .sidebar-brand-copy,
+  .sidebar:focus-within .sidebar-brand-copy { display: block; }
+  .sidebar:hover .sidebar-link,
+  .sidebar:focus-within .sidebar-link { justify-content: flex-start; padding-inline: 12px; }
+  .sidebar:hover .sidebar-brand,
+  .sidebar:focus-within .sidebar-brand { justify-content: flex-start; }
 }
 @media (max-width: 700px) {
   :root { --sidebar-width: 0px; --topbar-height: 60px; }
   body { min-width: 320px; }
   .topbar { padding-inline: 14px; }
-  .topbar-date, .topbar-new-task, .topbar-notifications, .topbar-avatar { display: none; }
+  .topbar-date, .topbar-divider, .topbar-new-task, .topbar-notifications, .topbar-avatar { display: none; }
   .topbar-logo { width: 72px; }
-  .sidebar { display: none; }
+  .sidebar {
+    width: 240px;
+    top: var(--topbar-height);
+    transform: translateX(-100%);
+    z-index: 45;
+  }
+  .sidebar.is-open {
+    transform: translateX(0);
+    box-shadow: 8px 0 28px rgba(30, 30, 30, 0.18);
+  }
+  .sidebar .sidebar-label { display: inline; }
+  .sidebar .sidebar-brand-copy { display: block; }
+  .sidebar .sidebar-link { justify-content: flex-start; padding-inline: 12px; }
+  .sidebar .sidebar-brand { justify-content: flex-start; }
   .main-content { margin-left: 0 !important; padding-bottom: 24px; }
   .main-inner { padding: 18px 14px; }
   .panel { padding: 18px; }

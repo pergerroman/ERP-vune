@@ -13,8 +13,8 @@ const icon = (name) => `<span aria-hidden="true" class="material-symbols-outline
 
 function renderNavLink([symbol, label, route], activeRoute) {
   const active = route === activeRoute;
-  return `<a data-route="${route}" class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${active ? 'active-nav' : 'muted hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'}" href="#${route}" ${active ? 'aria-current="page"' : ''}>
-    ${icon(symbol)}<span class="sidebar-label text-[13px]">${label}</span>
+  return `<a data-route="${route}" title="${escapeHtml(label)}" class="sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${active ? 'active-nav' : 'muted hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'}" href="#${route}" ${active ? 'aria-current="page"' : ''}>
+    ${icon(symbol)}<span class="sidebar-label whitespace-nowrap text-[13px]">${label}</span>
   </a>`;
 }
 
@@ -28,9 +28,10 @@ export function renderShell(content, { route = 'inicio', selectedClient = 'all',
   const avatarFg = avatarColor?.text_color || '#F6F3EC';
   return `
     <header class="topbar fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border-default)] bg-white px-6">
-      <div class="flex items-center gap-5">
+      <div class="flex items-center gap-3 sm:gap-5">
+        <button id="sidebar-toggle" class="sidebar-toggle grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-[var(--surface-hover)]" type="button" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="app-sidebar">${icon('menu')}</button>
         <img class="topbar-logo h-8 w-[88px] object-contain object-left" src="/assets/vune-logo.svg" alt="Vuné" />
-        <span aria-hidden="true" class="h-5 w-px bg-[var(--border-default)]"></span>
+        <span aria-hidden="true" class="topbar-divider h-5 w-px bg-[var(--border-default)]"></span>
         <time class="topbar-date text-[13px] muted" datetime="${dateValue}">${dateText}</time>
       </div>
       <div class="flex items-center gap-3">
@@ -49,12 +50,13 @@ export function renderShell(content, { route = 'inicio', selectedClient = 'all',
         <button aria-label="Cerrar sesión, ${escapeHtml(displayName)}" class="topbar-avatar grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-[var(--border-default)] p-0 text-[11px] font-semibold" style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}" id="sign-out" type="button">${profile?.avatar_url ? `<img src="${escapeHtml(profile.avatar_url)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</button>
       </div>
     </header>
-    <aside class="sidebar fixed bottom-0 left-0 top-14 z-30 flex w-[var(--sidebar-width)] flex-col justify-between border-r border-[var(--border-default)] bg-[var(--bg-sidebar)] p-4">
+    <div id="sidebar-backdrop" class="sidebar-backdrop fixed inset-0 top-14 z-[35] hidden bg-black/25" aria-hidden="true"></div>
+    <aside id="app-sidebar" class="sidebar fixed bottom-0 left-0 top-14 z-[42] flex w-[var(--sidebar-width)] flex-col justify-between border-r border-[var(--border-default)] bg-[var(--bg-sidebar)] p-4">
       <div class="space-y-6">
-        <div class="sidebar-brand flex items-center gap-3 px-2 pt-1"><span class="sidebar-brand-copy"><span class="block text-[14px] font-semibold">Estudio Vuné</span><span class="block text-[11px] muted">ERP interno</span></span></div>
+        <div class="sidebar-brand flex items-center gap-3 px-2 pt-1"><span class="sidebar-brand-copy whitespace-nowrap"><span class="block text-[14px] font-semibold">Estudio Vuné</span><span class="block text-[11px] muted">ERP interno</span></span></div>
         <nav aria-label="Navegación principal" class="space-y-1">${navigation.map((item) => renderNavLink(item, route)).join('')}</nav>
       </div>
-      <nav aria-label="Cuenta" class="space-y-1 border-t border-[var(--border-default)] pt-4">${accountNavigation.map((item) => renderNavLink(item, route)).join('')}<button class="sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] muted transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]" id="sidebar-sign-out" type="button">${icon('logout')}<span class="sidebar-label">Cerrar sesión</span></button></nav>
+      <nav aria-label="Cuenta" class="space-y-1 border-t border-[var(--border-default)] pt-4">${accountNavigation.map((item) => renderNavLink(item, route)).join('')}<button title="Cerrar sesión" class="sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] muted transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]" id="sidebar-sign-out" type="button">${icon('logout')}<span class="sidebar-label whitespace-nowrap">Cerrar sesión</span></button></nav>
     </aside>
     <main class="main-content ml-[var(--sidebar-width)] min-h-screen pt-14" id="main-content">
       <div class="main-inner mx-auto max-w-[1200px] space-y-6 px-6 py-6" id="page-content">${content}</div>
@@ -73,6 +75,20 @@ export function bindShell({ timer, onClientChange, onTimerTick = () => {}, onTim
     if (timer.isRunning()) timer.stop();
     else onTimerStartRequest();
   });
+  const sidebar = document.querySelector('#app-sidebar');
+  const sidebarToggle = document.querySelector('#sidebar-toggle');
+  const sidebarBackdrop = document.querySelector('#sidebar-backdrop');
+  const setSidebarOpen = (open) => {
+    if (!sidebar || !sidebarToggle) return;
+    sidebar.classList.toggle('is-open', open);
+    sidebarBackdrop?.classList.toggle('hidden', !open);
+    sidebarToggle.setAttribute('aria-expanded', String(open));
+    sidebarToggle.setAttribute('aria-label', open ? 'Cerrar menú de navegación' : 'Abrir menú de navegación');
+    sidebarToggle.innerHTML = icon(open ? 'close' : 'menu');
+  };
+  sidebarToggle?.addEventListener('click', () => setSidebarOpen(!sidebar?.classList.contains('is-open')));
+  sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
+  sidebar?.querySelectorAll('[data-route], #sidebar-sign-out').forEach((item) => item.addEventListener('click', () => setSidebarOpen(false)));
   document.querySelector('#client-filter').addEventListener('change', (event) => onClientChange(event.target.value));
   document.querySelector('.topbar-new-task').addEventListener('click', onNewTask);
   document.querySelector('#sign-out').addEventListener('click', onSignOut);
