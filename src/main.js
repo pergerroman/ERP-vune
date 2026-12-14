@@ -1,7 +1,7 @@
 import './styles/vune-tokens.css';
 import { bindShell, renderShell } from './components/Shell.js';
 import { bindNewTaskModal } from './components/TaskModal.js';
-import { bindOnboardingGuide, clearOnboardingHighlights, renderOnboardingGuide } from './components/OnboardingGuide.js';
+import { bindOnboardingGuide, clampOnboardingPosition, clearOnboardingHighlights, getOnboardingCard, renderOnboardingGuide } from './components/OnboardingGuide.js';
 import { bindInicio, renderInicio, updateInicioStats } from './pages/Inicio.js';
 import { bindTiempoDia, addStoppedTimeEntry, renderTiempoDia, updateTiempoStats } from './pages/TiempoDia.js';
 import { bindProyectos, renderProyectos } from './pages/Proyectos.js';
@@ -55,6 +55,7 @@ let billingDocuments = [];
 let billingProfitabilities = {};
 let onboardingOpen = false;
 let onboardingStep = 0;
+let onboardingCard = 0;
 let onboardingManual = false;
 let onboardingResumed = false;
 let onboardingDismissedThisVisit = false;
@@ -62,15 +63,44 @@ let lastRenderedRoute = null;
 
 const onboardingStepKey = (userId) => `vune_onboarding_step_${userId}`;
 
-function openOnboardingManual() {
-  onboardingManual = true;
-  onboardingStep = 0;
+function readSavedOnboardingPosition(userId) {
+  if (!userId) return { step: 0, card: 0, hasProgress: false };
+  const raw = localStorage.getItem(onboardingStepKey(userId));
+  if (!raw) return { step: 0, card: 0, hasProgress: false };
+  const [stepPart, cardPart] = String(raw).split(':');
+  const pos = clampOnboardingPosition(Number(stepPart) || 0, Number(cardPart) || 0);
+  return { ...pos, hasProgress: pos.step > 0 || pos.card > 0 };
+}
+
+function saveOnboardingPosition(userId, step, card) {
+  if (!userId) return;
+  localStorage.setItem(onboardingStepKey(userId), `${step}:${card}`);
+}
+
+function navigateOnboardingTo(nextStep, nextCard = 0) {
+  const { step, card, cardObj } = getOnboardingCard(nextStep, nextCard);
+  onboardingStep = step;
+  onboardingCard = card;
   onboardingResumed = false;
-  onboardingOpen = true;
+  if (!onboardingManual && profile?.id) saveOnboardingPosition(profile.id, step, card);
+  if (cardObj.viewState && 'showProspects' in cardObj.viewState) {
+    showProspects = Boolean(cardObj.viewState.showProspects);
+  }
+  const targetRoute = cardObj.route;
+  if (targetRoute && getRoute() !== targetRoute) {
+    window.history.replaceState(null, '', `#${targetRoute}`);
+  }
   render();
 }
 
-async function completeOnboarding() {
+function openOnboardingManual() {
+  onboardingManual = true;
+  onboardingDismissedThisVisit = false;
+  onboardingOpen = true;
+  navigateOnboardingTo(0, 0);
+}
+
+async function completeOnboarding({ returnToInicio = false } = {}) {
   const userId = profile?.id;
   onboardingOpen = false;
   onboardingResumed = false;
@@ -85,6 +115,9 @@ async function completeOnboarding() {
     }
   }
   onboardingManual = false;
+  if (returnToInicio && getRoute() !== 'inicio') {
+    window.history.replaceState(null, '', '#inicio');
+  }
   render();
 }
 
@@ -136,61 +169,64 @@ function render() {
   if (!session || !session.user?.email_confirmed_at || !profile) { renderAuthError(); return; }
   const route = getRoute();
   if (lastRenderedRoute !== 'inicio' && route === 'inicio' && !profile.onboarding_completed_at && !onboardingOpen && !onboardingManual) {
-    const saved = localStorage.getItem(onboardingStepKey(profile.id));
-    onboardingStep = saved ? Math.max(0, Math.min(4, Number(saved) || 0)) : 0;
-    onboardingResumed = Boolean(onboardingDismissedThisVisit || (saved && Number(saved) > 0));
+    const saved = readSavedOnboardingPosition(profile.id);
+    onboardingStep = saved.step;
+    onboardingCard = saved.card;
+    onboardingResumed = Boolean(onboardingDismissedThisVisit || saved.hasProgress);
     onboardingOpen = true;
     onboardingDismissedThisVisit = false;
+    const { cardObj } = getOnboardingCard(onboardingStep, onboardingCard);
+    if (cardObj.viewState && 'showProspects' in cardObj.viewState) showProspects = Boolean(cardObj.viewState.showProspects);
+    if (cardObj.route && cardObj.route !== 'inicio') {
+      window.history.replaceState(null, '', `#${cardObj.route}`);
+    }
   }
-  lastRenderedRoute = route;
-  document.title = `${routeTitles[route] || 'Inicio'} — Estudio Vuné ERP`;
+  const activeRoute = getRoute();
+  lastRenderedRoute = activeRoute;
+  document.title = `${routeTitles[activeRoute] || 'Inicio'} — Estudio Vuné ERP`;
   const activeKpis = userKpis.filter((item) => item.is_active);
   const kpiData = Object.fromEntries(activeKpis.map((item) => [item.id, calculateInicioKpi(item)]));
   const pageProps = { selectedClient, timer };
   let content;
-  if (route === 'tiempo-dia') content = renderTiempoDia({ ...pageProps, selectedDate });
-  else if (route === 'proyectos') content = renderProyectos({
+  if (activeRoute === 'tiempo-dia') content = renderTiempoDia({ ...pageProps, selectedDate });
+  else if (activeRoute === 'proyectos') content = renderProyectos({
     projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [],
     selectedClient, templates: workspace?.projectTemplates ?? [],
   });
-  else if (route === 'clientes') content = renderClientes({
+  else if (activeRoute === 'clientes') content = renderClientes({
     clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [],
     prospects: workspace?.prospects ?? [], showProspects,
   });
-  else if (route === 'calendario') content = renderCalendario({
+  else if (activeRoute === 'calendario') content = renderCalendario({
     tasks: workspace?.tasks ?? [], projects: workspace?.projects ?? [], users: workspace?.users ?? [], selectedClient,
     date: calendarDate, selectedDate: calendarSelectedDate, ...calendarFilters,
   });
-  else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
-  else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
-  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, backgroundColors });
-  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }), data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
+  else if (activeRoute === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
+  else if (activeRoute === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
+  else if (activeRoute === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, backgroundColors });
+  else if (activeRoute === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }), data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio({ ...pageProps, inicioLayout: profile?.inicio_layout_json ?? null, customKpis: userKpis, kpiData });
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
   const avatarColor = backgroundColors.find((item) => item.id === profile?.background_color_id) || backgroundColors[0] || { hex_color: '#1E1E1E', text_color: '#F6F3EC' };
-  const onboardingHtml = renderOnboardingGuide({ open: onboardingOpen, step: onboardingStep, resumed: onboardingResumed });
-  app.innerHTML = `${renderShell(content, { route, selectedClient, profile, avatarColor, unreadCount })}${onboardingHtml}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  const onboardingHtml = renderOnboardingGuide({ open: onboardingOpen, step: onboardingStep, card: onboardingCard, resumed: onboardingResumed });
+  app.innerHTML = `${renderShell(content, { route: activeRoute, selectedClient, profile, avatarColor, unreadCount })}${onboardingHtml}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
   bindOnboardingGuide({
     open: onboardingOpen,
     step: onboardingStep,
-    onStepChange: (nextStep) => {
-      onboardingStep = nextStep;
-      onboardingResumed = false;
-      if (!onboardingManual && profile?.id) localStorage.setItem(onboardingStepKey(profile.id), String(nextStep));
-      render();
-    },
-    onComplete: completeOnboarding,
-    onSkip: completeOnboarding,
+    card: onboardingCard,
+    onNavigate: navigateOnboardingTo,
+    onComplete: () => completeOnboarding({ returnToInicio: true }),
+    onSkip: () => completeOnboarding({ returnToInicio: false }),
     onDismiss: () => {
       onboardingOpen = false;
       onboardingDismissedThisVisit = true;
-      if (!onboardingManual && profile?.id) localStorage.setItem(onboardingStepKey(profile.id), String(onboardingStep));
+      if (!onboardingManual && profile?.id) saveOnboardingPosition(profile.id, onboardingStep, onboardingCard);
       clearOnboardingHighlights();
       render();
     },
   });
-  if (route === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  if (activeRoute === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   bindShell({
     timer,
     onClientChange: (clientId) => { selectedClient = clientId; render(); },
@@ -216,7 +252,7 @@ function render() {
     },
   });
 
-  if (route === 'tiempo-dia') {
+  if (activeRoute === 'tiempo-dia') {
     bindTiempoDia({
       selectedDate, selectedClient, timer, onRefresh: render,
       onDateChange: (offset, reset) => {
@@ -228,7 +264,7 @@ function render() {
       onManualSave: (entry) => createTimeEntry(entry),
       onEntryUpdate: (id, changes) => updateTimeEntry(id, changes),
     });
-  } else if (route === 'proyectos') {
+  } else if (activeRoute === 'proyectos') {
     bindProyectos({
       projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [],
       templates: workspace?.projectTemplates ?? [], selectedClient,
@@ -242,7 +278,7 @@ function render() {
       },
       onProjectDetail: async (projectId) => ({ stages: await listProjectStages(projectId), profitability: await getProjectProfitability(projectId) }),
     });
-  } else if (route === 'clientes') {
+  } else if (activeRoute === 'clientes') {
     bindClientes({
       clients: workspace?.clients ?? [],
       projects: workspace?.projects ?? [],
@@ -256,14 +292,14 @@ function render() {
       onConvertProspect: async (id, input) => { await convertProspectToClient(id, input); await refreshWorkspace(); render(); },
       onUpdateClient: async (id, input) => { await updateClient(id, input); await refreshWorkspace(); render(); },
     });
-  } else if (route === 'calendario') {
+  } else if (activeRoute === 'calendario') {
     bindCalendario({
       date: calendarDate, selectedDate: calendarSelectedDate,
       onDateChange: (date, selected) => { calendarDate = date; calendarSelectedDate = selected; render(); },
       onFilterChange: (changes) => { calendarFilters = { ...calendarFilters, ...changes }; render(); },
       onNewTask: (date) => taskModal?.open({ clientId: selectedClient === 'all' ? undefined : selectedClient, selectedDate: date }),
     });
-  } else if (route === 'presupuestos') {
+  } else if (activeRoute === 'presupuestos') {
     bindPresupuestos({
       quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [],
       onCreate: async ({ kind, data, items_snapshot, terms_snapshot, total_amount }) => {
@@ -288,15 +324,15 @@ function render() {
       onPdf: (quote) => generateQuotePdf(quote.id),
       onRefresh: async () => { await refreshWorkspace(); quotes = await listQuotes(); render(); },
     });
-  } else if (route === 'facturacion-reportes') {
+  } else if (activeRoute === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
-  } else if (route === 'perfil') {
+  } else if (activeRoute === 'perfil') {
     bindPerfil({ profile, onSignOut: handleSignOut, onOpenOnboarding: openOnboardingManual, onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw new Error(localizeError(error));
       return typeof data === 'string' ? data : 'Reporte diario enviado correctamente a tu correo.';
     } });
-  } else if (route === 'configuracion') {
+  } else if (activeRoute === 'configuracion') {
     bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
@@ -384,9 +420,10 @@ async function establishSession(nextSession) {
     }
     if (!window.location.hash || window.location.hash === '#login') window.history.replaceState(null, '', '#inicio');
     if (!profile.onboarding_completed_at) {
-      const saved = localStorage.getItem(onboardingStepKey(profile.id));
-      onboardingStep = saved ? Math.max(0, Math.min(4, Number(saved) || 0)) : 0;
-      onboardingResumed = Boolean(saved && Number(saved) > 0);
+      const saved = readSavedOnboardingPosition(profile.id);
+      onboardingStep = saved.step;
+      onboardingCard = saved.card;
+      onboardingResumed = saved.hasProgress;
       onboardingManual = false;
       onboardingDismissedThisVisit = false;
       onboardingOpen = getRoute() === 'inicio';
@@ -408,7 +445,7 @@ async function handleSignOut() {
     if (isSupabaseConfigured()) await signOut();
     sessionStorage.removeItem('vune_demo_session');
     session = null; profile = null; workspace = null; quotes = []; userKpis = []; profileEmails = []; auditLogs = []; recoveryMode = false;
-    onboardingOpen = false; onboardingStep = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
+    onboardingOpen = false; onboardingStep = 0; onboardingCard = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
     clearOnboardingHighlights();
     clearRuntimeData();
     document.documentElement.style.setProperty('--bg-app', '#F6F3EC');

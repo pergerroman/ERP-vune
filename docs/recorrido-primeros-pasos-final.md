@@ -30,54 +30,39 @@ Si todavía estás conversando con un posible cliente, podés guardarlo como **P
 
 ## 3. Formato y navegación
 
-El tutorial se presenta como una secuencia de cinco pasos. En cada pantalla se muestra un título, una explicación breve y, cuando corresponda, una o dos acciones para ubicar en la interfaz.
+El tutorial se presenta como una secuencia de cinco pasos con cambio automático de pestaña: al avanzar o retroceder, el sistema navega a la pantalla correspondiente y resalta en vivo los controles mencionados. Dentro de cada paso puede haber entre 1 y 4 tarjetas breves (solo cuando es indispensable diferenciar un foco específico).
 
-**Controles:** `Saltar guía`, `Anterior`, `Siguiente` y `Finalizar`. La guía se puede cerrar en cualquier momento. Al terminar o saltarla, no vuelve a aparecer automáticamente. Se puede iniciar otra vez desde `Perfil` o `Configuración`, mediante `Ver tutorial de primeros pasos`.
+**Controles:** `Saltar guía`, `Anterior`, `Siguiente`, `Finalizar`, pestañas de pasos (`1..5`) e indicador de tarjetas internas (`1/2`, `2/2`, etc.). La guía se puede cerrar en cualquier momento. Al terminar o saltarla, no vuelve a aparecer automáticamente. Se puede iniciar otra vez desde `Perfil` o `Configuración`, mediante `Ver tutorial de primeros pasos`.
 
-En escritorio, se puede resaltar el área de la interfaz relacionada con el paso actual. En pantallas pequeñas, el texto debe seguir siendo legible y los controles fáciles de tocar.
+Al cambiar de tarjeta, se resaltan los elementos visibles de la interfaz relacionados con ese foco y, si quedan fuera de vista, la pantalla hace scroll suave hasta mostrarlos. En pantallas pequeñas, el texto sigue siendo legible y los controles fáciles de tocar.
 
 ## 4. Recorrido y textos finales
 
-### Paso 1 de 5 — Inicio
+### Paso 1 de 5 — Inicio (2 tarjetas · `#inicio`)
 
-**Título:** Empezá desde Inicio  
-**Texto:** En Inicio encontrás un resumen de tus tareas y actividad. Desde la barra superior podés filtrar por cliente, crear una tarea y acceder al cronómetro.
+- **Tarjeta 1/2 — Empezá desde Inicio:** resumen de tareas, avances y actividad diaria + acceso a `Personalizar inicio`. Resalta `Inicio` y `Personalizar inicio`.
+- **Tarjeta 2/2 — Usá la barra superior desde cualquier pantalla:** filtro por cliente, alta rápida de tarea y cronómetro fijo. Resalta `Todos los clientes`, `+ Nueva tarea` y el cronómetro.
 
-**Señalar:** `Todos los clientes`, `+ Nueva tarea` y el cronómetro.  
-**Acción:** `Siguiente`
+### Paso 2 de 5 — Clientes y prospectos (2 tarjetas · `#clientes`)
 
-### Paso 2 de 5 — Clientes y prospectos
+- **Tarjeta 1/2 — Registrá tus clientes activos:** alta de cuentas activas (`+ Nuevo cliente`). Resalta `Clientes`, `Clientes activos` y `+ Nuevo cliente`.
+- **Tarjeta 2/2 — Cargá prospectos antes de confirmar el trabajo:** cambia automáticamente a la pestaña `Prospectos` y señala `Prospectos`, `+ Nuevo cliente rápido` y `Presupuestos`. Nota: para cotizar antes de confirmar, usar `Presupuestos`.
 
-**Título:** Registrá a quién corresponde el trabajo  
-**Texto:** En `Clientes` guardás las cuentas activas. Si todavía es un contacto en evaluación, cargalo como `Prospecto`. Podés convertirlo en cliente cuando el trabajo avance.
+### Paso 3 de 5 — Proyectos y tareas (2 tarjetas · `#proyectos`)
 
-**Señalar:** `+ Nuevo cliente` y la sección `Prospectos`.  
-**Nota opcional:** Para preparar una cotización antes de confirmar el trabajo, podés usar `Presupuestos`.
+- **Tarjeta 1/2 — Creá un proyecto dentro del cliente:** alta de proyecto con modalidad de cobro (valor por hora o valor fijo) y plantilla opcional. Resalta `Proyectos` y `+ Nuevo proyecto`.
+- **Tarjeta 2/2 — Dividí el proyecto en tareas y consultá su ficha:** uso de `+ Nueva tarea` y `Ver ficha` sobre el listado de proyectos. Resalta `+ Nueva tarea` y `Ver ficha` / listado.
 
-### Paso 3 de 5 — Proyectos y tareas
+### Paso 4 de 5 — Registro de tiempo (2 tarjetas · `#tiempo-dia`)
 
-**Título:** Organizá el trabajo  
-**Texto:** Creá un proyecto dentro del cliente correspondiente. Después, agregá tareas para dividir el trabajo en actividades concretas.
+- **Tarjeta 1/2 — Registrá horas con el cronómetro:** inicio rápido, botón `Play / Stop` y marca `Facturable ($)`. Nota: si cerrás el navegador con el cronómetro activo, sigue en curso hasta detenerlo. Resalta `Tiempo día`, cronómetro, barra rápida y `$`.
+- **Tarjeta 2/2 — Cargá horas después con Carga manual:** uso de `+ Carga manual` y selector de fecha. Resalta `+ Carga manual` y la fecha.
 
-**Señalar:** `+ Nuevo proyecto`, `Ver ficha` y `+ Nueva tarea`.  
-**Nota:** Si corresponde, elegí cómo se cobrará el proyecto. Podés usar un valor por hora o un valor fijo.
+### Paso 5 de 5 — Seguimiento y cuenta (3 tarjetas · `#calendario` → `#facturacion-reportes` → `#perfil`)
 
-### Paso 4 de 5 — Registro de tiempo
-
-**Título:** Registrá las horas trabajadas  
-**Texto:** Iniciá el cronómetro desde una tarea para registrar el tiempo. Si necesitás cargar horas después, usá `+ Carga manual`. Indicá si el tiempo es facturable o interno.
-
-**Señalar:** `Play / Stop`, `+ Carga manual` y `Facturable / Interno`.  
-**Nota:** Si cerrás el navegador con el cronómetro activo, el registro sigue en curso. Detenelo cuando termines.
-
-### Paso 5 de 5 — Seguimiento y cuenta
-
-**Título:** Consultá avances y ajustá tu cuenta  
-**Texto:** Usá `Calendario` para revisar fechas e hitos. En `Facturación/reportes` podés consultar las horas registradas y los reportes. Desde `Perfil` ajustás tus datos; en `Configuración` podés personalizar Inicio.
-
-**Para volver a esta guía:** abrí `Perfil` o `Configuración` y seleccioná `Ver tutorial de primeros pasos`.
-
-**Acción:** `Anterior` · `Finalizar`
+- **Tarjeta 1/3 — Revisá fechas y entregas en Calendario:** cambia a `Calendario` y resalta `+ Nuevo hito / tarea` y los filtros por responsable y proyecto.
+- **Tarjeta 2/3 — Consultá horas y reportes:** cambia a `Facturación/reportes` y resalta el resumen mensual y los reportes.
+- **Tarjeta 3/3 — Ajustá tu perfil y volvé a esta guía cuando quieras:** cambia a `Perfil`, señala `Perfil`, `Configuración` y el botón **`Ver tutorial de primeros pasos`**, e indica que ahí se puede volver a abrir la guía en cualquier momento. Al tocar `Finalizar`, guarda la finalización y vuelve a `Inicio`.
 
 ## 5. Reglas de interacción
 

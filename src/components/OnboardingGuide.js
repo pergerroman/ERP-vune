@@ -1,61 +1,162 @@
 import { escapeHtml } from '../utils/html.js';
 
+// Cada paso admite entre 1 y 4 tarjetas breves (solo cuando es indispensable diferenciar un foco específico).
+// Al avanzar o elegir un paso, el sistema navega automáticamente a `route` (y aplica `viewState` si corresponde)
+// y resalta los elementos visibles definidos en `selectors`.
 export const ONBOARDING_STEPS = [
   {
     id: 'inicio',
     tab: '1. Inicio',
     section: 'Inicio',
-    title: 'Empezá desde Inicio',
-    text: 'En Inicio encontrás un resumen de tus tareas y actividad. Desde la barra superior podés filtrar por cliente, crear una tarea y acceder al cronómetro.',
-    highlights: ['Todos los clientes', '+ Nueva tarea', 'Cronómetro'],
-    selectors: ['#client-filter', '.topbar-new-task', '#timer-toggle'],
-    route: 'inicio',
+    cards: [
+      {
+        title: 'Empezá desde Inicio',
+        text: 'En Inicio encontrás el resumen de tus tareas, avances y actividad diaria. Desde acá también podés abrir el editor para ordenar los bloques a tu manera.',
+        highlights: ['Inicio', 'Personalizar inicio'],
+        selectors: ['[data-route="inicio"]', 'a[href="#configuracion?panel=pizarra"]'],
+        route: 'inicio',
+      },
+      {
+        title: 'Usá la barra superior desde cualquier pantalla',
+        text: 'La barra superior queda siempre fija para filtrar por cliente, crear una tarea rápida o iniciar el cronómetro sin cambiar de pestaña.',
+        highlights: ['Todos los clientes', '+ Nueva tarea', 'Cronómetro'],
+        selectors: ['#client-filter', '.topbar-new-task', '#timer-toggle'],
+        route: 'inicio',
+      },
+    ],
   },
   {
     id: 'clientes',
     tab: '2. Clientes',
     section: 'Clientes y prospectos',
-    title: 'Registrá a quién corresponde el trabajo',
-    text: 'En Clientes guardás las cuentas activas. Si todavía es un contacto en evaluación, cargalo como Prospecto. Podés convertirlo en cliente cuando el trabajo avance.',
-    highlights: ['+ Nuevo cliente', 'Prospectos'],
-    note: 'Para preparar una cotización antes de confirmar el trabajo, podés usar Presupuestos.',
-    selectors: ['[data-route="clientes"]', '[data-route="presupuestos"]', '#open-client-create', '#prospects-tab'],
-    route: 'clientes',
+    cards: [
+      {
+        title: 'Registrá tus clientes activos',
+        text: 'En Clientes guardás las cuentas activas del estudio. Usá + Nuevo cliente para dar de alta una cuenta con su abreviatura, rubro y CUIT.',
+        highlights: ['Clientes activos', '+ Nuevo cliente'],
+        selectors: ['[data-route="clientes"]', '#active-clients-tab', '#open-client-create'],
+        route: 'clientes',
+        viewState: { showProspects: false },
+      },
+      {
+        title: 'Cargá prospectos antes de confirmar el trabajo',
+        text: 'Si el contacto todavía está en evaluación, cargalo en Prospectos. Cuando avance, podés convertirlo en cliente activo o cotizarle desde Presupuestos.',
+        highlights: ['Prospectos', '+ Nuevo cliente rápido', 'Presupuestos'],
+        note: 'Para preparar una cotización antes de confirmar el trabajo, podés usar Presupuestos.',
+        selectors: ['#prospects-tab', '#open-client-create', '[data-route="presupuestos"]'],
+        route: 'clientes',
+        viewState: { showProspects: true },
+      },
+    ],
   },
   {
     id: 'proyectos',
     tab: '3. Proyectos',
     section: 'Proyectos y tareas',
-    title: 'Organizá el trabajo',
-    text: 'Creá un proyecto dentro del cliente correspondiente. Después, agregá tareas para dividir el trabajo en actividades concretas.',
-    highlights: ['+ Nuevo proyecto', 'Ver ficha', '+ Nueva tarea'],
-    note: 'Si corresponde, elegí cómo se cobrará el proyecto. Podés usar un valor por hora o un valor fijo.',
-    selectors: ['[data-route="proyectos"]', '#open-project-dialog', '.project-detail-button', '.topbar-new-task'],
-    route: 'proyectos',
+    cards: [
+      {
+        title: 'Creá un proyecto dentro del cliente',
+        text: 'En Proyectos organizás cada trabajo asociado a su cliente. Al crearlo podés definir modalidad de cobro (valor por hora o valor fijo) y plantilla de etapas.',
+        highlights: ['+ Nuevo proyecto', 'Modalidad de cobro'],
+        note: 'Si corresponde, elegí cómo se cobrará el proyecto. Podés usar un valor por hora o un valor fijo.',
+        selectors: ['[data-route="proyectos"]', '#open-project-dialog'],
+        route: 'proyectos',
+      },
+      {
+        title: 'Dividí el proyecto en tareas y consultá su ficha',
+        text: 'Agregá tareas con + Nueva tarea para dividir el trabajo en actividades concretas. En cada proyecto, Ver ficha muestra etapas, tareas y avance.',
+        highlights: ['+ Nueva tarea', 'Ver ficha'],
+        selectors: ['.topbar-new-task', '.project-detail-button', 'section[aria-label="Listado de proyectos"]'],
+        route: 'proyectos',
+      },
+    ],
   },
   {
     id: 'tiempo',
     tab: '4. Tiempo',
     section: 'Registro de tiempo',
-    title: 'Registrá las horas trabajadas',
-    text: 'Iniciá el cronómetro desde una tarea para registrar el tiempo. Si necesitás cargar horas después, usá + Carga manual. Indicá si el tiempo es facturable o interno.',
-    highlights: ['Play / Stop', '+ Carga manual', 'Facturable / Interno'],
-    note: 'Si cerrás el navegador con el cronómetro activo, el registro sigue en curso. Detenelo cuando termines.',
-    selectors: ['[data-route="tiempo-dia"]', '#timer-toggle', '#open-manual-time', '#quick-billable'],
-    route: 'tiempo-dia',
+    cards: [
+      {
+        title: 'Registrá horas con el cronómetro',
+        text: 'En Tiempo día podés iniciar el cronómetro desde la barra rápida o desde la barra superior, e indicar con $ si el tiempo es facturable o interno.',
+        highlights: ['Play / Stop', 'Iniciar', 'Facturable ($)'],
+        note: 'Si cerrás el navegador con el cronómetro activo, el registro sigue en curso. Detenelo cuando termines.',
+        selectors: ['[data-route="tiempo-dia"]', '#timer-toggle', '#quick-time-form', '#quick-billable'],
+        route: 'tiempo-dia',
+      },
+      {
+        title: 'Cargá horas después con Carga manual',
+        text: 'Si trabajaste sin el cronómetro encendido o necesitás ajustar un bloque de otro día, usá + Carga manual y el selector de fecha.',
+        highlights: ['+ Carga manual', 'Selector de fecha'],
+        selectors: ['#open-manual-time', '#date-today'],
+        route: 'tiempo-dia',
+      },
+    ],
   },
   {
     id: 'cuenta',
     tab: '5. Cuenta',
     section: 'Seguimiento y cuenta',
-    title: 'Consultá avances y ajustá tu cuenta',
-    text: 'Usá Calendario para revisar fechas e hitos. En Facturación/reportes podés consultar las horas registradas y los reportes. Desde Perfil ajustás tus datos; en Configuración podés personalizar Inicio.',
-    highlights: ['Calendario', 'Facturación/reportes', 'Perfil', 'Configuración'],
-    note: 'Para volver a esta guía: abrí Perfil o Configuración y seleccioná Ver tutorial de primeros pasos.',
-    selectors: ['[data-route="calendario"]', '[data-route="facturacion-reportes"]', '[data-route="perfil"]', '[data-route="configuracion"]'],
-    route: 'perfil',
+    cards: [
+      {
+        title: 'Revisá fechas y entregas en Calendario',
+        text: 'En Calendario ves las entregas del mes, hitos próximos y bloqueos en una grilla mensual filtrable por responsable o proyecto.',
+        highlights: ['Calendario', '+ Nuevo hito / tarea', 'Filtros'],
+        selectors: ['[data-route="calendario"]', '#calendar-new-task', '#calendar-assignee', '#calendar-project'],
+        route: 'calendario',
+      },
+      {
+        title: 'Consultá horas y reportes',
+        text: 'En Facturación/reportes podés revisar horas facturables, rentabilidad mensual por proyecto o cliente y los comprobantes del legajo.',
+        highlights: ['Facturación/reportes'],
+        selectors: ['[data-route="facturacion-reportes"]', '#page-content'],
+        route: 'facturacion-reportes',
+      },
+      {
+        title: 'Ajustá tu perfil y volvé a esta guía cuando quieras',
+        text: 'En Perfil configurás tu foto o color de avatar y tus datos. En Configuración personalizás tu pizarra de Inicio.',
+        highlights: ['Perfil', 'Configuración', 'Ver tutorial de primeros pasos'],
+        note: 'Para volver a esta guía: abrí Perfil o Configuración y seleccioná Ver tutorial de primeros pasos.',
+        selectors: ['[data-route="perfil"]', '[data-route="configuracion"]', '#open-onboarding-perfil'],
+        route: 'perfil',
+      },
+    ],
   },
 ];
+
+export function clampOnboardingPosition(step = 0, card = 0) {
+  const safeStep = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, Number(step) || 0));
+  const cards = ONBOARDING_STEPS[safeStep].cards;
+  const safeCard = Math.max(0, Math.min(cards.length - 1, Number(card) || 0));
+  return { step: safeStep, card: safeCard };
+}
+
+export function getOnboardingCard(step = 0, card = 0) {
+  const pos = clampOnboardingPosition(step, card);
+  return {
+    ...pos,
+    stepObj: ONBOARDING_STEPS[pos.step],
+    cardObj: ONBOARDING_STEPS[pos.step].cards[pos.card],
+  };
+}
+
+export function getNextOnboardingPosition(step = 0, card = 0) {
+  const pos = clampOnboardingPosition(step, card);
+  const cards = ONBOARDING_STEPS[pos.step].cards;
+  if (pos.card < cards.length - 1) return { step: pos.step, card: pos.card + 1 };
+  if (pos.step < ONBOARDING_STEPS.length - 1) return { step: pos.step + 1, card: 0 };
+  return null;
+}
+
+export function getPrevOnboardingPosition(step = 0, card = 0) {
+  const pos = clampOnboardingPosition(step, card);
+  if (pos.card > 0) return { step: pos.step, card: pos.card - 1 };
+  if (pos.step > 0) {
+    const prevStep = pos.step - 1;
+    return { step: prevStep, card: ONBOARDING_STEPS[prevStep].cards.length - 1 };
+  }
+  return null;
+}
 
 export function clearOnboardingHighlights() {
   document.querySelectorAll('.onboarding-target-highlight').forEach((el) => {
@@ -63,38 +164,49 @@ export function clearOnboardingHighlights() {
   });
 }
 
-export function applyOnboardingHighlights(stepIndex) {
+export function applyOnboardingHighlights(stepIndex = 0, cardIndex = 0) {
   clearOnboardingHighlights();
-  if (typeof window === 'undefined' || window.innerWidth < 1024) return;
-  const step = ONBOARDING_STEPS[stepIndex];
-  if (!step) return;
-  for (const selector of step.selectors) {
+  const { cardObj } = getOnboardingCard(stepIndex, cardIndex);
+  if (!cardObj?.selectors?.length) return;
+  let firstVisible = null;
+  for (const selector of cardObj.selectors) {
     const el = document.querySelector(selector);
     if (el && el.offsetParent !== null) {
       el.classList.add('onboarding-target-highlight');
+      if (!firstVisible) firstVisible = el;
+    }
+  }
+  if (firstVisible && typeof window !== 'undefined' && window.innerWidth >= 768) {
+    const rect = firstVisible.getBoundingClientRect();
+    if (rect.top < 64 || rect.bottom > window.innerHeight - 24) {
+      firstVisible.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 }
 
-export function renderOnboardingGuide({ open = false, step = 0, resumed = false } = {}) {
+export function renderOnboardingGuide({ open = false, step = 0, card = 0, resumed = false } = {}) {
   if (!open) return '';
-  const safeIndex = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, Number(step) || 0));
-  const current = ONBOARDING_STEPS[safeIndex];
-  const isFirst = safeIndex === 0;
-  const isLast = safeIndex === ONBOARDING_STEPS.length - 1;
+  const { step: safeStep, card: safeCard, stepObj, cardObj } = getOnboardingCard(step, card);
+  const isFirst = !getPrevOnboardingPosition(safeStep, safeCard);
+  const isLast = !getNextOnboardingPosition(safeStep, safeCard);
+  const cardCount = stepObj.cards.length;
 
   const tabs = ONBOARDING_STEPS.map((item, index) => {
-    const active = index === safeIndex;
+    const active = index === safeStep;
     return `<button type="button" class="onboarding-tab rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${active ? 'bg-[var(--vune-ink)] text-[var(--vune-cream)]' : 'bg-[var(--surface-subtle)] muted hover:text-[var(--text-primary)]'}" data-step="${index}" aria-pressed="${active}">${escapeHtml(item.tab)}</button>`;
   }).join('');
 
-  const highlightPills = current.highlights
+  const cardDots = cardCount > 1
+    ? `<div class="flex items-center gap-1.5" role="group" aria-label="Tarjetas del paso ${safeStep + 1}">${stepObj.cards.map((_, idx) => `<button type="button" class="onboarding-subcard-dot h-2 rounded-full transition-all ${idx === safeCard ? 'w-5 bg-[var(--vune-ink)]' : 'w-2 bg-[var(--border-strong)] hover:bg-[var(--vune-ink)]/60'}" data-card="${idx}" aria-label="Tarjeta ${idx + 1} de ${cardCount}" aria-pressed="${idx === safeCard}"></button>`).join('')}<span class="ml-1 text-[10px] tabular-nums muted">${safeCard + 1}/${cardCount}</span></div>`
+    : '';
+
+  const highlightPills = (cardObj.highlights || [])
     .map((label) => `<span class="rounded-full border border-[var(--border-default)] bg-[var(--bg-app)] px-2.5 py-1 text-[11px] font-medium">${escapeHtml(label)}</span>`)
     .join('');
 
   return `<aside id="onboarding-guide" class="onboarding-card fixed bottom-4 right-4 z-[60] w-[min(460px,calc(100vw-2rem))] rounded-[20px] border border-[var(--border-strong)] bg-white p-5 shadow-lg sm:bottom-6 sm:right-6 sm:p-6" role="region" aria-label="Guía de primeros pasos">
     <div class="flex items-center justify-between gap-2">
-      <p class="text-[10px] font-semibold uppercase tracking-[.14em]" style="color:var(--vune-brown)">Primeros pasos · Paso ${safeIndex + 1} de ${ONBOARDING_STEPS.length}</p>
+      <p class="text-[10px] font-semibold uppercase tracking-[.14em]" style="color:var(--vune-brown)">Primeros pasos · Paso ${safeStep + 1} de ${ONBOARDING_STEPS.length}</p>
       <div class="flex items-center gap-2">
         <button id="onboarding-skip" type="button" class="rounded-full px-2.5 py-1 text-[11px] muted underline underline-offset-4 hover:text-[var(--text-primary)]">Saltar guía</button>
         <button id="onboarding-dismiss" type="button" class="grid h-7 w-7 place-items-center rounded-full muted hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]" aria-label="Cerrar por ahora">×</button>
@@ -103,16 +215,14 @@ export function renderOnboardingGuide({ open = false, step = 0, resumed = false 
     <nav class="mt-3 flex flex-wrap gap-1.5" aria-label="Pasos del tutorial">${tabs}</nav>
     <div class="mt-4 space-y-3">
       ${resumed ? '<p class="text-[11px] font-medium" style="color:var(--status-ok-fg)">Retomaste la guía donde la dejaste.</p>' : ''}
-      <div>
-        <span class="status-info inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-medium">${escapeHtml(current.section)}</span>
-        <h2 class="page-title mt-2 text-[24px] leading-snug">${escapeHtml(current.title)}</h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="status-info inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-medium">${escapeHtml(stepObj.section)}</span>
+        ${cardDots}
       </div>
-      <p class="text-[13px] leading-relaxed muted">${escapeHtml(current.text)}</p>
-      <div class="space-y-1.5">
-        <p class="text-[10px] font-semibold uppercase tracking-wide muted">Ubicar en pantalla</p>
-        <div class="flex flex-wrap gap-1.5">${highlightPills}</div>
-      </div>
-      ${current.note ? `<div class="rounded-xl border-l-[3px] border-[var(--vune-cyan)] bg-[var(--bg-app)] px-3.5 py-2.5 text-[12px] leading-relaxed">${escapeHtml(current.note)}</div>` : ''}
+      <h2 class="page-title text-[23px] leading-snug">${escapeHtml(cardObj.title)}</h2>
+      <p class="text-[13px] leading-relaxed muted">${escapeHtml(cardObj.text)}</p>
+      ${highlightPills ? `<div class="space-y-1.5"><p class="text-[10px] font-semibold uppercase tracking-wide muted">Resaltado en pantalla</p><div class="flex flex-wrap gap-1.5">${highlightPills}</div></div>` : ''}
+      ${cardObj.note ? `<div class="rounded-xl border-l-[3px] border-[var(--vune-cyan)] bg-[var(--bg-app)] px-3.5 py-2.5 text-[12px] leading-relaxed">${escapeHtml(cardObj.note)}</div>` : ''}
     </div>
     <footer class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-4">
       <button id="onboarding-prev" type="button" class="rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px] font-medium disabled:opacity-40" ${isFirst ? 'disabled' : ''}>Anterior</button>
@@ -129,7 +239,8 @@ export function renderOnboardingGuide({ open = false, step = 0, resumed = false 
 export function bindOnboardingGuide({
   open = false,
   step = 0,
-  onStepChange = () => {},
+  card = 0,
+  onNavigate = () => {},
   onComplete = async () => {},
   onSkip = async () => {},
   onDismiss = () => {},
@@ -138,15 +249,22 @@ export function bindOnboardingGuide({
     clearOnboardingHighlights();
     return;
   }
-  applyOnboardingHighlights(step);
+  const pos = clampOnboardingPosition(step, card);
+  applyOnboardingHighlights(pos.step, pos.card);
+
   document.querySelectorAll('.onboarding-tab').forEach((button) => {
-    button.addEventListener('click', () => onStepChange(Number(button.dataset.step)));
+    button.addEventListener('click', () => onNavigate(Number(button.dataset.step), 0));
+  });
+  document.querySelectorAll('.onboarding-subcard-dot').forEach((button) => {
+    button.addEventListener('click', () => onNavigate(pos.step, Number(button.dataset.card)));
   });
   document.querySelector('#onboarding-prev')?.addEventListener('click', () => {
-    if (step > 0) onStepChange(step - 1);
+    const prev = getPrevOnboardingPosition(pos.step, pos.card);
+    if (prev) onNavigate(prev.step, prev.card);
   });
   document.querySelector('#onboarding-next')?.addEventListener('click', () => {
-    if (step < ONBOARDING_STEPS.length - 1) onStepChange(step + 1);
+    const next = getNextOnboardingPosition(pos.step, pos.card);
+    if (next) onNavigate(next.step, next.card);
   });
   document.querySelector('#onboarding-finish')?.addEventListener('click', onComplete);
   document.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
