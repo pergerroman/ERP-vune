@@ -98,6 +98,13 @@
 .metric-option[aria-pressed="true"] { border-color: var(--vune-ink); background: var(--vune-ink); color: var(--vune-cream); }
 .metric-option[aria-pressed="true"] > span:first-child { background: rgba(246, 243, 236, 0.14); }
 
+.inicio-grid-12 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.inicio-grid-12 > .inicio-span { grid-column: span 1 / span 1; min-width: 0; }
+@media (min-width: 768px) {
+  .inicio-grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .inicio-grid-12 > .inicio-span { grid-column: span var(--col-span, 4) / span var(--col-span, 4); }
+}
+
 @media (max-width: 1023px) {
   :root { --sidebar-width: 76px; }
   .sidebar-label, .sidebar-brand-copy { display: none; }

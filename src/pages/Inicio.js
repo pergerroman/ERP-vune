@@ -1,7 +1,7 @@
 import { assignments, calendar, clientDependencies, kpis, overdueTasks, projectBilling, projects, tasks, timeEntries } from '../data/mock-data.js';
 import { formatTime } from '../utils/timer.js';
 import { escapeHtml } from '../utils/html.js';
-import { COL_SPAN_CLASSES, resolveInicioLayout } from '../utils/inicioLayout.js';
+import { resolveInicioLayout } from '../utils/inicioLayout.js';
 
 const icon = (name, extra = '') => `<span aria-hidden="true" class="material-symbols-outlined ${extra}">${name}</span>`;
 const panel = (title, body, trailing = '') => `
@@ -109,25 +109,25 @@ function inicioStats({ selectedClient = 'all', timer = null } = {}) {
 
 function money(value) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value); }
 
-export function renderInicio({ selectedClient = 'all', timer = null, demoMode = true, inicioLayout = null, customKpis = [], kpiData = {} } = {}) {
+export function renderInicio({ selectedClient = 'all', timer = null, demoMode = true, inicioLayout = null, customKpis = [], kpiData = {}, previewMode = false } = {}) {
   const summary = demoMode ? null : inicioStats({ selectedClient, timer });
   const hoursToday = summary ? `${formatTime(summary.todayTotal).slice(0, 5)} hs` : `${kpis.hoursToday} hs`;
   const weeklyBalance = summary ? `${formatTime(summary.weekTotal).slice(0, 5)} / ${kpis.weeklyGoal} hs` : `${kpis.weeklyBalance} / ${kpis.weeklyGoal} hs`;
   const monthlyBillable = summary ? money(summary.amount) : kpis.monthlyBillable;
   const stats = `
-    <section aria-label="Indicadores clave" class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">Horas registradas hoy</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-hours-today" class="tabular-nums text-[18px]">${hoursToday}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">En curso</span></div></article>
-      <article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">Balance semanal</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-weekly-balance" class="tabular-nums text-[18px]">${weeklyBalance}</span><span class="status-ok rounded-full px-2.5 py-0.5 text-[10px]">Al día</span></div></article>
-      <article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">Monto facturable mes total</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-monthly-billable" class="tabular-nums text-[18px]">${monthlyBillable}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">${kpis.month}</span></div></article>
+    <section aria-label="Indicadores clave" class="inicio-grid-12">
+      <article class="panel inicio-span flex flex-col justify-between gap-2" style="--col-span:4"><span class="text-[12px] muted">Horas registradas hoy</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-hours-today" class="tabular-nums text-[18px]">${hoursToday}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">En curso</span></div></article>
+      <article class="panel inicio-span flex flex-col justify-between gap-2" style="--col-span:4"><span class="text-[12px] muted">Balance semanal</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-weekly-balance" class="tabular-nums text-[18px]">${weeklyBalance}</span><span class="status-ok rounded-full px-2.5 py-0.5 text-[10px]">Al día</span></div></article>
+      <article class="panel inicio-span flex flex-col justify-between gap-2" style="--col-span:4"><span class="text-[12px] muted">Monto facturable mes total</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-monthly-billable" class="tabular-nums text-[18px]">${monthlyBillable}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">${kpis.month}</span></div></article>
     </section>`;
 
-  const header = `<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-[36px] leading-tight" style="font-family:var(--font-display)">Inicio</h1><div class="flex flex-wrap items-center gap-2"><button class="open-task-modal rounded-full bg-[var(--action-primary-bg)] px-5 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button><a href="#configuracion?panel=pizarra" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Personalizar inicio</a></div></div>`;
-  if (inicioLayout) {
+  const header = `<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-[36px] leading-tight" style="font-family:var(--font-display)">Inicio</h1>${previewMode ? '' : '<div class="flex flex-wrap items-center gap-2"><button class="open-task-modal rounded-full bg-[var(--action-primary-bg)] px-5 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button><a href="#configuracion?panel=pizarra" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Personalizar inicio</a></div>'}</div>`;
+  if (inicioLayout || previewMode) {
     const layout = resolveInicioLayout(inicioLayout, customKpis);
-    const panels = { tasks_today: renderTasks(selectedClient), calendar_mini: renderCalendar(selectedClient), projects_progress: renderProjects(selectedClient), team_assignments: renderAssignments(), overdue_tasks: renderOverdue(selectedClient), client_dependencies: renderDependencies(selectedClient) };
     const values = { kpi_hours_today: hoursToday, kpi_weekly_balance: weeklyBalance, kpi_monthly_billable: monthlyBillable };
-    const blocks = layout.blocks.filter((block) => block.visible !== false).map((block) => {
-      let html = panels[block.id];
+    const renderBlock = (block, { span = block?.colSpan || 4, inColumn = false } = {}) => {
+      if (!block) return '';
+      let html = ({ tasks_today: () => renderTasks(selectedClient), calendar_mini: () => renderCalendar(selectedClient), projects_progress: () => renderProjects(selectedClient), team_assignments: () => renderAssignments(), overdue_tasks: () => renderOverdue(selectedClient), client_dependencies: () => renderDependencies(selectedClient) }[block.id])?.();
       if (values[block.id] !== undefined) {
         const kpiId = { kpi_hours_today: 'inicio-hours-today', kpi_weekly_balance: 'inicio-weekly-balance', kpi_monthly_billable: 'inicio-monthly-billable' }[block.id];
         html = `<article class="panel flex min-h-24 flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(block.title)}</span><span id="${kpiId}" class="tabular-nums text-[18px]">${values[block.id]}</span></article>`;
@@ -135,19 +135,23 @@ export function renderInicio({ selectedClient = 'all', timer = null, demoMode = 
         const kpi = customKpis.find((item) => String(item.id) === block.id.slice('custom_kpi:'.length));
         html = `<article class="panel flex min-h-24 flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(kpi?.name || block.title)}</span><span class="tabular-nums text-[24px]">${escapeHtml(kpiData[kpi?.id] ?? '—')}</span></article>`;
       }
-      return html ? `<div class="${COL_SPAN_CLASSES[block.colSpan] || COL_SPAN_CLASSES[4]}">${html}</div>` : '';
-    }).join('');
-    return `${header}<section aria-label="Pizarra personalizada de Inicio" class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">${blocks}</section>`;
+      if (!html) return '';
+      if (inColumn) return `<div class="${previewMode ? 'pointer-events-none' : ''}">${html}</div>`;
+      return `<div class="inicio-span ${previewMode ? 'pointer-events-none' : ''}" style="--col-span:${span}">${previewMode ? `<span class="mb-2 inline-flex rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] muted">${span}/12 cols</span>` : ''}${html}</div>`;
+    };
+    const topBlocks = layout.topBlocks.map((block) => renderBlock(block, { span: block.colSpan, inColumn: false })).join('');
+    const columns = layout.columns.filter((column) => column.blocks.length).map((column, index) => `<div class="inicio-span space-y-4 ${previewMode ? 'pointer-events-none' : ''}" style="--col-span:${column.colSpan}">${previewMode ? `<p class="text-[10px] font-medium muted">${escapeHtml(column.title || `Columna ${index + 1}`)} · ${column.colSpan}/12 cols</p>` : ''}${column.blocks.map((id) => renderBlock(layout.allBlocksMap.get(id), { span: column.colSpan, inColumn: true })).join('')}</div>`).join('');
+    return `<div class="space-y-4">${previewMode ? '' : header}${topBlocks ? `<section aria-label="Indicadores y franja superior" class="inicio-grid-12">${topBlocks}</section>` : ''}${columns ? `<section aria-label="Columnas del tablero" class="inicio-grid-12">${columns}</section>` : ''}</div>`;
   }
 
-  const customStats = customKpis.filter((item) => item.is_active).map((item) => `<article class="panel flex flex-col justify-between gap-2"><span class="text-[12px] muted">${escapeHtml(item.name)}</span><span class="tabular-nums text-[18px]">${escapeHtml(kpiData[item.id] ?? '—')}</span></article>`).join('');
+  const customStats = customKpis.filter((item) => item.is_active).map((item) => `<article class="panel inicio-span flex flex-col justify-between gap-2" style="--col-span:4"><span class="text-[12px] muted">${escapeHtml(item.name)}</span><span class="tabular-nums text-[18px]">${escapeHtml(kpiData[item.id] ?? '—')}</span></article>`).join('');
   return `${header}
     ${stats}
-    ${customStats ? `<section aria-label="Indicadores personalizados" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">${customStats}</section>` : ''}
-    <section aria-label="Resumen del trabajo" class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-      <div class="space-y-4 lg:col-span-5" id="today-column">${renderTasks(selectedClient)}${renderAssignments()}</div>
-      <div class="space-y-4 lg:col-span-3" id="schedule-column">${renderCalendar(selectedClient)}${renderOverdue(selectedClient)}</div>
-      <div class="space-y-4 lg:col-span-4" id="projects-column">${renderProjects(selectedClient)}${renderDependencies(selectedClient)}</div>
+    ${customStats ? `<section aria-label="Indicadores personalizados" class="inicio-grid-12">${customStats}</section>` : ''}
+    <section aria-label="Resumen del trabajo" class="inicio-grid-12">
+      <div class="inicio-span space-y-4" style="--col-span:5" id="today-column">${renderTasks(selectedClient)}${renderAssignments()}</div>
+      <div class="inicio-span space-y-4" style="--col-span:3" id="schedule-column">${renderCalendar(selectedClient)}${renderOverdue(selectedClient)}</div>
+      <div class="inicio-span space-y-4" style="--col-span:4" id="projects-column">${renderProjects(selectedClient)}${renderDependencies(selectedClient)}</div>
     </section>`;
 }
 

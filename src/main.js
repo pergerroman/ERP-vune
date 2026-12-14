@@ -121,7 +121,7 @@ function render() {
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
   else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode, backgroundColors });
-  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
+  else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }), data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio({ ...pageProps, inicioLayout: profile?.inicio_layout_json ?? null, customKpis: userKpis, kpiData });
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
@@ -237,6 +237,7 @@ function render() {
     bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
+      renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }),
       onSaveInicioLayout: async (layoutJson) => { const changes = { inicio_layout_json: layoutJson }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
       onResetInicioLayout: async () => { const changes = { inicio_layout_json: null }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
       data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes },
