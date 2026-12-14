@@ -18,11 +18,11 @@ function renderNavLink([symbol, label, route], activeRoute) {
   </a>`;
 }
 
-export function renderShell(content, { route = 'inicio', selectedClient = 'all', demoMode = true, profile = null, avatarColor = null, unreadCount = 0 } = {}) {
+export function renderShell(content, { route = 'inicio', selectedClient = 'all', profile = null, avatarColor = null, unreadCount = 0 } = {}) {
   const now = new Date();
   const dateText = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(now);
   const dateValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const displayName = profile?.full_name || profile?.name || 'Román';
+  const displayName = profile?.full_name || profile?.name || 'Equipo';
   const initials = profile?.avatar_initials || profile?.initials || displayName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
   const avatarBg = avatarColor?.hex_color || '#1E1E1E';
   const avatarFg = avatarColor?.text_color || '#F6F3EC';
@@ -39,7 +39,6 @@ export function renderShell(content, { route = 'inicio', selectedClient = 'all',
           <option value="all" ${selectedClient === 'all' ? 'selected' : ''}>Todos los clientes</option>
           ${clients.map((client) => `<option value="${escapeHtml(client.id)}" ${selectedClient === client.id ? 'selected' : ''}>${escapeHtml(client.name)}</option>`).join('')}
         </select>
-        ${demoMode ? '<span class="rounded-full border border-[var(--border-default)] px-2.5 py-1 text-[10px] muted">Modo demo</span>' : ''}
         <button class="topbar-new-task shrink-0 whitespace-nowrap rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button>
         <div class="flex h-10 items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-app)] px-2">
           <span id="active-task-label" class="active-task-label max-w-36 truncate text-[11px] muted"></span>

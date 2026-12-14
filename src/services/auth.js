@@ -1,5 +1,4 @@
-import { supabase } from '../lib/supabase.js';
-import { isSupabaseConfigured } from '../lib/supabase.js';
+import { isSupabaseConfigured, requireSupabase, supabase } from '../lib/supabase.js';
 import { localizeError } from '../utils/errors.js';
 
 export const DEFAULT_BACKGROUND_COLORS = [
@@ -88,23 +87,23 @@ export async function getCurrentProfile(userId) {
 export const getInternalProfile = getCurrentProfile;
 
 export async function updateInternalProfile(userId, changes) {
-  if (!isSupabaseConfigured()) return { id: userId, ...changes };
-  const { data, error } = await supabase.from('profiles').update(changes).eq('id', userId).select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, timezone, workday_start_time, workday_end_time, email_eod_enabled, inicio_layout_json').single();
+  const client = requireSupabase();
+  const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, timezone, workday_start_time, workday_end_time, email_eod_enabled, inicio_layout_json').single();
   if (error) throw new Error(localizeError(error));
   return data;
 }
 
 
 export async function listInternalProfiles() {
-  if (!isSupabaseConfigured()) return [];
-  const { data, error } = await supabase.from('profiles').select('id, full_name, role, avatar_initials, avatar_url, background_color_id').in('role', ['admin', 'designer']).order('full_name');
+  const client = requireSupabase();
+  const { data, error } = await client.from('profiles').select('id, full_name, role, avatar_initials, avatar_url, background_color_id').in('role', ['admin', 'designer']).order('full_name');
   if (error) throw new Error(localizeError(error));
   return data ?? [];
 }
 
 export async function listBackgroundColors() {
-  if (!isSupabaseConfigured()) return DEFAULT_BACKGROUND_COLORS.map((color) => ({ ...color }));
-  const { data, error } = await supabase.from('background_colors').select('id, code, name, hex_color, text_color, position, is_default').order('position');
+  const client = requireSupabase();
+  const { data, error } = await client.from('background_colors').select('id, code, name, hex_color, text_color, position, is_default').order('position');
   if (error) throw new Error(localizeError(error));
   return data?.length ? data : DEFAULT_BACKGROUND_COLORS.map((color) => ({ ...color }));
 }
@@ -114,14 +113,11 @@ export async function uploadProfileAvatar(userId, file) {
   const allowed = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   if (!allowed[file.type]) throw new Error('La foto debe estar en formato JPG, PNG o WebP.');
   if (file.size > 2 * 1024 * 1024) throw new Error('La foto no puede pesar más de 2 MB.');
-  if (!isSupabaseConfigured()) {
-    const url = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('No se pudo leer la foto.')); reader.readAsDataURL(file); });
-    return { profile: { id: userId, avatar_url: url }, avatar_url: url };
-  }
+  const client = requireSupabase();
   const path = `${userId}/avatar-${Date.now()}.${allowed[file.type]}`;
-  const { data, error } = await supabase.storage.from('user-avatars').upload(path, file, { contentType: file.type, upsert: true });
+  const { data, error } = await client.storage.from('user-avatars').upload(path, file, { contentType: file.type, upsert: true });
   if (error) throw new Error(localizeError(error));
-  const { data: publicData } = supabase.storage.from('user-avatars').getPublicUrl(data.path);
+  const { data: publicData } = client.storage.from('user-avatars').getPublicUrl(data.path);
   const avatar_url = publicData.publicUrl;
   const profile = await updateInternalProfile(userId, { avatar_url });
   return { profile, avatar_url };

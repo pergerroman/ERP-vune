@@ -1,4 +1,3 @@
-import { isSupabaseConfigured } from '../lib/supabase.js';
 import { loadWorkspaceData } from './workspace.js';
 import * as auth from './auth.js';
 import * as clients from './clients.js';
@@ -7,10 +6,8 @@ import * as tasks from './tasks.js';
 import * as timeEntries from './timeEntries.js';
 import * as notifications from './notifications.js';
 
-export const isDemoMode = () => !isSupabaseConfigured();
-
 export const dataStore = {
-  mode: () => isDemoMode() ? 'demo' : 'supabase',
+  mode: () => 'supabase',
   initialize: loadWorkspaceData,
   refresh: loadWorkspaceData,
   auth,

@@ -109,11 +109,11 @@ function inicioStats({ selectedClient = 'all', timer = null } = {}) {
 
 function money(value) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value); }
 
-export function renderInicio({ selectedClient = 'all', timer = null, demoMode = true, inicioLayout = null, customKpis = [], kpiData = {}, previewMode = false } = {}) {
-  const summary = demoMode ? null : inicioStats({ selectedClient, timer });
-  const hoursToday = summary ? `${formatTime(summary.todayTotal).slice(0, 5)} hs` : `${kpis.hoursToday} hs`;
-  const weeklyBalance = summary ? `${formatTime(summary.weekTotal).slice(0, 5)} / ${kpis.weeklyGoal} hs` : `${kpis.weeklyBalance} / ${kpis.weeklyGoal} hs`;
-  const monthlyBillable = summary ? money(summary.amount) : kpis.monthlyBillable;
+export function renderInicio({ selectedClient = 'all', timer = null, inicioLayout = null, customKpis = [], kpiData = {}, previewMode = false } = {}) {
+  const summary = inicioStats({ selectedClient, timer });
+  const hoursToday = `${formatTime(summary.todayTotal).slice(0, 5)} hs`;
+  const weeklyBalance = `${formatTime(summary.weekTotal).slice(0, 5)} / ${kpis.weeklyGoal} hs`;
+  const monthlyBillable = money(summary.amount);
   const stats = `
     <section aria-label="Indicadores clave" class="inicio-grid-12">
       <article class="panel inicio-span flex flex-col justify-between gap-2" style="--col-span:4"><span class="text-[12px] muted">Horas registradas hoy</span><div class="flex items-baseline justify-between gap-2"><span id="inicio-hours-today" class="tabular-nums text-[18px]">${hoursToday}</span><span class="rounded-full bg-[#f1eee7] px-2.5 py-0.5 text-[10px] muted">En curso</span></div></article>
@@ -168,8 +168,7 @@ export function bindInicio({ timer, onQuickStart = () => {}, onTaskToggle = () =
   }));
 }
 
-export function updateInicioStats({ selectedClient, timer, demoMode }) {
-  if (demoMode) return;
+export function updateInicioStats({ selectedClient, timer }) {
   const today = document.querySelector('#inicio-hours-today');
   const week = document.querySelector('#inicio-weekly-balance');
   const amount = document.querySelector('#inicio-monthly-billable');

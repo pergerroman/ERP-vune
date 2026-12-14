@@ -9,7 +9,8 @@ import { bindCalendario, renderCalendario } from './pages/Calendario.js';
 import { bindPresupuestos, renderPresupuestos } from './pages/Presupuestos.js';
 import { bindLogin, renderLogin } from './pages/Login.js';
 import { bindConfiguracion, bindPerfil, renderConfiguracion, renderPerfil } from './pages/PerfilConfig.js';
-import { dataMode, disableDemoMode, enableDemoMode, isSupabaseConfigured, supabase } from './lib/supabase.js';
+import { isSupabaseConfigured, supabase } from './lib/supabase.js';
+import { clearRuntimeData } from './data/mock-data.js';
 import { getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
 import { convertProspectToClient, createClient, createProspect, updateClient } from './services/clients.js';
 import { createProject, createProjectStage, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getProjectProfitability, listProjectStages, listProjectTemplates, listUserKpis, updateProjectTemplate, updateUserKpi } from './services/projects.js';
@@ -80,39 +81,38 @@ function showFeedback(message, type = 'danger') {
   window.setTimeout(() => { if (feedback.isConnected) feedback.classList.add('hidden'); }, 5000);
 }
 
-function renderAuthError(error = '', recovery = recoveryMode) {
-  app.innerHTML = renderLogin({ error, recovery });
+function renderAuthError(error = '', recovery = recoveryMode, disabled = false) {
+  clearRuntimeData();
+  app.innerHTML = renderLogin({ error, recovery, disabled });
   bindLogin({
     onSignIn: async (email, password) => {
-      if (email.trim().toLowerCase() === 'demo' && password === 'test') { await enterDemoMode(); return; }
       await establishSession(await signIn(email, password));
     },
     onResetPassword: resetPassword,
     onUpdatePassword: async (password) => { await updatePassword(password); recoveryMode = false; },
-    onDemo: enterDemoMode,
   });
 }
 
 function render() {
   if (isEmailVerificationRoute()) { renderEmailVerification(); return; }
+  if (!isSupabaseConfigured()) { renderAuthError('El sistema no está conectado al servidor de datos. Contactá al administrador.', false, true); return; }
   if (invitationMode) { renderAuthError('', true); return; }
   if (recoveryMode) { renderAuthError('', true); return; }
-  if (isSupabaseConfigured() && !session) { renderAuthError(); return; }
+  if (!session || !session.user?.email_confirmed_at || !profile) { renderAuthError(); return; }
   const route = getRoute();
   document.title = `${routeTitles[route] || 'Inicio'} — Estudio Vuné ERP`;
-  const demoMode = dataMode() === 'demo';
   const activeKpis = userKpis.filter((item) => item.is_active);
   const kpiData = Object.fromEntries(activeKpis.map((item) => [item.id, calculateInicioKpi(item)]));
-  const pageProps = { selectedClient, timer, demoMode };
+  const pageProps = { selectedClient, timer };
   let content;
   if (route === 'tiempo-dia') content = renderTiempoDia({ ...pageProps, selectedDate });
   else if (route === 'proyectos') content = renderProyectos({
     projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [],
-    selectedClient, templates: workspace?.projectTemplates ?? [], demoMode,
+    selectedClient, templates: workspace?.projectTemplates ?? [],
   });
   else if (route === 'clientes') content = renderClientes({
     clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [],
-    prospects: workspace?.prospects ?? [], showProspects, demoMode,
+    prospects: workspace?.prospects ?? [], showProspects,
   });
   else if (route === 'calendario') content = renderCalendario({
     tasks: workspace?.tasks ?? [], projects: workspace?.projects ?? [], users: workspace?.users ?? [], selectedClient,
@@ -120,20 +120,20 @@ function render() {
   });
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
-  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode, backgroundColors });
+  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, backgroundColors });
   else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, inicioLayout: profile?.inicio_layout_json ?? null, renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }), data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio({ ...pageProps, inicioLayout: profile?.inicio_layout_json ?? null, customKpis: userKpis, kpiData });
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
   const avatarColor = backgroundColors.find((item) => item.id === profile?.background_color_id) || backgroundColors[0] || { hex_color: '#1E1E1E', text_color: '#F6F3EC' };
-  app.innerHTML = `${renderShell(content, { route, selectedClient, demoMode, profile, avatarColor, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  app.innerHTML = `${renderShell(content, { route, selectedClient, profile, avatarColor, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
   if (route === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   bindShell({
     timer,
     onClientChange: (clientId) => { selectedClient = clientId; render(); },
     onTimerTick: () => {
       if (getRoute() === 'tiempo-dia') updateTiempoStats({ selectedDate, selectedClient, timer });
-      else if (getRoute() === 'inicio') updateInicioStats({ selectedClient, timer, demoMode });
+      else if (getRoute() === 'inicio') updateInicioStats({ selectedClient, timer });
     },
     onTimerStart: render,
     onTimerStop: (entry) => { pendingTimerStop = persistStoppedEntry(entry); return pendingTimerStop; },
@@ -228,19 +228,18 @@ function render() {
   } else if (route === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
   } else if (route === 'perfil') {
-    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { const changes = { background_color_id: id }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
-      if (!isSupabaseConfigured()) return 'Modo demo: el reporte requiere conexión con Supabase.';
+    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw new Error(localizeError(error));
-      return typeof data === 'string' ? data : JSON.stringify(data ?? { message: 'Reporte enviado.' });
+      return typeof data === 'string' ? data : 'Reporte diario enviado correctamente a tu correo.';
     } });
   } else if (route === 'configuracion') {
     bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
       renderInicioPreview: (draftLayout) => renderInicio({ ...pageProps, inicioLayout: draftLayout, customKpis: userKpis, kpiData, previewMode: true }),
-      onSaveInicioLayout: async (layoutJson) => { const changes = { inicio_layout_json: layoutJson }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
-      onResetInicioLayout: async () => { const changes = { inicio_layout_json: null }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); },
+      onSaveInicioLayout: async (layoutJson) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: layoutJson })) }; render(); },
+      onResetInicioLayout: async () => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: null })) }; render(); },
       data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes },
       onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
       onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
@@ -291,7 +290,13 @@ async function persistStoppedEntry(entry) {
 async function refreshWorkspace() { workspace = await dataStore.refresh(); if (getRoute() === 'presupuestos') quotes = await listQuotes(); }
 
 async function establishSession(nextSession) {
-  if (!nextSession) { session = null; profile = null; workspace = null; document.documentElement.style.setProperty('--bg-app', '#F6F3EC'); renderAuthError(); return; }
+  if (!nextSession) { session = null; profile = null; workspace = null; clearRuntimeData(); document.documentElement.style.setProperty('--bg-app', '#F6F3EC'); renderAuthError(); return; }
+  if (!nextSession.user?.email_confirmed_at) {
+    try { await signOut(); } catch {}
+    session = null; profile = null; workspace = null; clearRuntimeData();
+    renderAuthError('Tu cuenta todavía no fue verificada. Revisá tu correo para activarla.');
+    return;
+  }
   if (sessionLoadingFor === nextSession.user.id) return;
   sessionLoadingFor = nextSession.user.id;
   try {
@@ -306,6 +311,7 @@ async function establishSession(nextSession) {
     auditLogs = await listAuditLogs(auditFilters);
     session = nextSession;
     workspace = await dataStore.initialize();
+    quotes = await listQuotes();
     const active = await getActiveTimeEntry(nextSession.user.id);
     if (active && !timer.isRunning()) {
       const task = workspace.tasks.find((item) => item.id === active.task_id);
@@ -315,33 +321,19 @@ async function establishSession(nextSession) {
     if (!window.location.hash || window.location.hash === '#login') window.history.replaceState(null, '', '#inicio');
     render();
   } catch (error) {
-    session = null; profile = null;
-    renderAuthError(localizeError(error, 'No se pudo validar el perfil interno. Revisá los permisos del backend.'));
+    session = null; profile = null; workspace = null; clearRuntimeData();
+    renderAuthError(localizeError(error, 'No se pudo validar tu perfil interno. Revisá tu cuenta o contactá al administrador.'));
   } finally { sessionLoadingFor = null; }
-}
-
-async function enterDemoMode() {
-  enableDemoMode();
-  sessionStorage.setItem('vune_demo_session', '1');
-  session = { user: { id: 'roman', email: 'demo@vune.local' } };
-  profile = { id: 'roman', full_name: 'Román', role: 'designer', avatar_initials: 'RV' };
-  backgroundColors = await listBackgroundColors();
-  document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
-  profileEmails = await listUserEmails('roman');
-  userKpis = [];
-  workspace = await dataStore.initialize();
-  quotes = await listQuotes();
-  if (!window.location.hash || window.location.hash === '#login') window.history.replaceState(null, '', '#inicio');
-  render();
 }
 
 async function handleSignOut() {
   try {
     if (timer.isRunning()) { timer.stop(); await pendingTimerStop; }
     if (isSupabaseConfigured()) await signOut();
-    else disableDemoMode();
     sessionStorage.removeItem('vune_demo_session');
-    session = null; profile = null; workspace = null; recoveryMode = false; document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
+    session = null; profile = null; workspace = null; quotes = []; userKpis = []; profileEmails = []; auditLogs = []; recoveryMode = false;
+    clearRuntimeData();
+    document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
     window.history.replaceState(null, '', '#login');
     renderAuthError();
   } catch (error) { showFeedback(localizeError(error, 'No se pudo cerrar la sesión.')); }
@@ -373,11 +365,16 @@ if (window.location.hash.includes('type=invite') || window.location.hash.include
 }
 
 async function bootstrap() {
-  if (!isSupabaseConfigured()) { workspace = await dataStore.initialize(); quotes = await listQuotes(); render(); return; }
+  sessionStorage.removeItem('vune_demo_session');
+  if (!isSupabaseConfigured()) {
+    renderAuthError('El sistema no está conectado al servidor de datos. Contactá al administrador.', false, true);
+    return;
+  }
   authSubscription = onAuthStateChange((event, nextSession) => {
     window.setTimeout(() => {
       if (event === 'SIGNED_OUT') {
-        session = null; profile = null; workspace = null;
+        session = null; profile = null; workspace = null; quotes = []; userKpis = []; profileEmails = []; auditLogs = [];
+        clearRuntimeData();
         if (timer.isRunning()) timer.stop();
         window.history.replaceState(null, '', '#login');
         renderAuthError();
@@ -395,7 +392,6 @@ async function bootstrap() {
       else renderAuthError('El enlace de invitación no pudo iniciar sesión. Pedí que te envíen uno nuevo.');
     } else if (recoveryMode && activeSession) { session = activeSession; renderAuthError('', true); }
     else if (activeSession) await establishSession(activeSession);
-    else if (sessionStorage.getItem('vune_demo_session') === '1') await enterDemoMode();
     else renderAuthError();
   } catch (error) { renderAuthError(localizeError(error, 'No se pudo verificar la sesión.')); }
 }
