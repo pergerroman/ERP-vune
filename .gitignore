@@ -3,10 +3,12 @@ node_modules/
 dist/
 .vercel/
 
-# Variables de entorno locales (nunca subir credenciales)
+# Variables de entorno y credenciales locales (nunca subir credenciales)
 .env
 .env.local
 .env.*.local
+*.local.md
+docs/credenciales-correos.local.md
 
 # Sistema operativo y editores
 .DS_Store

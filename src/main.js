@@ -22,6 +22,7 @@ import { escapeHtml } from './utils/html.js';
 import { listAuditLogs } from './services/auditLogs.js';
 import { renderFacturacionReportes, bindFacturacionReportes, listDocuments as listBillingDocuments, loadFacturacionProfitabilities } from './pages/FacturacionReportes.js';
 import { createTimer } from './utils/timer.js';
+import { addSecondaryEmail, listUserEmails, removeSecondaryEmail, resendEmailVerification, verifySecondaryEmailToken } from './services/userEmails.js';
 
 const app = document.querySelector('#app');
 const timer = createTimer();
@@ -39,6 +40,9 @@ let sessionLoadingFor = null;
 let pendingTimerStop = Promise.resolve();
 let authSubscription = null;
 let recoveryMode = false;
+let invitationMode = false;
+let emailVerificationState = null;
+let profileEmails = [];
 let userKpis = [];
 let auditLogs = [];
 let auditFilters = { table_name: '', action: '' };
@@ -54,6 +58,15 @@ function localDateKey(date) {
 function getRoute() {
   const route = window.location.hash.replace(/^#/, '');
   return ['inicio', 'tiempo-dia', 'proyectos', 'clientes', 'calendario', 'presupuestos', 'facturacion-reportes', 'perfil', 'configuracion'].includes(route) ? route : 'inicio';
+}
+
+function isEmailVerificationRoute() { return window.location.hash.startsWith('#verify-email'); }
+function renderEmailVerification() {
+  const token = new URLSearchParams(window.location.hash.split('?')[1] || '').get('token');
+  const state = emailVerificationState;
+  app.innerHTML = `<main class="grid min-h-screen place-items-center px-5 py-12"><section class="panel w-full max-w-[480px] p-8 sm:p-10" aria-live="polite"><img class="mb-8 h-10 w-28 object-contain object-left" src="/assets/vune-logo.svg" alt="Vuné"/><p class="mb-2 text-[12px] muted">ERP interno · Estudio Vuné</p><h1 class="page-title mb-4 text-[32px]">${state?.ok ? 'Correo validado' : state?.error ? 'No se pudo validar el correo' : 'Validando correo'}</h1><p class="mb-7 text-[13px] muted">${state?.ok ? 'La dirección de correo quedó confirmada y asociada a tu cuenta.' : state?.error ? escapeHtml(state.error) : 'Estamos confirmando el enlace de validación…'}</p><a class="inline-flex rounded-full bg-[var(--action-primary-bg)] px-5 py-3 text-[13px] text-[var(--action-primary-fg)]" href="#inicio">Volver al ERP</a></section></main>`;
+  if (!state && token) verifySecondaryEmailToken(token).then(() => { emailVerificationState = { ok: true }; renderEmailVerification(); }).catch((error) => { emailVerificationState = { error: error.message || 'El enlace puede haber vencido o ya fue utilizado.' }; renderEmailVerification(); });
+  else if (!token && !state) { emailVerificationState = { error: 'El enlace no contiene un token de validación.' }; renderEmailVerification(); }
 }
 
 function showFeedback(message, type = 'danger') {
@@ -78,6 +91,8 @@ function renderAuthError(error = '', recovery = recoveryMode) {
 }
 
 function render() {
+  if (isEmailVerificationRoute()) { renderEmailVerification(); return; }
+  if (invitationMode) { renderAuthError('', true); return; }
   if (recoveryMode) { renderAuthError('', true); return; }
   if (isSupabaseConfigured() && !session) { renderAuthError(); return; }
   const route = getRoute();
@@ -100,7 +115,7 @@ function render() {
   });
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
-  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, demoMode });
+  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode });
   else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio(pageProps);
 
@@ -206,7 +221,7 @@ function render() {
   } else if (route === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
   } else if (route === 'perfil') {
-    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = await updateInternalProfile(profile.id, changes); render(); }, onTestEod: async () => {
+    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = await updateInternalProfile(profile.id, changes); render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       if (!isSupabaseConfigured()) return 'Modo demo: el reporte requiere conexión con Supabase.';
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw error;
@@ -260,6 +275,7 @@ async function establishSession(nextSession) {
   sessionLoadingFor = nextSession.user.id;
   try {
     profile = await getInternalProfile(nextSession.user.id);
+    profileEmails = await listUserEmails(nextSession.user.id);
     if (!profile.workday_start_time) profile.workday_start_time = '09:00';
     if (!profile.workday_end_time) profile.workday_end_time = '18:30';
     if (!profile.timezone) profile.timezone = 'America/Argentina/Buenos_Aires';
@@ -286,6 +302,7 @@ async function enterDemoMode() {
   sessionStorage.setItem('vune_demo_session', '1');
   session = { user: { id: 'roman', email: 'demo@vune.local' } };
   profile = { id: 'roman', full_name: 'Román', role: 'designer', avatar_initials: 'RV' };
+  profileEmails = await listUserEmails('roman');
   userKpis = [];
   workspace = await dataStore.initialize();
   quotes = await listQuotes();
@@ -325,6 +342,11 @@ async function showNotifications(panel) {
 window.addEventListener('hashchange', render);
 if (!window.location.hash) window.history.replaceState(null, '', isSupabaseConfigured() ? '#login' : '#inicio');
 
+if (window.location.hash.includes('type=invite') || window.location.hash.includes('type=recovery')) {
+  recoveryMode = true;
+  invitationMode = window.location.hash.includes('type=invite');
+}
+
 async function bootstrap() {
   if (!isSupabaseConfigured()) { workspace = await dataStore.initialize(); quotes = await listQuotes(); render(); return; }
   authSubscription = onAuthStateChange((event, nextSession) => {
@@ -335,13 +357,19 @@ async function bootstrap() {
         window.history.replaceState(null, '', '#login');
         renderAuthError();
       } else if (event === 'PASSWORD_RECOVERY' && nextSession) {
-        session = nextSession; recoveryMode = true; renderAuthError('', true);
+        session = nextSession; recoveryMode = true; invitationMode = false; renderAuthError('', true);
+      } else if (event === 'SIGNED_IN' && nextSession && invitationMode) {
+        session = nextSession; recoveryMode = true; invitationMode = false; renderAuthError('', true);
       } else if (nextSession && ['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) establishSession(nextSession);
     }, 0);
   });
   try {
     const activeSession = await getSession();
-    if (activeSession) await establishSession(activeSession);
+    if (invitationMode) {
+      if (activeSession) { session = activeSession; invitationMode = false; recoveryMode = true; renderAuthError('', true); }
+      else renderAuthError('El enlace de invitación no pudo iniciar sesión. Pedí que te envíen uno nuevo.');
+    } else if (recoveryMode && activeSession) { session = activeSession; renderAuthError('', true); }
+    else if (activeSession) await establishSession(activeSession);
     else if (sessionStorage.getItem('vune_demo_session') === '1') await enterDemoMode();
     else renderAuthError();
   } catch (error) { renderAuthError(error.message || 'No se pudo verificar la sesión de Supabase.'); }
