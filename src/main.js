@@ -125,7 +125,8 @@ function render() {
   else content = renderInicio({ ...pageProps, inicioLayout: profile?.inicio_layout_json ?? null, customKpis: userKpis, kpiData });
 
   const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
-  app.innerHTML = `${renderShell(content, { route, selectedClient, demoMode, profile, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  const avatarColor = backgroundColors.find((item) => item.id === profile?.background_color_id) || backgroundColors[0] || { hex_color: '#1E1E1E', text_color: '#F6F3EC' };
+  app.innerHTML = `${renderShell(content, { route, selectedClient, demoMode, profile, avatarColor, unreadCount })}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
   if (route === 'configuracion' && new URLSearchParams(window.location.hash.split('?')[1] || '').get('panel') === 'pizarra') requestAnimationFrame(() => document.querySelector('#inicio-canvas-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   bindShell({
     timer,
@@ -227,7 +228,7 @@ function render() {
   } else if (route === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
   } else if (route === 'perfil') {
-    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id, hex) => { const changes = { background_color_id: id }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; document.documentElement.style.setProperty('--bg-app', hex); render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
+    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id) => { const changes = { background_color_id: id }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       if (!isSupabaseConfigured()) return 'Modo demo: el reporte requiere conexión con Supabase.';
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw new Error(localizeError(error));
@@ -296,7 +297,7 @@ async function establishSession(nextSession) {
   try {
     profile = await getInternalProfile(nextSession.user.id);
     backgroundColors = await listBackgroundColors();
-    document.documentElement.style.setProperty('--bg-app', backgroundColors.find((item) => item.id === profile.background_color_id)?.hex_color || '#F6F3EC');
+    document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
     profileEmails = await listUserEmails(nextSession.user.id);
     if (!profile.workday_start_time) profile.workday_start_time = '09:00';
     if (!profile.workday_end_time) profile.workday_end_time = '18:30';

@@ -3,21 +3,21 @@ import { isSupabaseConfigured } from '../lib/supabase.js';
 import { localizeError } from '../utils/errors.js';
 
 export const DEFAULT_BACKGROUND_COLORS = [
-  { id: 'BG-01', name: 'Crema Vuné', hex_color: '#F6F3EC', position: 1 },
-  { id: 'BG-02', name: 'Blanco Cálido', hex_color: '#F7F7F4', position: 2 },
-  { id: 'BG-03', name: 'Papel Algodón', hex_color: '#FBF9F5', position: 3 },
-  { id: 'BG-04', name: 'Arena Suave', hex_color: '#EFE7DA', position: 4 },
-  { id: 'BG-05', name: 'Lino Natural', hex_color: '#ECE7DE', position: 5 },
-  { id: 'BG-06', name: 'Terracota Pálida', hex_color: '#F5E8E1', position: 6 },
-  { id: 'BG-07', name: 'Durazno Tiza', hex_color: '#F7ECE4', position: 7 },
-  { id: 'BG-08', name: 'Ocre Claro', hex_color: '#F4EFE0', position: 8 },
-  { id: 'BG-09', name: 'Salvia Suave', hex_color: '#EEF1E6', position: 9 },
-  { id: 'BG-10', name: 'Menta Mineral', hex_color: '#E8F2EE', position: 10 },
-  { id: 'BG-11', name: 'Celeste Bruma', hex_color: '#E7F4F7', position: 11 },
-  { id: 'BG-12', name: 'Glaciar Claro', hex_color: '#EDF2F7', position: 12 },
-  { id: 'BG-13', name: 'Lavanda Papel', hex_color: '#F1EDF6', position: 13 },
-  { id: 'BG-14', name: 'Rosa Arcilla', hex_color: '#F6EBF0', position: 14 },
-  { id: 'BG-15', name: 'Piedra Clara', hex_color: '#ECECEA', position: 15 },
+  { id: 'BG-01', code: 'BG-01', name: 'Negro Vuné',    hex_color: '#1E1E1E', text_color: '#F6F3EC', position: 1,  is_default: true },
+  { id: 'BG-02', code: 'BG-02', name: 'Marrón Tierra', hex_color: '#5B3321', text_color: '#F6F3EC', position: 2,  is_default: false },
+  { id: 'BG-03', code: 'BG-03', name: 'Naranja Vuné',  hex_color: '#BC5727', text_color: '#F6F3EC', position: 3,  is_default: false },
+  { id: 'BG-04', code: 'BG-04', name: 'Bordó Vuné',    hex_color: '#A1315B', text_color: '#F6F3EC', position: 4,  is_default: false },
+  { id: 'BG-05', code: 'BG-05', name: 'Verde Oliva',   hex_color: '#6E7548', text_color: '#F6F3EC', position: 5,  is_default: false },
+  { id: 'BG-06', code: 'BG-06', name: 'Celeste Vuné',  hex_color: '#32C8E1', text_color: '#1E1E1E', position: 6,  is_default: false },
+  { id: 'BG-07', code: 'BG-07', name: 'Rosa Vuné',     hex_color: '#EFBDF9', text_color: '#1E1E1E', position: 7,  is_default: false },
+  { id: 'BG-08', code: 'BG-08', name: 'Azul Petróleo', hex_color: '#1E5B70', text_color: '#F6F3EC', position: 8,  is_default: false },
+  { id: 'BG-09', code: 'BG-09', name: 'Índigo Tinta',  hex_color: '#39487A', text_color: '#F6F3EC', position: 9,  is_default: false },
+  { id: 'BG-10', code: 'BG-10', name: 'Ciruela',       hex_color: '#6E3562', text_color: '#F6F3EC', position: 10, is_default: false },
+  { id: 'BG-11', code: 'BG-11', name: 'Terracota',     hex_color: '#C96D4B', text_color: '#F6F3EC', position: 11, is_default: false },
+  { id: 'BG-12', code: 'BG-12', name: 'Mostaza Ocre',  hex_color: '#C89B3C', text_color: '#1E1E1E', position: 12, is_default: false },
+  { id: 'BG-13', code: 'BG-13', name: 'Salvia',        hex_color: '#979E6C', text_color: '#1E1E1E', position: 13, is_default: false },
+  { id: 'BG-14', code: 'BG-14', name: 'Turquesa Sur',  hex_color: '#2B8A8E', text_color: '#F6F3EC', position: 14, is_default: false },
+  { id: 'BG-15', code: 'BG-15', name: 'Piedra Cálida', hex_color: '#6B655E', text_color: '#F6F3EC', position: 15, is_default: false },
 ];
 
 export async function getSession() {
@@ -104,7 +104,7 @@ export async function listInternalProfiles() {
 
 export async function listBackgroundColors() {
   if (!isSupabaseConfigured()) return DEFAULT_BACKGROUND_COLORS.map((color) => ({ ...color }));
-  const { data, error } = await supabase.from('background_colors').select('id, name, hex_color, position').order('position');
+  const { data, error } = await supabase.from('background_colors').select('id, code, name, hex_color, text_color, position, is_default').order('position');
   if (error) throw new Error(localizeError(error));
   return data?.length ? data : DEFAULT_BACKGROUND_COLORS.map((color) => ({ ...color }));
 }
