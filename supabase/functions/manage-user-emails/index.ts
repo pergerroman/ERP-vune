@@ -221,8 +221,8 @@ Deno.serve(async (req: Request) => {
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId);
 
-        if ((count ?? 0) >= 3) {
-          return new Response(JSON.stringify({ ok: false, error: "Máximo 3 correos permitidos por usuario." }), {
+        if ((count ?? 0) >= 2) {
+          return new Response(JSON.stringify({ ok: false, error: "Máximo 2 correos permitidos por usuario." }), {
             status: 400,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });

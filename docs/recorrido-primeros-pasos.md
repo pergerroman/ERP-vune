@@ -1,37 +1,28 @@
-# ERP Estudio Vuné — Recorrido de Primeros Pasos (Onboarding)
+# ERP Estudio Vuné — Recorrido de Primeros Pasos
 
-> **Estado:** Planificación y registro documental (aún no implementado en código).  
-> **Alcance:** Inducción inicial liviana para nuevos integrantes del equipo interno (`designer` / `admin`) al ingresar por primera vez al ERP.
+> **Estado:** Borrador documental (pendiente de aprobación antes de implementar).  
+> **Alcance:** Guía breve de inducción para el primer ingreso de usuarios internos (`designer` / `admin`).
 
 ---
 
 ## 1. Objetivo del recorrido
 
-Acompañar a cualquier integrante del equipo en su **primer ingreso al ERP de Estudio Vuné** para que, en menos de 2 minutos, entienda:
+Mostrar al usuario, en su primer ingreso al sistema, la estructura general del ERP y las funciones principales de cada pantalla en menos de 2 minutos:
 
-1. **Cómo se conectan las piezas del estudio** dentro del sistema (`Clientes/Prospectos → Presupuestos → Proyectos → Tareas y Tiempo → Facturación/Reportes`).
-2. **Dónde queda cada cosa** y cuáles son las 4–5 reglas operativas que evitan errores desde el primer día.
-3. **Cómo adaptar el espacio propio** (foto o color de avatar, correos, jornada laboral y pizarra de Inicio) sin depender de soporte técnico.
-
-> **Qué NO es este recorrido:** no es un manual técnico ni un tour botón por botón. Es una guía de **primeros pasos** breve, saltable y reabrible cuando haga falta.
+1. Explicar la relación básica entre módulos (`Clientes / Prospectos → Presupuestos → Proyectos → Tareas y Tiempo → Facturación / Reportes`).
+2. Hacer un **recorrido rápido por los botones principales** de cada pestaña, sin entrar en configuraciones avanzadas ni detalles operativos secundarios.
+3. Indicar las reglas básicas de uso (permisos, tarifas, cronómetro y límites de cuenta) y dónde personalizar perfil y pizarra de Inicio.
 
 ---
 
 ## 2. Definición de tono de voz
 
-Alineado a la identidad verbal de **Estudio Vuné** (español de Argentina / rioplatense):
+Español de Argentina (voseo), tono técnico, directo y sin adornos narrativos:
 
-- **Persona y trato:** primera persona plural para el estudio (*"trabajamos"*, *"ordenamos"*) y segunda persona singular informal con voseo natural (*"vos"*, *"tu espacio"*, *"elegí"*, *"cargá"*, *"mirá"*).
-- **Actitud:** cercana, serena, clara y directa. Habla de igual a igual entre colegas de estudio.
-- **Estructura de cada mensaje:**
-  1. Nombrar para qué sirve la sección en una frase concreta.
-  2. Aclarar la regla clave o el detalle útil (si corresponde).
-  3. Cerrar con una acción concreta y de baja fricción.
-- **Verbos concretos antes que abstracciones:** *cargar, ordenar, medir, armar, convertir, registrar, ajustar*.
-- **Qué evitar estrictamente:**
-  - Jerga corporativa o inflada (*"soluciones 360"*, *"potenciar productividad"*, *"flujo óptimo"*).
-  - Anglicismos innecesarios cuando existe una opción natural en español (evitar *dashboard*, *workspace*, *tracking*, *onboarding* en textos visibles al usuario; usar *Inicio*, *espacio de trabajo*, *registro de tiempo*, *primeros pasos*).
-  - Signos de exclamación repetidos, urgencia artificial o mensajes de error en inglés.
+- **Trato:** segunda persona singular (`vos`, `tu cuenta`, `cargá`, `elegí`, `podés`) y primera persona plural solo para referirse al estudio cuando sea necesario.
+- **Estilo:** frases cortas, concretas y funcionales. Explicar qué hace cada botón o pantalla sin metáforas ni texto de relleno.
+- **Idioma:** 100% español Argentina en títulos, descripciones, alertas, errores y botones. Evitar anglicismos cuando exista un término claro en español (usar *Inicio*, *registro de tiempo*, *primeros pasos*, *vista previa*).
+- **Qué evitar:** fórmulas de marketing, frases enfáticas, signos de exclamación innecesarios y texto narrativo extenso.
 
 ---
 
@@ -39,94 +30,86 @@ Alineado a la identidad verbal de **Estudio Vuné** (español de Argentina / rio
 
 | Pestaña | Objetivo | Información visible / accesible | Botones / funciones |
 | --- | --- | --- | --- |
-| **00. Login** | Validar identidad del equipo interno y activar cuentas nuevas o recuperar contraseñas. | Formulario de acceso (correo y contraseña), estado de validación de enlaces de invitación, recuperación o correo alternativo. | `Ingresar`, `¿Olvidaste tu contraseña?`, `Guardar contraseña` (flujo invitación/recuperación). |
-| **Barra superior (Global)** | Dar acceso permanente a acciones rápidas y contexto del día desde cualquier pantalla. | Fecha actual (`es-AR`), filtro global por cliente, tarea en curso, reloj en vivo (`00:00:00`), indicador de notificaciones sin leer, avatar del usuario (foto o iniciales con color elegido). | Selector `Todos los clientes`, `+ Nueva tarea`, `Play / Stop` cronómetro en vivo, `Notificaciones` (campanita + marcar leída / descartar), menú/acceso de sesión y navegación lateral fija. |
-| **01. Inicio** | Mostrar el pulso diario del estudio y el resumen operativo personalizable de cada usuario. | 3 KPIs individuales (`Horas registradas hoy`, `Balance semanal`, `Monto facturable mes total`), KPIs propios activos, `Tareas para hoy`, `Total de asignaciones`, `Calendario reducción`, `Tareas vencidas / urgentes`, `Proyecto avance`, `Dependencias cliente`. | `+ Nueva tarea`, `Personalizar inicio` (atajo a la pizarra en Configuración), checkbox de completar tarea, `Play` rápido por tarea, `Ver todos` (proyectos). |
-| **02. Tiempo día** | Registrar, revisar y corregir la jornada diaria de trabajo (en vivo o manual). | KPIs del día/semana/mes facturable, selector de fecha (`Hoy`, días anteriores/siguientes), cronómetro activo en vivo, listado cronológico de registros con proyecto, etiqueta, duración y estado facturable. | Arranque rápido con historial de tareas, alternar `Facturable / Interno`, `+ Carga manual`, `Play / Stop`, editar registro, cambiar fecha (`←` / `Hoy` / `→`). |
-| **03. Proyectos** | Gestionar los proyectos activos del estudio, sus modalidades de cobro, etapas y rentabilidad. | KPIs (`Activos / completados`, `Horas consumidas`, `Sobre su límite`), tabla con código trazable (`PRY-####`), cliente, modalidad (`Valor hora` o `Valor fijo`), tareas, porcentaje de avance, horas vs límite y estado. Ficha detallada con etapas, tareas y valor efectivo por hora. | `+ Nuevo proyecto` (con sugerencias automáticas de tarifas históricas del cliente y carga opcional de plantilla de etapas), buscador, filtros por cliente / estado / modalidad, `Ver ficha`. |
-| **04. Calendario** | Visualizar entregas, vencimientos y bloqueos del estudio en formato mensual. | Grilla mensual con días, tareas ubicadas por fecha de inicio/vencimiento y semáforo visual (`Al día`, `Dep. cliente`, `Urgente`, `Vencida`), listado de `Entregas del mes` y `Próximos hitos / bloqueos`. | `+ Nuevo hito / tarea`, navegación mensual (`←` / `Hoy` / `→`), selección de día, filtros por responsable y por proyecto. |
-| **05. Clientes** | Administrar la base activa de clientes y, por separado, los prospectos comerciales. | KPIs (`Cuentas activas + prospectos`, `Horas acumuladas`, `Proyectos asociados`). Pestaña **Clientes activos** (`CLI-####`, rubro, CUIT, proyectos, tareas, tiempo, estado — *sin tarifa hora*) y pestaña **Prospectos (Clientes rápidos)** con contacto y estado de conversión. | `+ Nuevo cliente` / `+ Nuevo cliente rápido`, cambio de pestaña `Clientes activos` / `Prospectos`, buscador, filtro por rubro, `Ver ficha`, `Editar`, `Convertir a cliente`. |
-| **06. Presupuestos** | Crear, seguir, emitir y resguardar cotizaciones comerciales para clientes o prospectos. | KPIs (`Tasa de conversión`, `Cotizado en el mes`, `Pendientes de aprobación`), tabla correlativa (`PRES-YYYY-####`), destinatario (cliente o cliente rápido), fecha, total ARS, estado (`Borrador`, `Enviado`, `Aprobado`, `Rechazado`) y bloqueo visual de aprobados para `designer`. | `+ Nuevo presupuesto` (para cliente existente, nuevo cliente o cliente rápido, con ítems + T&C), buscador y filtros, `Generar PDF / Ver PDF`, cambiar estado, `Convertir` (prospecto a cliente), `Duplicar`. |
-| **07. Facturación/reportes** | Medir rentabilidad real del estudio y centralizar el legajo documental. | Resumen mensual agrupable por proyecto, cliente o tipo de hora (horas totales, facturables, valor efectivo por hora, monto proyectado y semáforo de límite). Legajo documental (`Factura`, `Recibo`, `Contrato`, `Presupuesto`, `Brief`, `Otro`) con filtros por tipo y cliente. | Selector de mes, agrupación (`Proyecto` / `Cliente` / `Tipo de hora`), exportar `CSV`, `+ Subir comprobante`, `Ver / Descargar` (URL firmada privada). |
-| **08. Perfil** | Personalizar identidad del usuario, jornada laboral, correos de acceso y aviso diario. | Código trazable (`USR-####`), vista previa del avatar (foto o iniciales), paleta de 15 colores de avatar, datos personales, horario laboral (`09:00–18:30`), zona horaria, estado del reporte diario por correo y lista de correos asociados (hasta 3, con estado `Principal` / `Verificado` / `Pendiente`). | `Subir / Cambiar / Quitar foto`, selector de 15 colores de avatar, `Guardar cambios`, `Agregar correo`, `Reenviar validación`, `Quitar` correo alternativo, `Probar reporte de cierre ahora`, `Cerrar sesión`. |
-| **09. Configuración** | Personalizar la pizarra de Inicio, crear plantillas de etapas, armar KPIs propios y auditar cambios. | **Pizarra de Inicio** (Zona 1 franja superior + Zona 2 columnas 1–4 sobre grilla de 12 columnas + `Vista previa en vivo` + bloques ocultos), **Plantillas de proyecto** (constructor visual de etapas), **Indicadores personalizados** (constructor sin código + vista previa), **Historial de cambios (Auditoría)**. | `Editar pizarra / Vista previa en vivo`, arrastrar bloques, `+ Agregar / Eliminar columna`, cambiar anchos, `Guardar pizarra`, `Restaurar por defecto`, crear/editar/eliminar plantillas, crear/activar/eliminar KPIs, filtrar auditoría por tabla y acción. |
+| **00. Login** | Validar el acceso de usuarios internos verificados y gestionar contraseñas. | Campos de correo y contraseña, mensajes de error o confirmación, pantalla de activación/recuperación de clave. | `Ingresar`, `¿Olvidaste tu contraseña?`, `Guardar contraseña`. |
+| **Barra superior (Global)** | Dar acceso fijo a filtros, creación rápida de tareas, cronómetro y cuenta desde cualquier vista. | Fecha actual, filtro global por cliente, tarea activa, tiempo en curso (`00:00:00`), indicador de notificaciones sin leer, avatar del usuario (foto o iniciales con color). | Selector `Todos los clientes`, `+ Nueva tarea`, `Play / Stop` cronómetro, `Notificaciones` (marcar leída / descartar), menú lateral y cierre de sesión. |
+| **01. Inicio** | Mostrar el resumen diario y los bloques configurados por cada usuario. | 3 KPIs base (`Horas registradas hoy`, `Balance semanal`, `Monto facturable mes total`), KPIs propios activos, `Tareas para hoy`, `Total de asignaciones`, `Calendario reducción`, `Tareas vencidas / urgentes`, `Proyecto avance`, `Dependencias cliente`. | `+ Nueva tarea`, `Personalizar inicio`, completar tarea (checkbox), `Play` rápido por tarea, `Ver todos` (proyectos). |
+| **02. Tiempo día** | Registrar y editar las horas trabajadas por día. | Totales del día, semana y mes facturable; selector de fecha; cronómetro activo; listado de registros del día con proyecto, etiqueta, horario, duración y tipo (facturable/interno). | Inicio rápido con historial de tareas, alternar `Facturable / Interno`, `+ Carga manual`, `Play / Stop`, editar registro, navegar fechas (`←` / `Hoy` / `→`). |
+| **03. Proyectos** | Crear y administrar proyectos, su modalidad de cobro, etapas y horas. | KPIs (`Activos / completados`, `Horas consumidas`, `Sobre su límite`), tabla con código (`PRY-####`), cliente, modalidad/importe, tareas, avance, horas vs límite y estado. Ficha con etapas, tareas y valor efectivo por hora. | `+ Nuevo proyecto` (tarifa configurable opcional + sugerencia de tarifas anteriores del cliente + plantilla de etapas opcional), buscador, filtros por cliente/estado/modalidad, `Ver ficha`. |
+| **04. Calendario** | Consultar entregas, fechas límite y bloqueos en grilla mensual. | Grilla mensual con tareas ubicadas por fecha y estado (`Al día`, `Dep. cliente`, `Urgente`, `Vencida`), listado de `Entregas del mes` y `Próximos hitos / bloqueos`. | `+ Nuevo hito / tarea`, cambiar mes (`←` / `Hoy` / `→`), seleccionar día, filtrar por responsable y por proyecto. |
+| **05. Clientes** | Administrar clientes activos y prospectos por separado. | KPIs (`Cuentas activas + prospectos`, `Horas acumuladas`, `Proyectos asociados`). Pestaña **Clientes activos** (`CLI-####`, rubro, CUIT, proyectos, tareas, horas, estado) y pestaña **Prospectos (Clientes rápidos)** con datos de contacto y estado de conversión. | `+ Nuevo cliente` / `+ Nuevo cliente rápido`, cambiar pestaña `Clientes activos` / `Prospectos`, buscador, filtro por rubro, `Ver ficha`, `Editar`, `Convertir a cliente`. |
+| **06. Presupuestos** | Crear, editar, emitir en PDF y seguir cotizaciones comerciales. | KPIs (`Tasa de conversión`, `Cotizado en el mes`, `Pendientes de aprobación`), tabla con número correlativo (`PRES-YYYY-####`), destinatario, fecha, total ARS y estado (`Borrador`, `Enviado`, `Aprobado`, `Rechazado`). | `+ Nuevo presupuesto` (cliente existente, cliente nuevo o cliente rápido, ítems y T&C), buscador y filtros, `Generar PDF / Ver PDF`, cambiar estado, `Convertir` (prospecto a cliente), `Duplicar`. |
+| **07. Facturación/reportes** | Consultar horas, rentabilidad mensual y archivos del legajo documental. | Tabla mensual agrupable por proyecto, cliente o tipo de hora (horas totales, facturables, valor efectivo/hora, monto proyectado y estado de límite). Lista de documentos (`Factura`, `Recibo`, `Contrato`, `Presupuesto`, `Brief`, `Otro`). | Selector de mes, agrupar por `Proyecto` / `Cliente` / `Tipo de hora`, exportar `CSV`, `+ Subir comprobante`, `Ver / Descargar` (enlace privado). |
+| **08. Perfil** | Configurar datos personales, avatar, jornada laboral y correos de acceso. | Código de usuario (`USR-####`), vista previa del avatar, paleta de 15 colores de avatar, nombre, iniciales, horario laboral, zona horaria, casilla de reporte diario por correo y lista de correos asociados (hasta 2). | `Subir / Cambiar / Quitar foto`, elegir color de avatar, `Guardar cambios`, `Agregar correo`, `Reenviar validación`, `Quitar` correo alternativo, `Probar reporte de cierre ahora`, botón de reapertura del tutorial *(a agregar)*, `Cerrar sesión`. |
+| **09. Configuración** | Editar la pizarra de Inicio, plantillas de proyecto, KPIs propios y auditoría. | **Pizarra de Inicio** (Zona 1 franja superior + Zona 2 columnas 1–4 en grilla de 12 columnas + `Vista previa en vivo` + bloques ocultos), **Plantillas de proyecto**, **Indicadores personalizados** y **Historial de cambios (Auditoría)**. | `Editar pizarra / Vista previa en vivo`, arrastrar bloques, `+ Agregar / Eliminar columna`, cambiar anchos, `Guardar pizarra`, `Restaurar por defecto`, ABM de plantillas y KPIs, filtrar auditoría, botón de reapertura del tutorial *(a agregar)*. |
 
 ---
 
 ## 4. Información crítica y estrictamente necesaria
 
-Solo 6 reglas que cualquier usuario debe tener claras desde el primer día:
-
-1. **Acceso verificado obligatorio:** nadie accede a datos del estudio sin cuenta invitada y validada. Cada usuario puede cargar hasta **3 correos** en Perfil (los nuevos requieren validación individual por mail) y entrar con cualquiera de los verificados usando la misma contraseña.
-2. **Cliente ≠ Prospecto:** los **Clientes** son cuentas activas del estudio; los **Prospectos (Clientes rápidos)** sirven para presupuestar sin ensuciar la base activa y se convierten a cliente en un clic cuando aprueban.
-3. **La tarifa vive en el Proyecto, no en el Cliente:** cada proyecto define si es **Valor hora** (el sistema sugiere tarifas usadas antes con ese cliente) o **Valor fijo** (las horas miden rentabilidad real sin alterar el importe pactado).
-4. **El cronómetro corre en el servidor:** si tocás `Play` en la barra superior o en una tarea, el tiempo sigue corriendo aunque cierres la pestaña o cambies de dispositivo. Al cierre de la jornada (`18:30`) recibís un resumen en el sistema y por correo (desactivable en Perfil).
-5. **Registros cerrados y trazabilidad:** cada cliente (`CLI-`), proyecto (`PRY-`), tarea (`TAR-`), usuario (`USR-`) y presupuesto (`PRES-`) tiene código único y cada cambio queda en **Auditoría**. Los presupuestos **Aprobados** y el borrado de documentos quedan protegidos para el rol `Administrador`.
-6. **Tu vista es tuya:** cada integrante puede elegir su foto o color de avatar en **Perfil** y reordenar las columnas y bloques de su **Inicio** desde **Configuración** sin afectar la vista del resto del equipo.
+1. **Acceso verificado:** solo ingresan usuarios invitados con cuenta validada. Cada usuario puede registrar un máximo de **2 correos electrónicos** (1 principal + 1 alternativo con validación individual por mail) y acceder con cualquiera de los dos usando la misma contraseña.
+2. **Clientes vs Prospectos:** los **Clientes** son cuentas activas; los **Prospectos (Clientes rápidos)** son contactos previos para presupuestar que pueden convertirse en cliente en un clic.
+3. **Tarifas en Proyectos:** los clientes no tienen valor hora fijo. Cada proyecto tiene tarifa configurable opcional (`Valor hora` con sugerencias históricas del cliente, o `Valor fijo` donde las horas miden rentabilidad sin alterar el monto).
+4. **Cronómetro en servidor:** al iniciar tiempo con `Play`, el conteo queda guardado en el servidor aunque se cierre el navegador. A las `18:30` (lunes a viernes) se genera el resumen de cierre en el sistema y por correo (desactivable desde Perfil).
+5. **Trazabilidad y bloqueos por rol:** cada registro tiene código único (`USR-`, `CLI-`, `PRY-`, `TAR-`, `PRES-`) y todos los cambios quedan en **Auditoría**. Los presupuestos **Aprobados** y el borrado de archivos del legajo están restringidos al rol `Administrador`.
+6. **Personalización individual:** el avatar (foto o color) en **Perfil** y la **Pizarra de Inicio** en **Configuración** se guardan por usuario sin afectar la vista de otros integrantes.
 
 ---
 
 ## 5. Diagrama de recorrido inicial resumido
 
-### Secuencia lineal resumida
+> En cada paso del recorrido se muestra un resumen breve del módulo y un **repaso rápido de sus botones principales**, sin entrar en detalle de formularios ni reglas secundarias.
 
-`00. Login (verificado)` -» `01. Inicio (Bienvenida · mapa del estudio)` -» `02. Clientes y Presupuestos (cómo entra el trabajo)` -» `03. Proyectos y Tareas (modalidades, etapas y dependencias)` -» `04. Tiempo día y Barra superior (cronómetro en vivo + cierre 18:30)` -» `05. Perfil y Configuración (avatar, correos y pizarra propia)` -» `Fin · Listo para operar (cierre + acceso permanente desde "? Primeros pasos")`
+### Secuencia lineal
 
-### Flujo visual con salidas opcionales
+`00. Login` -» `01. Inicio (mapa general + barra superior)` -» `02. Clientes y Presupuestos (botones principales)` -» `03. Proyectos y Calendario (botones principales)` -» `04. Tiempo día y Cronómetro (botones principales)` -» `05. Perfil y Configuración (personalización + dónde reabrir el tutorial)` -» `Fin (no vuelve a mostrarse automáticamente)`
+
+### Diagrama de flujo
 
 ```mermaid
 flowchart LR
-  A["00. Login verificado"] --> B{"¿Ya completó\nPrimeros pasos?"}
-  B -- "Sí" --> Z["01. Inicio (uso normal)"]
-  B -- "No (1er ingreso)" --> P1["Paso 1 · Bienvenida\n(Inicio)"]
+  A["00. Login verificado"] --> B{"¿Tutorial ya\ncompletado?"}
+  B -- "Sí" --> Z["01. Inicio"]
+  B -- "No (1er ingreso)" --> P1["Paso 1 · Inicio y\nBarra superior"]
   P1 --> P2["Paso 2 · Clientes y\nPresupuestos"]
-  P2 --> P3["Paso 3 · Proyectos\ny Tareas"]
-  P3 --> P4["Paso 4 · Cronómetro\ny Tiempo día"]
-  P4 --> P5["Paso 5 · Perfil y\nPizarra propia"]
+  P2 --> P3["Paso 3 · Proyectos y\nCalendario"]
+  P3 --> P4["Paso 4 · Tiempo día\ny Cronómetro"]
+  P4 --> P5["Paso 5 · Perfil,\nConfiguración y reapertura"]
   P5 --> Z
   P1 -. "Saltar / Esc" .-> Z
   P2 -. "Saltar / Esc" .-> Z
   P3 -. "Saltar / Esc" .-> Z
   P4 -. "Saltar / Esc" .-> Z
-  Z -. "Reabrir cuando quiera\n(? Primeros pasos)" .-> P1
+  Z -. "Botón en Perfil /\nConfiguración" .-> P1
 ```
 
 ---
 
 ## 6. Planificación y estructura del recorrido de primeros pasos
 
-### Arquitectura funcional (para cuando se apruebe implementar)
-- **Disparador automático (1 sola vez):** se muestra al primer ingreso de cada usuario verificado si `profiles.onboarding_completed_at IS NULL`.
-- **Persistencia individual en Supabase:** nueva columna `profiles.onboarding_completed_at timestamptz` (nula por defecto). Cada integrante (Román, Luana o futuros usuarios) guarda su propio estado sin afectar a los demás.
-- **No intrusivo y libre:**
-  - El usuario puede avanzar con `Siguiente →`, volver con `← Anterior`, saltar directo a cualquier pestaña (`1..5`) o cerrar en cualquier momento con `Saltar` o tecla `Esc`.
-  - Casilla `"No volver a mostrar al iniciar"` marcada por defecto al finalizar o saltar, con posibilidad de dejarla desmarcada si quiere verlo de nuevo la próxima vez.
-- **Reapertura permanente:** botón discreto **`? Primeros pasos`** al pie del menú lateral (junto a Perfil / Configuración) para consultar el resumen cuando haga falta sin depender de soporte.
-- **Sin acoplamiento a datos cargados:** funciona igual de bien con el ERP vacío (día 0) que con proyectos en marcha; nunca crea datos ficticios ni modifica registros reales.
-
-### Duración y carga cognitiva objetivo
-- **Cantidad de pasos:** 5 pestañas cerradas (máximo 50–65 palabras por nota).
-- **Tiempo total estimado:** 60 a 90 segundos de lectura tranquila.
-- **Idioma:** 100% español Argentina, sin términos técnicos ni texto en inglés.
+- **Activación única automática:** se abre automáticamente solo en el primer ingreso de cada usuario si `profiles.onboarding_completed_at IS NULL`.
+- **Cierre definitivo automático:** al terminar el último paso o al tocar `Saltar` / `Esc`, se guarda `profiles.onboarding_completed_at = now()` y **no vuelve a aparecer automáticamente** en futuros inicios de sesión (sin casilla de confirmación).
+- **Reapertura manual:** habrá un botón explícito **`Ver tutorial de primeros pasos`** en **Perfil** y en **Configuración** para volver a abrirlo en cualquier momento.
+- **Cierre explícito del paso final:** la última alerta del recorrido (Paso 5) indica exactamente dónde está ese botón para volver a ver el tutorial cuando se necesite.
+- **Nivel de profundidad por paso:** cada paso presenta el propósito de la pantalla y hace un **recorrido rápido por sus botones principales** (2 a 4 acciones clave), sin abrir modales ni explicar campos internos.
+- **Compatibilidad con estado vacío:** funciona desde el día 0 con la base de datos vacía y no crea registros de prueba.
 
 ---
 
 ## 7. Formato de la pestaña
 
-### Anatomía visual (sistema Vuné)
-- **Contenedor:** `<dialog>` o tarjeta flotante (`max-width: 560px`, `width: calc(100vw - 2rem)`, fondo `#FFFFFF`, borde `1px solid rgba(91,51,33,0.16)`, `border-radius: 20px`, sombra suave, backdrop translúcido `rgba(30,30,30,0.32)`).
-- **Zona superior (Header + Pestañas):**
-  - Kicker en mayúsculas sutiles (`11px`, tracking `.14em`, marrón `#5B3321`): `PRIMEROS PASOS · ERP ESTUDIO VUNÉ` + botón de cierre `Saltar` (`×`) a la derecha.
-  - Barra de **5 pestañas navegables** tipo pill (`1. Mapa`, `2. Clientes`, `3. Proyectos`, `4. Tiempo`, `5. Tu espacio`). La pestaña activa usa negro Vuné (`#1E1E1E`) con texto crema (`#F6F3EC`); las demás, superficie sutil (`#F7F7F4`).
-- **Zona central (Contenido de la nota):**
-  - Indicador de progreso breve (`Paso X de 5`) + píldora del módulo señalado con acento celeste (`#32C8E1` suave) o verde oliva (`#979E6C` suave).
-  - Título editorial en **Averia Gruesa Libre** (`26px`, compacto y directo).
-  - Cuerpo en **Inter** (`14px`, interlineado `1.6`): máximo 1 párrafo breve o 2–3 viñetas concretas.
-  - **Caja de tip rápido** opcional (fondo `#F6F3EC` crema Vuné, borde lateral `#BC5727` o `#32C8E1` de 3 px, 1 sola línea práctica).
-- **Zona inferior (Footer de control):**
-  - Izquierda: checkbox `"No volver a mostrar al iniciar"` (en el cierre o al saltar) y enlace opcional de atajo directo al módulo (`Ir a Clientes`, `Ir a Configuración`, etc.) que cierra la guía y navega allí.
-  - Derecha: botones `← Anterior` (borde sutil) y `Siguiente →` / `Empezar a usar` (pill negro `#1E1E1E` / crema `#F6F3EC`).
-- **Resaltado contextual (opcional en desktop `>= 1024px`):** mientras el paso está abierto, el ítem correspondiente del menú lateral (o el cronómetro en la barra superior en el Paso 4) recibe un borde/halo suave celeste `#32C8E1` para asociar visualmente la nota con su ubicación real. En móvil (`< 700px`), funciona como tarjeta centrada limpia sin desplazamiento forzado.
+- **Componente:** modal / nota popup flotante (`max-width: 560px`, fondo `#FFFFFF`, borde `1px solid rgba(91,51,33,0.16)`, `border-radius: 20px`, backdrop `rgba(30,30,30,0.32)`).
+- **Cabecera:**
+  - Etiqueta superior: `PRIMEROS PASOS · ERP ESTUDIO VUNÉ` + botón `Saltar` (`×`).
+  - Barra de **5 pestañas clickeables** (`1. Inicio`, `2. Clientes`, `3. Proyectos`, `4. Tiempo`, `5. Cuenta`). Pestaña activa en `#1E1E1E` con texto `#F6F3EC`; inactivas en `#F7F7F4`.
+- **Cuerpo:**
+  - Indicador `Paso X de 5` + título breve (`Averia Gruesa Libre`, `24px`).
+  - Descripción directa en 1–2 líneas (`Inter`, `14px`).
+  - Lista compacta **"Botones principales"** (2 a 4 ítems con el nombre exacto del botón en pantalla y su acción en una línea corta).
+  - Nota breve de regla clave (solo si aplica al paso, en caja `#F6F3EC`).
+- **Pie de tarjeta:**
+  - Izquierda: vacío en pasos 1–4; en el Paso 5, nota fija indicando que el tutorial se puede reabrir desde **Perfil** o **Configuración**.
+  - Derecha: `← Anterior` y `Siguiente →` (en Paso 5: `Finalizar`).
+- **Señalización visual (desktop `>= 1024px`):** resalte sutil en `#32C8E1` sobre la sección correspondiente del menú lateral o barra superior mientras está activo ese paso.
 
 ---
 
@@ -134,80 +117,103 @@ flowchart LR
 
 | Paso | Pestaña | Enfoque |
 | --- | --- | --- |
-| **1** | **Inicio** *(Mapa general)* | Orientación rápida: explicar el circuito completo del estudio en el ERP (`Cliente → Proyecto → Tareas/Tiempo → Reporte`) y el filtro global por cliente en la barra superior. |
-| **2** | **Clientes y Presupuestos** | Regla comercial clave: distinguir **Cliente activo** vs **Prospecto (Cliente rápido)**, cómo cotizar y convertir en un clic, y advertir que los presupuestos aprobados quedan bloqueados (solo `Admin`). |
-| **3** | **Proyectos y Calendario** | Regla operativa clave: la tarifa (`Valor hora` o `Valor fijo`) vive en el **Proyecto** (no en el cliente), las etapas se arman con plantillas propias y las fechas/dependencias se reflejan en **Calendario**. |
-| **4** | **Tiempo día y Cronómetro** | Hábito diario clave: usar el **Play/Stop** de la barra superior (corre en servidor aunque cierres la pestaña), cargar ajustes manuales en **Tiempo día** y revisar el **cierre automático de las 18:30**. |
-| **5** | **Perfil y Configuración** | Apropiación del espacio: subir foto o elegir color de avatar (15 tonos), sumar hasta 3 correos verificados y armar la **Pizarra de Inicio** a medida (columnas, anchos y KPIs propios). |
+| **1** | **Inicio y Barra superior** | Ubicación general del sistema y repaso rápido de los botones fijos superiores (`Todos los clientes`, `+ Nueva tarea`, cronómetro y `Notificaciones`). |
+| **2** | **Clientes y Presupuestos** | Repaso rápido de `+ Nuevo cliente`, `Prospectos (Clientes rápidos)`, `+ Nuevo presupuesto`, `Generar PDF` y `Convertir a cliente`. |
+| **3** | **Proyectos y Calendario** | Repaso rápido de `+ Nuevo proyecto` (tarifa configurable opcional y plantillas), `Ver ficha`, y vista de entregas/bloqueos en `Calendario`. |
+| **4** | **Tiempo día y Facturación/reportes** | Repaso rápido de `Play / Stop` en servidor, `+ Carga manual`, `Facturable / Interno`, reporte diario de cierre (`18:30`) y exportación/legajo en `Facturación/reportes`. |
+| **5** | **Perfil y Configuración** | Repaso rápido de foto/color de avatar, límite de **2 correos**, `Pizarra de Inicio` y aviso explícito de dónde está el botón para volver a ver el tutorial. |
 
 ---
 
 ## 9. Textos del paso a paso
 
-### 1. Bienvenida — *Tu espacio de trabajo en Vuné*
-> **Pestaña:** `1. Mapa` · **Módulo señalado:** `Inicio`
+### 1. Inicio y barra superior
+> **Pestaña:** `1. Inicio`
 
-**Título:** Te damos la bienvenida al ERP de Estudio Vuné  
-**Texto:**  
-Acá ordenamos el día a día del estudio en un solo lugar. Todo sigue un recorrido simple: cargás un **Cliente** (o un **Prospecto**), creás un **Proyecto**, sumás **Tareas** con registro de **Tiempo**, y el sistema calcula avances, presupuestos y reportes automáticamente.
+**Título:** Vista general y barra superior  
+**Descripción:**  
+El ERP conecta cinco módulos en orden: **Clientes**, **Presupuestos**, **Proyectos**, **Tiempo día** y **Facturación/reportes**. En **Inicio** ves el resumen diario del estudio.
 
-**Tip rápido:** Con el selector **Todos los clientes** de la barra superior podés filtrar de golpe todo lo que estás viendo.
+**Botones principales:**
+- **`Todos los clientes`** (barra superior): filtra todas las vistas por un cliente puntual.
+- **`+ Nueva tarea`**: crea una tarea desde cualquier pantalla.
+- **`Play / Stop`** (barra superior): inicia o detiene el cronómetro en vivo.
+- **`Notificaciones`** (campanita): muestra alertas del día y avisos de cierre.
+- **`Personalizar inicio`**: abre el editor de columnas y bloques del Inicio.
 
-**Botones:** `Saltar` · `Empezar recorrido →`
-
----
-
-### 2. Clientes y Presupuestos — *Cómo entra el trabajo al estudio*
-> **Pestaña:** `2. Clientes` · **Módulo señalado:** `Clientes` y `Presupuestos`
-
-**Título:** Clientes activos, prospectos y presupuestos  
-**Texto:**  
-- **Clientes:** son las cuentas activas del estudio (con código `CLI-`, CUIT y rubro). Acá no se cargan tarifas fijas.  
-- **Prospectos (Clientes rápidos):** te sirven para cotizar rápido sin mezclar consultas con clientes activos; cuando aprueban, los convertís a cliente en un clic.  
-- **Presupuestos:** llevan numeración correlativa (`PRES-`), generan su PDF para el legajo y, una vez **Aprobados**, quedan protegidos contra edición accidental.
-
-**Tip rápido:** Podés armar un presupuesto directo para un cliente rápido antes de darlo de alta como cliente formal.
-
-**Botones:** `← Anterior` · `Ir a Clientes` *(opcional)* · `Siguiente →`
+**Controles:** `Saltar` · `Siguiente →`
 
 ---
 
-### 3. Proyectos, Tareas y Calendario — *Dónde vive cada tarifa y entrega*
-> **Pestaña:** `3. Proyectos` · **Módulo señalado:** `Proyectos` y `Calendario`
+### 2. Clientes y Presupuestos
+> **Pestaña:** `2. Clientes`
 
-**Título:** Proyectos por hora o valor fijo, con sus entregas  
-**Texto:**  
-Cada proyecto define cómo se cobra: **Valor hora** (el ERP te sugiere tarifas que ya usamos con ese cliente) o **Valor fijo** (las horas miden la rentabilidad real sin cambiar el importe pactado).  
-Podés aplicar tus propias **plantillas de etapas** y marcar en cada tarea si está esperando material o feedback del cliente para verla destacada en **Inicio** y **Calendario**.
+**Título:** Clientes, prospectos y presupuestos  
+**Descripción:**  
+En **Clientes** se separan las cuentas activas de los contactos rápidos. En **Presupuestos** se arman y emiten las cotizaciones.
 
-**Tip rápido:** Desde `+ Nueva tarea` en la barra superior podés crear una tarea nueva desde cualquier pantalla.
+**Botones principales:**
+- **`+ Nuevo cliente`**: da de alta un cliente activo (`CLI-`) sin tarifa fija.
+- **`Prospectos (Clientes rápidos)`**: permite cargar contactos para cotizar sin mezclarlos con clientes activos.
+- **`+ Nuevo presupuesto`**: crea una cotización correlativa (`PRES-`) con ítems y términos.
+- **`Generar PDF / Ver PDF`**: guarda el presupuesto en el legajo y abre el archivo.
+- **`Convertir a cliente`**: pasa un prospecto aprobado a cliente activo.
 
-**Botones:** `← Anterior` · `Ir a Proyectos` *(opcional)* · `Siguiente →`
+**Regla:** los presupuestos marcados como **Aprobado** quedan bloqueados y solo puede editarlos el rol `Administrador`.
 
----
-
-### 4. Tiempo día y Cierre — *El cronómetro corre en el servidor*
-> **Pestaña:** `4. Tiempo` · **Módulo señalado:** `Cronómetro (barra superior)` y `Tiempo día`
-
-**Título:** Medí tu jornada sin preocuparte por cerrar la pestaña  
-**Texto:**  
-Cuando tocás **Play** en la barra superior o en una tarea, el cronómetro queda corriendo en el servidor aunque cierres el navegador o cambies de computadora.  
-En **Tiempo día** ves tu jornada completa, podés agregar bloques manuales y marcar qué horas son **facturables** o **internas**.
-
-**Tip rápido:** De lunes a viernes a las **18:30** te llega un resumen de cierre con tus horas, tareas sin tiempo cargado y aviso si quedó el cronómetro andando.
-
-**Botones:** `← Anterior` · `Ver Tiempo día` *(opcional)* · `Siguiente →`
+**Controles:** `← Anterior` · `Siguiente →`
 
 ---
 
-### 5. Tu espacio — *Acomodá el ERP a tu manera*
-> **Pestaña:** `5. Tu espacio` · **Módulo señalado:** `Perfil` y `Configuración`
+### 3. Proyectos y Calendario
+> **Pestaña:** `3. Proyectos`
 
-**Título:** Personalizá tu perfil y tu pizarra de Inicio  
-**Texto:**  
-- En **Perfil** podés subir tu foto o elegir entre **15 colores** para tu avatar, ajustar tu horario laboral, gestionar tus correos de ingreso (hasta 3) y activar o pausar el correo de cierre diario.  
-- En **Configuración** tenés tu **Pizarra de Inicio** para arrastrar bloques, armar columnas, previsualizar anchos en vivo y crear tus propios indicadores y plantillas de etapas.
+**Título:** Proyectos, tarifas y entregas  
+**Descripción:**  
+Cada proyecto tiene tarifa configurable opcional (`Valor hora` o `Valor fijo`) y agrupa etapas y tareas. Las fechas límite se reflejan automáticamente en **Calendario**.
 
-**Tip rápido:** Cada integrante guarda su propia pizarra y perfil sin cambiar cómo ven el sistema los demás.
+**Botones principales:**
+- **`+ Nuevo proyecto`**: define cliente, modalidad de cobro, límite de horas opcional y plantilla de etapas.
+- **`Ver ficha`**: muestra etapas, tareas, horas consumidas y valor efectivo por hora del proyecto.
+- **`Calendario` → `+ Nuevo hito / tarea`**: agrega entregas o bloqueos de cliente directamente sobre una fecha.
+- **Filtros de `Calendario`**: filtran la grilla mensual por responsable o por proyecto.
 
-**Botones:** `← Anterior` · `Ir a mi Perfil` *(opcional)* · `Listo, empezar a usar`
+**Controles:** `← Anterior` · `Siguiente →`
+
+---
+
+### 4. Tiempo día y Facturación/reportes
+> **Pestaña:** `4. Tiempo`
+
+**Título:** Registro de tiempo y reportes  
+**Descripción:**  
+El cronómetro corre en el servidor: si iniciás una tarea con `Play`, sigue contando aunque cierres la pestaña. En **Facturación/reportes** se consolidan las horas y los comprobantes.
+
+**Botones principales:**
+- **Inicio rápido / `+ Carga manual`** (`Tiempo día`): inicia un registro desde el historial o carga bloques pasados.
+- **`Facturable / Interno`**: define si el tiempo suma al cálculo facturable.
+- **Agrupar / Exportar `CSV`** (`Facturación/reportes`): resume rentabilidad mensual por proyecto, cliente o tipo de hora.
+- **`+ Subir comprobante`**: guarda facturas, recibos, contratos o briefs en el legajo privado.
+
+**Regla:** de lunes a viernes a las **18:30** se envía el resumen diario de cierre (configurable en **Perfil**).
+
+**Controles:** `← Anterior` · `Siguiente →`
+
+---
+
+### 5. Perfil y Configuración
+> **Pestaña:** `5. Cuenta`
+
+**Título:** Tu perfil, tu pizarra y cómo volver a esta guía  
+**Descripción:**  
+Cada usuario configura su propia cuenta y ordena su vista de Inicio sin modificar la del resto del equipo.
+
+**Botones principales:**
+- **`Subir foto` / Paleta de 15 colores** (`Perfil`): cambia el avatar de tu usuario.
+- **`Agregar correo`** (`Perfil`): permite asociar hasta **2 correos** (1 principal + 1 alternativo con validación por mail).
+- **`Pizarra de Inicio`** (`Configuración`): permite arrastrar bloques, armar columnas y usar **`Vista previa en vivo`** antes de guardar.
+- **`Plantillas de proyecto` e `Indicadores personalizados`** (`Configuración`): crean recorridos de etapas y KPIs propios sin código.
+
+**Para volver a ver este tutorial:** al finalizar, esta guía no vuelve a aparecer automáticamente. Cuando quieras consultarla de nuevo, entrá a **Perfil** o **Configuración** y tocá el botón **`Ver tutorial de primeros pasos`**.
+
+**Controles:** `← Anterior` · `Finalizar`
