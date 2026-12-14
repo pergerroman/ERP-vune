@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
 
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      return new Response(JSON.stringify({ error: "No estás autenticado. Volvé a iniciar sesión." }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -162,7 +162,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData?.user) {
-      return new Response(JSON.stringify({ error: "Invalid token" }), {
+      return new Response(JSON.stringify({ error: "Sesión inválida o vencida. Volvé a iniciar sesión." }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (!callerProfile || !["admin", "designer"].includes(callerProfile.role)) {
-      return new Response(JSON.stringify({ error: "Forbidden: internal team only" }), {
+      return new Response(JSON.stringify({ error: "Acceso restringido al equipo interno de Estudio Vuné." }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
 
     const { quote_id } = await req.json().catch(() => ({}));
     if (!quote_id) {
-      return new Response(JSON.stringify({ error: "quote_id is required" }), {
+      return new Response(JSON.stringify({ error: "Falta indicar el presupuesto a generar." }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (quoteErr || !quote) {
-      return new Response(JSON.stringify({ error: "Quote not found" }), {
+      return new Response(JSON.stringify({ error: "No encontramos ese presupuesto." }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

@@ -10,7 +10,7 @@ import { bindPresupuestos, renderPresupuestos } from './pages/Presupuestos.js';
 import { bindLogin, renderLogin } from './pages/Login.js';
 import { bindConfiguracion, bindPerfil, renderConfiguracion, renderPerfil } from './pages/PerfilConfig.js';
 import { dataMode, disableDemoMode, enableDemoMode, isSupabaseConfigured, supabase } from './lib/supabase.js';
-import { getInternalProfile, getSession, onAuthStateChange, resetPassword, signIn, signOut, updateInternalProfile, updatePassword } from './services/auth.js';
+import { getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
 import { convertProspectToClient, createClient, createProspect, updateClient } from './services/clients.js';
 import { createProject, createProjectStage, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getProjectProfitability, listProjectStages, listProjectTemplates, listUserKpis, updateProjectTemplate, updateUserKpi } from './services/projects.js';
 import { createTask, updateTaskStatus } from './services/tasks.js';
@@ -23,6 +23,7 @@ import { listAuditLogs } from './services/auditLogs.js';
 import { renderFacturacionReportes, bindFacturacionReportes, listDocuments as listBillingDocuments, loadFacturacionProfitabilities } from './pages/FacturacionReportes.js';
 import { createTimer } from './utils/timer.js';
 import { addSecondaryEmail, listUserEmails, removeSecondaryEmail, resendEmailVerification, verifySecondaryEmailToken } from './services/userEmails.js';
+import { localizeError } from './utils/errors.js';
 
 const app = document.querySelector('#app');
 const timer = createTimer();
@@ -43,6 +44,7 @@ let recoveryMode = false;
 let invitationMode = false;
 let emailVerificationState = null;
 let profileEmails = [];
+let backgroundColors = [];
 let userKpis = [];
 let auditLogs = [];
 let auditFilters = { table_name: '', action: '' };
@@ -115,7 +117,7 @@ function render() {
   });
   else if (route === 'presupuestos') content = renderPresupuestos({ quotes, clients: workspace?.clients ?? [], prospects: workspace?.prospects ?? [], role: profile?.role });
   else if (route === 'facturacion-reportes') content = renderFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities });
-  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode });
+  else if (route === 'perfil') content = renderPerfil({ profile, email: session?.user?.email, emails: profileEmails, demoMode, backgroundColors });
   else if (route === 'configuracion') content = renderConfiguracion({ templates: workspace?.projectTemplates ?? [], kpis: userKpis, auditLogs, data: { clients: workspace?.clients ?? [], projects: workspace?.projects ?? [], tasks: workspace?.tasks ?? [], timeEntries: workspace?.timeEntries ?? [], users: workspace?.users ?? [], quotes }, ...auditFilters });
   else content = renderInicio(pageProps);
 
@@ -221,7 +223,7 @@ function render() {
   } else if (route === 'facturacion-reportes') {
     bindFacturacionReportes({ projects: workspace?.projects ?? [], clients: workspace?.clients ?? [], timeEntries: workspace?.timeEntries ?? [], documents: billingDocuments, quotes, profitabilities: billingProfitabilities, onStateChange: () => render(), onRefresh: async () => { billingDocuments = await listBillingDocuments(); render(); } });
   } else if (route === 'perfil') {
-    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = await updateInternalProfile(profile.id, changes); render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
+    bindPerfil({ profile, onSignOut: handleSignOut, onSave: async (changes) => { profile = { ...profile, ...changes }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); }, onSelectBackgroundColor: async (id, hex) => { const changes = { background_color_id: id }; if (isSupabaseConfigured()) profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; else profile = { ...profile, ...changes }; document.documentElement.style.setProperty('--bg-app', hex); render(); }, onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); }, onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); }, onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); }, onResendEmail: resendEmailVerification, onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); }, onTestEod: async () => {
       if (!isSupabaseConfigured()) return 'Modo demo: el reporte requiere conexión con Supabase.';
       const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
       if (error) throw error;
@@ -270,11 +272,13 @@ async function persistStoppedEntry(entry) {
 async function refreshWorkspace() { workspace = await dataStore.refresh(); if (getRoute() === 'presupuestos') quotes = await listQuotes(); }
 
 async function establishSession(nextSession) {
-  if (!nextSession) { session = null; profile = null; workspace = null; renderAuthError(); return; }
+  if (!nextSession) { session = null; profile = null; workspace = null; document.documentElement.style.setProperty('--bg-app', '#F6F3EC'); renderAuthError(); return; }
   if (sessionLoadingFor === nextSession.user.id) return;
   sessionLoadingFor = nextSession.user.id;
   try {
     profile = await getInternalProfile(nextSession.user.id);
+    backgroundColors = await listBackgroundColors();
+    document.documentElement.style.setProperty('--bg-app', backgroundColors.find((item) => item.id === profile.background_color_id)?.hex_color || '#F6F3EC');
     profileEmails = await listUserEmails(nextSession.user.id);
     if (!profile.workday_start_time) profile.workday_start_time = '09:00';
     if (!profile.workday_end_time) profile.workday_end_time = '18:30';
@@ -293,7 +297,7 @@ async function establishSession(nextSession) {
     render();
   } catch (error) {
     session = null; profile = null;
-    renderAuthError(error.message || 'No se pudo validar el perfil interno. Revisá los permisos del backend.');
+    renderAuthError(localizeError(error, 'No se pudo validar el perfil interno. Revisá los permisos del backend.'));
   } finally { sessionLoadingFor = null; }
 }
 
@@ -302,6 +306,8 @@ async function enterDemoMode() {
   sessionStorage.setItem('vune_demo_session', '1');
   session = { user: { id: 'roman', email: 'demo@vune.local' } };
   profile = { id: 'roman', full_name: 'Román', role: 'designer', avatar_initials: 'RV' };
+  backgroundColors = await listBackgroundColors();
+  document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
   profileEmails = await listUserEmails('roman');
   userKpis = [];
   workspace = await dataStore.initialize();
@@ -316,10 +322,10 @@ async function handleSignOut() {
     if (isSupabaseConfigured()) await signOut();
     else disableDemoMode();
     sessionStorage.removeItem('vune_demo_session');
-    session = null; profile = null; workspace = null; recoveryMode = false;
+    session = null; profile = null; workspace = null; recoveryMode = false; document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
     window.history.replaceState(null, '', '#login');
     renderAuthError();
-  } catch (error) { showFeedback(error.message || 'No se pudo cerrar la sesión.'); }
+  } catch (error) { showFeedback(localizeError(error, 'No se pudo cerrar la sesión.')); }
 }
 
 async function showNotifications(panel) {
@@ -372,7 +378,7 @@ async function bootstrap() {
     else if (activeSession) await establishSession(activeSession);
     else if (sessionStorage.getItem('vune_demo_session') === '1') await enterDemoMode();
     else renderAuthError();
-  } catch (error) { renderAuthError(error.message || 'No se pudo verificar la sesión de Supabase.'); }
+  } catch (error) { renderAuthError(localizeError(error, 'No se pudo verificar la sesión.')); }
 }
 
 bootstrap();

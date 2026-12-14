@@ -1,4 +1,5 @@
 import { escapeHtml } from '../utils/html.js';
+import { localizeError } from '../utils/errors.js';
 
 export function renderLogin({ error = '', loading = false, recovery = false } = {}) {
   if (recovery) return `<main class="grid min-h-screen place-items-center px-5 py-12"><section class="panel w-full max-w-[440px] p-8 sm:p-10"><img class="mb-9 h-10 w-28 object-contain object-left" src="/assets/vune-logo.svg" alt="Vuné"/><p class="mb-2 text-[12px] muted">ERP interno · Estudio Vuné</p><h1 class="page-title mb-3 text-[32px]">Activá tu cuenta y creá tu contraseña</h1><p class="mb-7 text-[12px] muted">Elegí una contraseña nueva para ingresar al ERP.</p><form id="recovery-form" class="space-y-4"><label class="block text-[13px]">Nueva contraseña<input class="form-control mt-1.5 block w-full" type="password" name="password" autocomplete="new-password" minlength="8" required/></label><label class="block text-[13px]">Confirmar contraseña<input class="form-control mt-1.5 block w-full" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required/></label><p id="login-message" role="alert" class="min-h-5 text-[12px]"></p><button class="w-full rounded-full bg-[var(--action-primary-bg)] px-5 py-3 text-[13px] text-[var(--action-primary-fg)]" type="submit">Guardar contraseña</button></form></section></main>`;
@@ -20,7 +21,7 @@ export function renderLogin({ error = '', loading = false, recovery = false } = 
 
 export function bindLogin({ onSignIn, onResetPassword, onDemo, onUpdatePassword }) {
   const recovery = document.querySelector('#recovery-form');
-  if (recovery) { recovery.addEventListener('submit', async (event) => { event.preventDefault(); const password = recovery.elements.password.value; const confirmation = recovery.elements.confirmPassword.value; const message = document.querySelector('#login-message'); if (password.length < 8) { message.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; } if (password !== confirmation) { message.textContent = 'Las contraseñas no coinciden.'; return; } try { await onUpdatePassword(password); window.location.hash = '#inicio'; window.location.reload(); } catch (error) { message.textContent = error.message || 'No se pudo actualizar la contraseña.'; } }); return; }
+  if (recovery) { recovery.addEventListener('submit', async (event) => { event.preventDefault(); const password = recovery.elements.password.value; const confirmation = recovery.elements.confirmPassword.value; const message = document.querySelector('#login-message'); if (password.length < 8) { message.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; } if (password !== confirmation) { message.textContent = 'Las contraseñas no coinciden.'; return; } try { await onUpdatePassword(password); window.location.hash = '#inicio'; window.location.reload(); } catch (error) { message.textContent = localizeError(error, 'No se pudo actualizar la contraseña.'); } }); return; }
   const form = document.querySelector('#login-form');
   const message = document.querySelector('#login-message');
   form.addEventListener('submit', async (event) => {
@@ -34,7 +35,7 @@ export function bindLogin({ onSignIn, onResetPassword, onDemo, onUpdatePassword 
       const values = new FormData(form);
       await onSignIn(values.get('email'), values.get('password'));
     } catch (error) {
-      message.textContent = error.message || 'No se pudo iniciar sesión. Revisá el correo y la contraseña.';
+      message.textContent = localizeError(error, 'No se pudo iniciar sesión. Revisá el correo y la contraseña.');
       message.className = 'min-h-5 rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-[12px] text-[var(--status-danger-fg)]';
       button.disabled = false;
       button.textContent = 'Ingresar';
@@ -53,7 +54,7 @@ export function bindLogin({ onSignIn, onResetPassword, onDemo, onUpdatePassword 
       message.textContent = 'Si la cuenta existe, recibirás un enlace para restablecer la contraseña.';
       message.className = 'min-h-5 text-[12px] text-[var(--status-ok-fg)]';
     } catch (error) {
-      message.textContent = error.message || 'No se pudo enviar el enlace. Intentá nuevamente.';
+      message.textContent = localizeError(error, 'No se pudo enviar el enlace. Intentá nuevamente.');
       message.className = 'min-h-5 text-[12px] text-[var(--status-danger-fg)]';
     }
   });

@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
+import { localizeError } from '../utils/errors.js';
 
 const demoEmails = [
   { id: 'demo-mail-1', email: 'roman@estudiovune.com', is_primary: true, is_verified: true },
@@ -12,7 +13,7 @@ export async function listUserEmails(userId) {
     .eq('user_id', userId)
     .order('is_primary', { ascending: false })
     .order('created_at', { ascending: true });
-  if (error) throw error;
+  if (error) throw new Error(localizeError(error));
   return data ?? [];
 }
 
@@ -26,16 +27,16 @@ export async function addSecondaryEmail(email) {
     return { email: normalized, is_verified: false };
   }
   const { data, error } = await supabase.functions.invoke('manage-user-emails', { body: { action: 'add_email', email: normalized } });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  if (error) throw new Error(localizeError(error));
+  if (data?.error) throw new Error(localizeError(data.error, 'No se pudo agregar el correo.'));
   return data;
 }
 
 export async function resendEmailVerification(email) {
   if (!isSupabaseConfigured()) return { demo: true };
   const { data, error } = await supabase.functions.invoke('manage-user-emails', { body: { action: 'resend_verification', email } });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  if (error) throw new Error(localizeError(error));
+  if (data?.error) throw new Error(localizeError(data.error, 'No se pudo reenviar el enlace.'));
   return data;
 }
 
@@ -47,14 +48,14 @@ export async function removeSecondaryEmail(id) {
     return;
   }
   const { error, data } = await supabase.from('user_emails').delete().eq('id', id).eq('is_primary', false).select('id');
-  if (error) throw error;
+  if (error) throw new Error(localizeError(error));
   if (!data?.length) throw new Error('No se pudo quitar el correo alternativo.');
 }
 
 export async function verifySecondaryEmailToken(token) {
   if (!isSupabaseConfigured()) throw new Error('La validación de correos requiere conexión con Supabase.');
   const { data, error } = await supabase.functions.invoke('manage-user-emails', { body: { action: 'verify_token', token } });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  if (error) throw new Error(localizeError(error));
+  if (data?.error) throw new Error(localizeError(data.error, 'No se pudo validar el correo.'));
   return data;
 }
