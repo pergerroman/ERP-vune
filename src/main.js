@@ -54,7 +54,7 @@ let auditFilters = { table_name: '', action: '' };
 let billingDocuments = [];
 let billingProfitabilities = {};
 let onboardingOpen = false;
-let onboardingStep = 0;
+let onboardingStep = -1;
 let onboardingCard = 0;
 let onboardingManual = false;
 let onboardingResumed = false;
@@ -64,16 +64,18 @@ let lastRenderedRoute = null;
 const onboardingStepKey = (userId) => `vune_onboarding_step_${userId}`;
 
 function readSavedOnboardingPosition(userId) {
-  if (!userId) return { step: 0, card: 0, hasProgress: false };
+  if (!userId) return { step: -1, card: 0, hasProgress: false };
   const raw = localStorage.getItem(onboardingStepKey(userId));
-  if (!raw) return { step: 0, card: 0, hasProgress: false };
+  if (!raw) return { step: -1, card: 0, hasProgress: false };
   const [stepPart, cardPart] = String(raw).split(':');
-  const pos = clampOnboardingPosition(Number(stepPart) || 0, Number(cardPart) || 0);
-  return { ...pos, hasProgress: pos.step > 0 || pos.card > 0 };
+  const parsedStep = Number(stepPart);
+  if (Number.isNaN(parsedStep) || parsedStep < 0) return { step: -1, card: 0, hasProgress: false };
+  const pos = clampOnboardingPosition(parsedStep, Number(cardPart) || 0);
+  return { ...pos, hasProgress: true };
 }
 
 function saveOnboardingPosition(userId, step, card) {
-  if (!userId) return;
+  if (!userId || Number(step) < 0) return;
   localStorage.setItem(onboardingStepKey(userId), `${step}:${card}`);
 }
 
@@ -96,8 +98,11 @@ function navigateOnboardingTo(nextStep, nextCard = 0) {
 function openOnboardingManual() {
   onboardingManual = true;
   onboardingDismissedThisVisit = false;
+  onboardingStep = -1;
+  onboardingCard = 0;
+  onboardingResumed = false;
   onboardingOpen = true;
-  navigateOnboardingTo(0, 0);
+  render();
 }
 
 async function completeOnboarding({ returnToInicio = false } = {}) {
@@ -172,13 +177,15 @@ function render() {
     const saved = readSavedOnboardingPosition(profile.id);
     onboardingStep = saved.step;
     onboardingCard = saved.card;
-    onboardingResumed = Boolean(onboardingDismissedThisVisit || saved.hasProgress);
+    onboardingResumed = Boolean(saved.hasProgress);
     onboardingOpen = true;
     onboardingDismissedThisVisit = false;
-    const { cardObj } = getOnboardingCard(onboardingStep, onboardingCard);
-    if (cardObj.viewState && 'showProspects' in cardObj.viewState) showProspects = Boolean(cardObj.viewState.showProspects);
-    if (cardObj.route && cardObj.route !== 'inicio') {
-      window.history.replaceState(null, '', `#${cardObj.route}`);
+    if (onboardingStep >= 0) {
+      const { cardObj } = getOnboardingCard(onboardingStep, onboardingCard);
+      if (cardObj.viewState && 'showProspects' in cardObj.viewState) showProspects = Boolean(cardObj.viewState.showProspects);
+      if (cardObj.route && cardObj.route !== 'inicio') {
+        window.history.replaceState(null, '', `#${cardObj.route}`);
+      }
     }
   }
   const activeRoute = getRoute();
@@ -215,13 +222,14 @@ function render() {
     open: onboardingOpen,
     step: onboardingStep,
     card: onboardingCard,
+    onStart: () => navigateOnboardingTo(0, 0),
     onNavigate: navigateOnboardingTo,
     onComplete: () => completeOnboarding({ returnToInicio: true }),
     onSkip: () => completeOnboarding({ returnToInicio: false }),
     onDismiss: () => {
       onboardingOpen = false;
       onboardingDismissedThisVisit = true;
-      if (!onboardingManual && profile?.id) saveOnboardingPosition(profile.id, onboardingStep, onboardingCard);
+      if (!onboardingManual && profile?.id && onboardingStep >= 0) saveOnboardingPosition(profile.id, onboardingStep, onboardingCard);
       clearOnboardingHighlights();
       render();
     },
@@ -445,7 +453,7 @@ async function handleSignOut() {
     if (isSupabaseConfigured()) await signOut();
     sessionStorage.removeItem('vune_demo_session');
     session = null; profile = null; workspace = null; quotes = []; userKpis = []; profileEmails = []; auditLogs = []; recoveryMode = false;
-    onboardingOpen = false; onboardingStep = 0; onboardingCard = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
+    onboardingOpen = false; onboardingStep = -1; onboardingCard = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
     clearOnboardingHighlights();
     clearRuntimeData();
     document.documentElement.style.setProperty('--bg-app', '#F6F3EC');

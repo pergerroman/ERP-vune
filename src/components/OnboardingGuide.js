@@ -204,8 +204,12 @@ function renderSpotlightSvg(selectors) {
   </svg>`;
 }
 
-export function applyOnboardingHighlights(stepIndex = 0, cardIndex = 0) {
+export function applyOnboardingHighlights(stepIndex = -1, cardIndex = 0) {
   clearOnboardingHighlights();
+  if (Number(stepIndex) < 0) {
+    renderSpotlightSvg([]);
+    return;
+  }
   const { cardObj } = getOnboardingCard(stepIndex, cardIndex);
   const selectors = cardObj?.selectors || [];
   if (!selectors.length) return;
@@ -246,8 +250,30 @@ export function applyOnboardingHighlights(stepIndex = 0, cardIndex = 0) {
   };
 }
 
-export function renderOnboardingGuide({ open = false, step = 0, card = 0, resumed = false } = {}) {
+export function renderOnboardingGuide({ open = false, step = -1, card = 0, resumed = false } = {}) {
   if (!open) return '';
+
+  if (Number(step) < 0) {
+    const stepBadges = ONBOARDING_STEPS.map((item) => `<span class="rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] muted">${escapeHtml(item.tab)}</span>`).join('');
+    return `<div id="onboarding-spotlight" class="pointer-events-none fixed inset-0 z-[55]" aria-hidden="true"></div>
+    <aside id="onboarding-guide" class="onboarding-card fixed left-1/2 top-1/2 z-[60] w-[min(480px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--border-strong)] bg-white p-6 shadow-lg sm:p-7" role="region" aria-label="Bienvenida a la guía de primeros pasos">
+      <div class="flex items-start justify-between gap-3">
+        <img class="h-8 w-24 object-contain object-left" src="/assets/vune-logo.svg" alt="Estudio Vuné" />
+        <button id="onboarding-dismiss" type="button" class="grid h-7 w-7 place-items-center rounded-full muted hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]" aria-label="Cerrar por ahora">×</button>
+      </div>
+      <div class="mt-4 space-y-3">
+        <p class="text-[10px] font-semibold uppercase tracking-[.14em]" style="color:var(--vune-brown)">Primeros pasos · ERP Estudio Vuné</p>
+        <h2 class="page-title text-[26px] leading-snug">Guía de primeros pasos</h2>
+        <p class="text-[13px] leading-relaxed muted">Recorrido rápido de 5 pasos por las secciones y botones principales para empezar a cargar clientes, proyectos, tareas y registro de tiempo.</p>
+        <div class="flex flex-wrap gap-1.5 pt-1">${stepBadges}</div>
+      </div>
+      <footer class="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-4">
+        <button id="onboarding-skip" type="button" class="rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Saltar tutorial</button>
+        <button id="onboarding-start" type="button" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2 text-[12px] font-medium text-[var(--action-primary-fg)]">Iniciar guía</button>
+      </footer>
+    </aside>`;
+  }
+
   const { step: safeStep, card: safeCard, stepObj, cardObj } = getOnboardingCard(step, card);
   const isFirst = !getPrevOnboardingPosition(safeStep, safeCard);
   const isLast = !getNextOnboardingPosition(safeStep, safeCard);
@@ -296,8 +322,9 @@ export function renderOnboardingGuide({ open = false, step = 0, card = 0, resume
 
 export function bindOnboardingGuide({
   open = false,
-  step = 0,
+  step = -1,
   card = 0,
+  onStart = () => {},
   onNavigate = () => {},
   onComplete = async () => {},
   onSkip = async () => {},
@@ -305,6 +332,13 @@ export function bindOnboardingGuide({
 } = {}) {
   if (!open) {
     clearOnboardingHighlights();
+    return;
+  }
+  if (Number(step) < 0) {
+    applyOnboardingHighlights(-1, 0);
+    document.querySelector('#onboarding-start')?.addEventListener('click', onStart);
+    document.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
+    document.querySelector('#onboarding-dismiss')?.addEventListener('click', onDismiss);
     return;
   }
   const pos = clampOnboardingPosition(step, card);
