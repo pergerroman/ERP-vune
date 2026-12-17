@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+
+<html lang="es-AR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Tiempo del día — Estudio Vuné ERP</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#004e5a",
+            "surface-container-high": "#ebe8e1",
+            "on-surface-variant": "#444748",
+            "surface-container-low": "#f6f3ec",
+            "tertiary-fixed": "#e0e7af",
+            "surface": "#fcf9f2",
+            "on-secondary-fixed": "#001f25",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#006573",
+            "secondary-container": "#5ee6ff",
+            "surface-variant": "#e5e2db",
+            "on-error": "#ffffff",
+            "on-background": "#1c1c18",
+            "surface-container-highest": "#e5e2db",
+            "on-tertiary": "#ffffff",
+            "primary-fixed": "#e5e2e1",
+            "on-tertiary-fixed": "#191e00",
+            "on-surface": "#1c1c18",
+            "outline-variant": "#c4c7c7",
+            "tertiary-container": "#1b2000",
+            "secondary": "#006877",
+            "on-primary-fixed": "#1b1b1c",
+            "tertiary-fixed-dim": "#c4cb95",
+            "on-tertiary-fixed-variant": "#444a20",
+            "primary": "#040505",
+            "on-tertiary-container": "#838a59",
+            "outline": "#747878",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "inverse-on-surface": "#f3f0e9",
+            "primary-container": "#1e1e1e",
+            "inverse-primary": "#c8c6c5",
+            "inverse-surface": "#31312c",
+            "surface-container": "#f1eee7",
+            "surface-dim": "#dcdad3",
+            "on-primary": "#ffffff",
+            "surface-tint": "#5f5e5e",
+            "surface-bright": "#fcf9f2",
+            "background": "#fcf9f2",
+            "on-primary-container": "#878585",
+            "primary-fixed-dim": "#c8c6c5",
+            "secondary-fixed-dim": "#4ad8f1",
+            "tertiary": "#030400",
+            "secondary-fixed": "#a3eeff",
+            "error-container": "#ffdad6",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#474746"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-lg": ["Averia Gruesa Libre"],
+            "mono-lg": ["JetBrains Mono"],
+            "mono-md": ["JetBrains Mono"],
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "label-lg": ["Inter"],
+            "title-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg-mobile": ["Averia Gruesa Libre"],
+            "title-lg": ["Inter"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "400" }],
+            "mono-lg": ["18px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "title-lg": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="font-headline-lg text-headline-lg text-primary tracking-tight">Vuné</span>
+<span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">ERP Interno</span>
+</div>
+<div class="flex items-center gap-3">
+<div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary-container/40 border border-secondary-fixed-dim text-on-secondary-fixed">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-mono-md text-mono-md tabular-nums font-medium" id="top-timer">01:24:18</span>
+<span class="font-label-sm text-label-sm text-on-secondary-fixed-variant">Casa Nube</span>
+</div>
+<button aria-label="Iniciar cronómetro" class="p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">play_arrow</span>
+</button>
+<button aria-label="Notificaciones" class="p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button class="px-4 py-1.5 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:bg-primary active:scale-95 transition-all duration-150" onclick="openTaskModal()" type="button">
+        + Nueva tarea
+      </button>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low border-r border-outline-variant">
+<div class="flex flex-col gap-6">
+<div class="flex items-center gap-3 px-2 pt-1">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm">V</div>
+<div>
+<p class="font-title-md text-title-md text-on-surface">Estudio Vuné</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">ERP Interno</p>
+</div>
+</div>
+<nav aria-label="Navegación principal" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#inicio">
+<span class="material-symbols-outlined text-[20px]">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-r-lg text-primary font-semibold border-l-2 border-primary pl-3 bg-surface-container-lowest/70 active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#tiempo-dia">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#proyectos">
+<span class="material-symbols-outlined text-[20px]">folder</span>
+<span>Proyectos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#calendario">
+<span class="material-symbols-outlined text-[20px]">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#clientes">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span>Clientes</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#presupuestos">
+<span class="material-symbols-outlined text-[20px]">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#facturacion">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+</nav>
+</div>
+<div class="flex flex-col gap-2 pt-4 border-t border-outline-variant">
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#perfil">
+<span class="material-symbols-outlined text-[20px]">person</span>
+<span>Perfil</span>
+</a>
+<a class="flex items-center gap-3 py-2 pr-3 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#configuracion">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>Configuración</span>
+</a>
+<div class="flex items-center gap-3 px-2 py-2 mt-1 rounded-xl bg-surface-container-lowest border border-outline-variant">
+<img class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="Minimalist editorial portrait of a creative director in a warm cream studio, soft natural daylight, neutral tones matching a serene cream and charcoal workspace aesthetic, clean composition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsr1C9p07zgnv-qujV_X0NcPvvVMVFEzpFGqVKoB0Mg4OCnBgHrbxOcgidhoZHs4lXqQiMVdJ-OHQyTILr3Xaauiy4_rqqn5tRB2IXjNspZ_f-BYeXo_uswvV0v2wx1X12PWeLBu8_RaE0NFpuEZFKDh6gnpQK7-n6mvJ7vMIhJhBuYyumQYcYYLIDzGJIcQoknwgJYBjGYfOFksI3iXpCMC_Fra7eyzFGpiy8ji4ZRFW1TxTQjADxR6mpBVu7xQ"/>
+<div class="min-w-0">
+<p class="font-label-lg text-label-lg text-on-surface truncate">Ramiro Vuné</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant truncate">Director Creativo</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="pl-60 pt-14 min-h-screen">
+<div class="max-w-6xl mx-auto p-6 flex flex-col gap-6">
+<!-- 1. Header de sección -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+<div>
+<p class="font-label-md text-label-md text-on-surface-variant mb-1">Martes 8 Dic 2026</p>
+<h1 class="font-headline-lg text-headline-lg text-primary">Tiempo del día</h1>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-right hidden sm:block">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Total del día</p>
+<p class="font-mono-lg text-mono-lg tabular-nums text-on-surface">06:45 hs</p>
+</div>
+<!-- Conmutador segmentado Día / Semana -->
+<div aria-label="Vista de tiempo" class="inline-flex p-1 rounded-full bg-surface-container border border-outline-variant" role="tablist">
+<button aria-selected="true" class="px-4 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-lg text-label-lg border border-outline-variant transition-all" id="tab-dia" onclick="switchView('dia')" role="tab" type="button">
+              Día
+            </button>
+<button aria-selected="false" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg transition-all" id="tab-semana" onclick="switchView('semana')" role="tab" type="button">
+              Semana
+            </button>
+</div>
+</div>
+</div>
+<!-- Vista DÍA -->
+<section class="flex flex-col gap-6" id="view-dia">
+<!-- 2. Barra de registro rápido -->
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-5">
+<div class="grid grid-cols-12 gap-3 items-center">
+<div class="col-span-12 lg:col-span-4">
+<label class="sr-only" for="quick-task">Descripción de tarea</label>
+<input class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 py-2.5 font-body-md text-body-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="quick-task" placeholder="¿En qué estás trabajando?" type="text" value="Sistema tipográfico y grilla editorial"/>
+</div>
+<div class="col-span-6 lg:col-span-2">
+<label class="sr-only" for="quick-project">Proyecto</label>
+<select class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3 py-2.5 font-label-lg text-label-lg text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="quick-project">
+<option selected="">Identidad Casa Nube</option>
+<option>Rebranding Café Sur</option>
+<option>Web Estudio Litoral</option>
+</select>
+</div>
+<div class="col-span-6 lg:col-span-2">
+<label class="sr-only" for="quick-tag">Etiqueta</label>
+<select class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3 py-2.5 font-label-lg text-label-lg text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="quick-tag">
+<option selected="">Diseño de marca</option>
+<option>Dirección de arte</option>
+<option>Reunión cliente</option>
+</select>
+</div>
+<div class="col-span-6 lg:col-span-2 flex items-center gap-2">
+<input aria-label="Rango horario 24h" class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3 py-2.5 font-mono-md text-mono-md tabular-nums text-on-surface text-center focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" type="text" value="09:00 - 11:30"/>
+</div>
+<div class="col-span-6 lg:col-span-2 flex items-center justify-end gap-2">
+<button class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-secondary-container text-on-secondary-fixed font-mono-md text-mono-md tabular-nums font-semibold hover:bg-secondary-fixed-dim active:scale-95 transition-all" id="main-timer-btn" onclick="toggleTimer()" type="button">
+<span class="material-symbols-outlined text-[18px]" id="main-timer-icon" style="font-variation-settings: 'FILL' 1;">stop</span>
+<span id="main-timer-display">01:24:18</span>
+</button>
+</div>
+</div>
+<div class="mt-3 pt-3 border-t border-outline-variant/60 flex flex-wrap items-center justify-between gap-2">
+<label class="inline-flex items-center gap-2 cursor-pointer">
+<input checked="" class="rounded border-outline-variant text-primary-container focus:ring-secondary" type="checkbox"/>
+<span class="font-label-md text-label-md text-on-surface">Facturable</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Heredado del proyecto</span>
+</label>
+<button class="font-label-md text-label-md text-secondary hover:underline flex items-center gap-1" onclick="openTaskModal()" type="button">
+<span class="material-symbols-outlined text-[16px]">open_in_new</span>
+              Abrir detalle de tarea
+            </button>
+</div>
+</div>
+<!-- 3. Lista de bloques de tiempo del día -->
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden">
+<div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between bg-surface-container-low/40">
+<h2 class="font-title-lg text-title-lg text-on-surface">Bloques registrados hoy</h2>
+<span class="font-label-md text-label-md text-on-surface-variant">3 entradas · 06:45 hs</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<!-- Row 1 -->
+<div class="px-6 py-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px] flex-1">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container border border-secondary shrink-0"></span>
+<div class="min-w-0 flex-1">
+<button class="text-left font-body-md text-body-md font-medium text-on-surface hover:text-secondary truncate block w-full" onclick="openTaskModal()" type="button">
+                    Sistema tipográfico y grilla editorial
+                  </button>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Identidad Casa Nube</span>
+<span class="text-outline-variant">·</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Diseño de marca</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<input class="w-32 rounded-lg bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-mono-md text-mono-md tabular-nums text-on-surface text-center focus:border-secondary outline-none" type="text" value="09:00 - 11:30"/>
+<span class="font-mono-md text-mono-md tabular-nums font-medium text-on-surface w-16 text-right">02:30</span>
+<button class="p-1.5 rounded-full bg-tertiary-fixed/60 text-on-tertiary-fixed-variant" title="Facturable" type="button">
+<span class="material-symbols-outlined text-[18px]">attach_money</span>
+</button>
+<button class="p-1.5 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container transition-colors" title="Eliminar registro" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="px-6 py-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px] flex-1">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary-fixed-dim border border-on-tertiary-fixed-variant shrink-0"></span>
+<div class="min-w-0 flex-1">
+<button class="text-left font-body-md text-body-md font-medium text-on-surface hover:text-secondary truncate block w-full" onclick="openTaskModal()" type="button">
+                    Revisión de packaging y troqueles
+                  </button>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Rebranding Café Sur</span>
+<span class="text-outline-variant">·</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Dirección de arte</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<input class="w-32 rounded-lg bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-mono-md text-mono-md tabular-nums text-on-surface text-center focus:border-secondary outline-none" type="text" value="11:45 - 14:00"/>
+<span class="font-mono-md text-mono-md tabular-nums font-medium text-on-surface w-16 text-right">02:15</span>
+<button class="p-1.5 rounded-full bg-tertiary-fixed/60 text-on-tertiary-fixed-variant" title="Facturable" type="button">
+<span class="material-symbols-outlined text-[18px]">attach_money</span>
+</button>
+<button class="p-1.5 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container transition-colors" title="Eliminar registro" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="px-6 py-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 hover:bg-surface-container-low/50 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px] flex-1">
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant shrink-0"></span>
+<div class="min-w-0 flex-1">
+<button class="text-left font-body-md text-body-md font-medium text-on-surface hover:text-secondary truncate block w-full" onclick="openTaskModal()" type="button">
+                    Daily interna y planificación semanal
+                  </button>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Estudio Vuné Interno</span>
+<span class="text-outline-variant">·</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Gestión</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<input class="w-32 rounded-lg bg-surface-container-lowest border border-outline-variant px-2.5 py-1.5 font-mono-md text-mono-md tabular-nums text-on-surface text-center focus:border-secondary outline-none" type="text" value="15:00 - 17:00"/>
+<span class="font-mono-md text-mono-md tabular-nums font-medium text-on-surface w-16 text-right">02:00</span>
+<button class="p-1.5 rounded-full bg-surface-container text-on-surface-variant" title="No facturable" type="button">
+<span class="material-symbols-outlined text-[18px]">money_off</span>
+</button>
+<button class="p-1.5 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container transition-colors" title="Eliminar registro" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Vista SEMANA (Hoja de horas tipo grilla semanal) -->
+<section class="hidden flex-col gap-6" id="view-semana">
+<div class="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/50">
+<th class="px-5 py-3.5 font-label-lg text-label-lg text-on-surface-variant">Proyecto / Tarea</th>
+<th class="px-3 py-3.5 font-label-md text-label-md text-on-surface-variant text-center">Lun 7</th>
+<th class="px-3 py-3.5 font-label-md text-label-md text-primary text-center bg-secondary-container/20">Mar 8</th>
+<th class="px-3 py-3.5 font-label-md text-label-md text-on-surface-variant text-center">Mié 9</th>
+<th class="px-3 py-3.5 font-label-md text-label-md text-on-surface-variant text-center">Jue 10</th>
+<th class="px-3 py-3.5 font-label-md text-label-md text-on-surface-variant text-center">Vie 11</th>
+<th class="px-5 py-3.5 font-label-lg text-label-lg text-on-surface text-right">Total</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<tr class="hover:bg-surface-container-low/40">
+<td class="px-5 py-3.5">
+<p class="font-body-md text-body-md font-medium text-on-surface">Sistema tipográfico y grilla editorial</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Identidad Casa Nube</p>
+</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums">03:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums bg-secondary-container/10 font-medium">02:30</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-5 py-3.5 text-right font-mono-md text-mono-md tabular-nums font-semibold">05:30</td>
+</tr>
+<tr class="hover:bg-surface-container-low/40">
+<td class="px-5 py-3.5">
+<p class="font-body-md text-body-md font-medium text-on-surface">Revisión de packaging y troqueles</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Rebranding Café Sur</p>
+</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums">01:45</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums bg-secondary-container/10 font-medium">02:15</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-5 py-3.5 text-right font-mono-md text-mono-md tabular-nums font-semibold">04:00</td>
+</tr>
+</tbody>
+<tfoot>
+<tr class="border-t border-outline-variant bg-surface-container-low/60 font-semibold">
+<td class="px-5 py-3.5 font-label-lg text-label-lg text-on-surface">Totales diarios</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums">04:45</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums bg-secondary-container/20 text-primary">06:45</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-3 py-3.5 text-center font-mono-md text-mono-md tabular-nums text-on-surface-variant">00:00</td>
+<td class="px-5 py-3.5 text-right font-mono-lg text-mono-lg tabular-nums text-primary">11:30</td>
+</tr>
+</tfoot>
+</table>
+</div>
+</section>
+</div>
+</main>
+<!-- 4. Panel / Modal de tarea estilo TMetric superpuesto -->
+<div class="fixed inset-0 z-50 flex justify-end bg-primary/20 backdrop-blur-[1px]" id="task-modal">
+<div class="w-full max-w-lg bg-surface-container-lowest h-full border-l border-outline-variant flex flex-col justify-between overflow-y-auto">
+<div class="p-6 flex flex-col gap-6">
+<!-- Modal Header -->
+<div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant">
+<div>
+<div class="flex items-center gap-2 mb-1">
+<span class="px-2.5 py-0.5 rounded-full bg-secondary-container/50 text-on-secondary-fixed font-label-sm text-label-sm">Identidad Casa Nube</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Etapa: Sistema Visual</span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Sistema tipográfico y grilla editorial</h2>
+</div>
+<button aria-label="Cerrar panel" class="p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" onclick="closeTaskModal()" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Responsable & Hex Color -->
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5">Responsable</label>
+<select class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3 py-2 font-label-lg text-label-lg text-on-surface focus:border-secondary outline-none">
+<option selected="">Ramiro Vuné</option>
+<option>Lucía Méndez</option>
+<option>Tomás Herrera</option>
+</select>
+</div>
+<div>
+<label class="block font-label-sm text-label-sm text-on-surface-variant mb-1.5">Color de tarea (Hex)</label>
+<div class="flex items-center gap-2">
+<span class="w-7 h-7 rounded-lg border border-outline-variant shrink-0" id="color-preview" style="background-color: #32C8E1;"></span>
+<input class="w-full rounded-xl bg-surface-container-lowest border border-outline-variant px-3 py-2 font-mono-md text-mono-md text-on-surface focus:border-secondary outline-none" id="hex-input" type="text" value="#32C8E1"/>
+</div>
+</div>
+</div>
+<!-- Selector de color de 30 tonos -->
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant mb-2">Paleta rápida (30 tonos)</p>
+<div class="grid grid-cols-10 gap-1.5" id="color-swatches"></div>
+</div>
+<!-- Subtareas -->
+<div>
+<div class="flex items-center justify-between mb-2">
+<p class="font-title-md text-title-md text-on-surface">Subtareas</p>
+<span class="font-mono-md text-mono-md tabular-nums text-on-surface-variant">02:15 hs</span>
+</div>
+<div class="flex flex-col divide-y divide-outline-variant border border-outline-variant rounded-xl overflow-hidden">
+<label class="flex items-center justify-between px-3.5 py-2.5 bg-surface-container-lowest hover:bg-surface-container-low/40 cursor-pointer">
+<span class="flex items-center gap-2.5">
+<input checked="" class="rounded border-outline-variant text-primary-container focus:ring-secondary" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface line-through text-on-surface-variant">Definir escala tipográfica desktop/mobile</span>
+</span>
+<span class="font-mono-md text-mono-md tabular-nums text-on-surface-variant">01:15 hs</span>
+</label>
+<label class="flex items-center justify-between px-3.5 py-2.5 bg-surface-container-lowest hover:bg-surface-container-low/40 cursor-pointer">
+<span class="flex items-center gap-2.5">
+<input class="rounded border-outline-variant text-primary-container focus:ring-secondary" type="checkbox"/>
+<span class="font-body-md text-body-md text-on-surface">Armar grilla base de 12 columnas</span>
+</span>
+<span class="font-mono-md text-mono-md tabular-nums text-on-surface-variant">01:00 hs</span>
+</label>
+</div>
+</div>
+<!-- Log de tiempos editable -->
+<div>
+<div class="flex items-center justify-between mb-2">
+<p class="font-title-md text-title-md text-on-surface">Log de tiempos (24h)</p>
+<button class="px-3 py-1 rounded-full border border-outline-variant font-label-md text-label-md text-on-surface hover:bg-surface-container transition-colors" type="button">
+              + Agregar registro
+            </button>
+</div>
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-outline-variant bg-surface-container-low/40">
+<input class="w-32 rounded-lg bg-surface-container-lowest border border-outline-variant px-2.5 py-1 font-mono-md text-mono-md tabular-nums text-center" type="text" value="09:00 - 11:30"/>
+<span class="font-mono-md text-mono-md tabular-nums text-on-surface">02:30 hs</span>
+<button class="p-1 text-on-surface-variant hover:text-error" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal Footer -->
+<div class="p-4 border-t border-outline-variant bg-surface-container-low/50 flex items-center justify-end gap-2">
+<button class="px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant font-label-lg text-label-lg text-on-surface hover:bg-surface-container" onclick="closeTaskModal()" type="button">
+          Cerrar
+        </button>
+<button class="px-5 py-2 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:bg-primary" onclick="closeTaskModal()" type="button">
+          Guardar cambios
+        </button>
+</div>
+</div>
+</div>
+<script>
+    // 30-tone color swatch grid
+    const swatches = [
+      '#32C8E1', '#006877', '#5EE6FF', '#979E6C', '#444A20', '#E0E7AF', '#BC5727', '#A1315B', '#1E1E1E', '#747878',
+      '#4AD8F1', '#004E5A', '#A3EEFF', '#C4CB95', '#838A59', '#F6F3EC', '#E57342', '#D85A84', '#444748', '#C4C7C7',
+      '#1A9CB0', '#00353E', '#7CE8FA', '#7A8252', '#2E3314', '#EBE8E1', '#993E14', '#7A1F42', '#040505', '#9E9E9E'
+    ];
+    const swatchContainer = document.getElementById('color-swatches');
+    const hexInput = document.getElementById('hex-input');
+    const colorPreview = document.getElementById('color-preview');
+
+    swatches.forEach(hex => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'w-6 h-6 rounded-md border border-outline-variant hover:scale-110 transition-transform';
+      btn.style.backgroundColor = hex;
+      btn.title = hex;
+      btn.onclick = () => {
+        hexInput.value = hex;
+        colorPreview.style.backgroundColor = hex;
+      };
+      swatchContainer.appendChild(btn);
+    });
+
+    hexInput.addEventListener('input', (e) => {
+      colorPreview.style.backgroundColor = e.target.value;
+    });
+
+    // Day / Week view switch
+    function switchView(view) {
+      const viewDia = document.getElementById('view-dia');
+      const viewSemana = document.getElementById('view-semana');
+      const tabDia = document.getElementById('tab-dia');
+      const tabSemana = document.getElementById('tab-semana');
+
+      if (view === 'dia') {
+        viewDia.classList.remove('hidden');
+        viewDia.classList.add('flex');
+        viewSemana.classList.add('hidden');
+        viewSemana.classList.remove('flex');
+        tabDia.className = 'px-4 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-lg text-label-lg border border-outline-variant transition-all';
+        tabSemana.className = 'px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg transition-all';
+      } else {
+        viewSemana.classList.remove('hidden');
+        viewSemana.classList.add('flex');
+        viewDia.classList.add('hidden');
+        viewDia.classList.remove('flex');
+        tabSemana.className = 'px-4 py-1.5 rounded-full bg-surface-container-lowest text-primary font-label-lg text-label-lg border border-outline-variant transition-all';
+        tabDia.className = 'px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg transition-all';
+      }
+    }
+
+    // Modal open/close
+    function openTaskModal() {
+      document.getElementById('task-modal').classList.remove('hidden');
+    }
+    function closeTaskModal() {
+      document.getElementById('task-modal').classList.add('hidden');
+    }
+
+    // Live timer simulation
+    let running = true;
+    let seconds = 1 * 3600 + 24 * 60 + 18;
+    setInterval(() => {
+      if (!running) return;
+      seconds++;
+      const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      const formatted = `${h}:${m}:${s}`;
+      document.getElementById('main-timer-display').textContent = formatted;
+      document.getElementById('top-timer').textContent = formatted;
+    }, 1000);
+
+    function toggleTimer() {
+      running = !running;
+      document.getElementById('main-timer-icon').textContent = running ? 'stop' : 'play_arrow';
+    }
+  </script>
+</body></html>

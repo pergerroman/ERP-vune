@@ -74,6 +74,12 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      if (!userData.user.email_confirmed_at) {
+        return new Response(JSON.stringify({ error: "Tu correo electrónico todavía no está verificado." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const { data: callerProfile } = await adminClient
         .from("profiles")
         .select("id, role")
@@ -117,11 +123,12 @@ Deno.serve(async (req: Request) => {
 
       const { data: tasks } = await adminClient
         .from("tasks")
-        .select("id, task_code, name, project_id, start_date, due_date, status, dependency_type, dependency_note")
+        .select("id, task_code, name, project_id, start_date, due_date, status, dependency_type, dependency_note, project:projects!inner(deleted_at)")
         .eq("assignee_id", profile.id)
-        .neq("status", "done");
+        .neq("status", "done")
+        .is("project.deleted_at", null);
 
-      const openTasks = tasks ?? [];
+      const openTasks = (tasks ?? []).map(({ project: _project, ...task }) => task);
       const todayTasks = openTasks.filter((t) => t.due_date === today || t.start_date === today);
       const overdueTasks = openTasks.filter((t) => t.due_date && t.due_date < today);
       const blockedTasks = openTasks.filter((t) => t.dependency_type && t.dependency_type !== "none");
@@ -143,9 +150,10 @@ Deno.serve(async (req: Request) => {
       } else {
         const { data: entries } = await adminClient
           .from("time_entries")
-          .select("id, task_id, project_id, description, started_at, ended_at, is_billable")
+          .select("id, task_id, project_id, description, started_at, ended_at, is_billable, project:projects!inner(deleted_at)")
           .eq("user_id", profile.id)
-          .gte("started_at", `${today}T00:00:00Z`);
+          .gte("started_at", `${today}T00:00:00Z`)
+          .is("project.deleted_at", null);
 
         const todayEntries = entries ?? [];
         let totalSeconds = 0;

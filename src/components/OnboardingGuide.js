@@ -88,7 +88,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 'cuenta',
     tab: '5. Cuenta',
-    section: 'Seguimiento y cuenta',
+    section: 'Seguimiento, soporte y cuenta',
     cards: [
       {
         title: 'Revisá fechas y entregas en Calendario',
@@ -103,10 +103,10 @@ export const ONBOARDING_STEPS = [
         route: 'facturacion-reportes',
       },
       {
-        title: 'Ajustá tu perfil y volvé a esta guía cuando quieras',
-        text: 'En Perfil configurás tu foto o color de avatar y tus datos. En Configuración personalizás tu pizarra de Inicio.',
+        title: 'Tu perfil, Tiquetera y esta guía',
+        text: 'Tocá tu avatar en la barra lateral para entrar a Perfil (foto, color y formato horario). Usá Tiquetera para registrar errores, ideas o sugerencias, y Configuración para ordenar tu pizarra.',
         note: 'Para volver a esta guía: abrí Perfil o Configuración y seleccioná Ver tutorial de primeros pasos.',
-        selectors: ['[data-route="perfil"]', '[data-route="configuracion"]', '#open-onboarding-perfil'],
+        selectors: ['.sidebar-avatar-card', '[data-route="tiquetera"]', '[data-route="perfil"]', '[data-route="configuracion"]', '#open-onboarding-perfil'],
         route: 'perfil',
       },
     ],

@@ -8,7 +8,6 @@
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script id="tailwind-config">
     tailwind.config = {
@@ -145,23 +144,19 @@
       </button>
 <!-- Cronómetro activo -->
 <button class="flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1.5 hover:bg-surface-container active:scale-95 transition-all duration-150" id="timer-toggle" title="Cronómetro activo" type="button">
-<span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+<span class="w-2 h-2 rounded-full bg-[#32C8E1] animate-pulse"></span>
 <span class="material-symbols-outlined text-[18px] text-secondary" data-icon="play_arrow">play_arrow</span>
-<span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium" id="timer-display">01:24:15</span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium" id="timer-display">01:24:18</span>
 </button>
 <!-- Notificaciones -->
 <button aria-label="Notificaciones" class="relative p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
 <span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
 <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-error"></span>
 </button>
-<!-- Avatar RV -->
-<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold select-none" title="Avatar de usuario de Estudio Vuné">
-        RV
-      </div>
 </div>
 </header>
 <!-- SideNavBar -->
-<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low border-r border-outline-variant">
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low border-r border-outline-variant overflow-y-auto">
 <div>
 <div class="px-3 py-2 mb-4">
 <div class="font-title-md text-title-md text-primary">Estudio Vuné</div>
@@ -196,9 +191,13 @@
 <span class="material-symbols-outlined text-[20px]" data-icon="receipt_long">receipt_long</span>
 <span>Facturación/reportes</span>
 </a>
+<a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="confirmation_number">confirmation_number</span>
+<span>Tiquetera interna</span>
+</a>
 </nav>
 </div>
-<div class="flex flex-col gap-1 pt-4 border-t border-outline-variant">
+<div class="flex flex-col gap-2 pt-4 border-t border-outline-variant">
 <a class="flex items-center gap-3 py-2 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150 font-label-lg text-label-lg" href="#">
 <span class="material-symbols-outlined text-[20px]" data-icon="person">person</span>
 <span>Perfil</span>
@@ -207,6 +206,19 @@
 <span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
 <span>Configuración</span>
 </a>
+<div class="mt-2 pt-3 border-t border-outline-variant flex items-center gap-2.5 px-2">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold shrink-0 select-none">
+          RV
+        </div>
+<div class="min-w-0">
+<div class="font-label-md text-label-md text-primary font-semibold truncate">Ramiro Vuné</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">Dirección</div>
+</div>
+</div>
+<button class="flex items-center gap-2.5 py-2 px-3 rounded-lg text-error hover:bg-error-container/40 active:scale-95 transition-all duration-150 font-label-lg text-label-lg w-full text-left" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="logout">logout</span>
+<span>Cerrar sesión</span>
+</button>
 </div>
 </aside>
 <!-- Main Content -->
@@ -218,6 +230,12 @@
 <button class="rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg px-5 py-2.5 hover:bg-inverse-surface active:scale-95 transition-all duration-150 self-start sm:self-auto" type="button">
           + Nuevo proyecto
         </button>
+</div>
+<!-- Pestañas principales -->
+<div aria-label="Vistas de proyectos" class="flex items-center gap-2 border-b border-outline-variant pb-3" role="tablist">
+<button aria-selected="true" class="tab-btn rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg px-4 py-1.5 transition-all" data-tab="activos" role="tab" type="button">Activos</button>
+<button aria-selected="false" class="tab-btn rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-primary font-label-lg text-label-lg px-4 py-1.5 transition-all" data-tab="gantt" role="tab" type="button">Gantt visual</button>
+<button aria-selected="false" class="tab-btn rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-primary font-label-lg text-label-lg px-4 py-1.5 transition-all" data-tab="papelera" role="tab" type="button">Papelera (45 días)</button>
 </div>
 <!-- Fila superior de 3 KPI cards -->
 <section aria-label="Indicadores de proyectos" class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -266,7 +284,7 @@
 </div>
 </section>
 <!-- Panel blanco con tabla limpia de proyectos -->
-<section class="rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden">
+<section class="rounded-2xl bg-surface-container-lowest border border-outline-variant overflow-hidden" id="panel-activos">
 <div class="overflow-x-auto">
 <table class="w-full text-left border-collapse">
 <thead>
@@ -284,8 +302,11 @@
 <!-- Fila 1 -->
 <tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Casa Nube" data-modality="Valor fijo" data-project="Identidad Casa Nube CN-ID" data-status="Activo">
 <td class="py-4 px-5">
-<div class="font-title-md text-title-md text-primary">Identidad Casa Nube</div>
-<div class="font-mono-md text-mono-md text-on-surface-variant">CN-ID</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#32C8E1] shrink-0"></span>
+<span class="font-title-md text-title-md text-primary">Identidad Casa Nube</span>
+</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums pl-4.5">CN-ID</div>
 </td>
 <td class="py-4 px-4 font-body-md text-body-md text-on-surface">Casa Nube</td>
 <td class="py-4 px-4">
@@ -316,8 +337,11 @@
 <!-- Fila 2 -->
 <tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Estudio Sur" data-modality="Valor hora" data-project="Web Editorial ES-WEB" data-status="Activo">
 <td class="py-4 px-5">
-<div class="font-title-md text-title-md text-primary">Web Editorial</div>
-<div class="font-mono-md text-mono-md text-on-surface-variant">ES-WEB</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#6366F1] shrink-0"></span>
+<span class="font-title-md text-title-md text-primary">Web Editorial</span>
+</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums pl-4.5">ES-WEB</div>
 </td>
 <td class="py-4 px-4 font-body-md text-body-md text-on-surface">Estudio Sur</td>
 <td class="py-4 px-4">
@@ -348,8 +372,11 @@
 <!-- Fila 3 -->
 <tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Café Tostado" data-modality="Valor fijo" data-project="Packaging 250g CT-PKG" data-status="Activo">
 <td class="py-4 px-5">
-<div class="font-title-md text-title-md text-primary">Packaging 250g</div>
-<div class="font-mono-md text-mono-md text-on-surface-variant">CT-PKG</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0"></span>
+<span class="font-title-md text-title-md text-primary">Packaging 250g</span>
+</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums pl-4.5">CT-PKG</div>
 </td>
 <td class="py-4 px-4 font-body-md text-body-md text-on-surface">Café Tostado</td>
 <td class="py-4 px-4">
@@ -380,8 +407,11 @@
 <!-- Fila 4 -->
 <tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Bodega Alta" data-modality="Valor hora" data-project="Manual de Marca BA-MM" data-status="Pausado">
 <td class="py-4 px-5">
-<div class="font-title-md text-title-md text-primary">Manual de Marca</div>
-<div class="font-mono-md text-mono-md text-on-surface-variant">BA-MM</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0"></span>
+<span class="font-title-md text-title-md text-primary">Manual de Marca</span>
+</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums pl-4.5">BA-MM</div>
 </td>
 <td class="py-4 px-4 font-body-md text-body-md text-on-surface">Bodega Alta</td>
 <td class="py-4 px-4">
@@ -412,8 +442,11 @@
 <!-- Fila 5 -->
 <tr class="project-row hover:bg-surface-container-low/60 transition-colors" data-client="Estudio Sur" data-modality="Valor fijo" data-project="Rediseño Catálogo ES-CAT" data-status="Completado">
 <td class="py-4 px-5">
-<div class="font-title-md text-title-md text-primary">Rediseño Catálogo</div>
-<div class="font-mono-md text-mono-md text-on-surface-variant">ES-CAT</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#8B5CF6] shrink-0"></span>
+<span class="font-title-md text-title-md text-primary">Rediseño Catálogo</span>
+</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums pl-4.5">ES-CAT</div>
 </td>
 <td class="py-4 px-4 font-body-md text-body-md text-on-surface">Estudio Sur</td>
 <td class="py-4 px-4">
@@ -453,6 +486,235 @@
 </table>
 </div>
 </section>
+<!-- Vista Gantt visual limpia -->
+<section aria-label="Gantt visual" class="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 space-y-4" id="panel-gantt">
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-primary">Gantt visual — Dic 2026</h2>
+<p class="font-label-md text-label-md text-on-surface-variant">Cronograma horizontal por fechas usando el color asignado de cada proyecto</p>
+</div>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">01 Dic — 31 Dic 2026</span>
+</div>
+<div class="overflow-x-auto">
+<div class="min-w-[680px] space-y-3">
+<div class="grid grid-cols-12 gap-2 pb-2 border-b border-outline-variant font-mono-md text-mono-md text-on-surface-variant">
+<div class="col-span-3">Proyecto</div>
+<div class="col-span-9 grid grid-cols-4 text-center">
+<span>Sem 1 (1–7)</span>
+<span>Sem 2 (8–14)</span>
+<span>Sem 3 (15–21)</span>
+<span>Sem 4 (22–31)</span>
+</div>
+</div>
+<!-- Barra 1 -->
+<div class="grid grid-cols-12 gap-2 items-center py-1">
+<div class="col-span-3">
+<div class="font-title-md text-title-md text-primary">Identidad Casa Nube</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CN-ID</div>
+</div>
+<div class="col-span-9 relative h-7 bg-surface-container-low rounded-lg overflow-hidden">
+<div class="absolute top-1 bottom-1 left-[5%] w-[62%] rounded-md bg-[#32C8E1] flex items-center px-2.5 text-[11px] font-medium text-[#001f25] truncate">
+                02 Dic – 20 Dic · 78%
+              </div>
+</div>
+</div>
+<!-- Barra 2 -->
+<div class="grid grid-cols-12 gap-2 items-center py-1">
+<div class="col-span-3">
+<div class="font-title-md text-title-md text-primary">Web Editorial</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">ES-WEB</div>
+</div>
+<div class="col-span-9 relative h-7 bg-surface-container-low rounded-lg overflow-hidden">
+<div class="absolute top-1 bottom-1 left-[18%] w-[72%] rounded-md bg-[#6366F1] flex items-center px-2.5 text-[11px] font-medium text-white truncate">
+                06 Dic – 28 Dic · 54%
+              </div>
+</div>
+</div>
+<!-- Barra 3 -->
+<div class="grid grid-cols-12 gap-2 items-center py-1">
+<div class="col-span-3">
+<div class="font-title-md text-title-md text-primary">Packaging 250g</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">CT-PKG</div>
+</div>
+<div class="col-span-9 relative h-7 bg-surface-container-low rounded-lg overflow-hidden">
+<div class="absolute top-1 bottom-1 left-[2%] w-[45%] rounded-md bg-[#F59E0B] flex items-center px-2.5 text-[11px] font-medium text-[#1c1c18] truncate">
+                01 Dic – 15 Dic · 92%
+              </div>
+</div>
+</div>
+<!-- Barra 4 -->
+<div class="grid grid-cols-12 gap-2 items-center py-1">
+<div class="col-span-3">
+<div class="font-title-md text-title-md text-primary">Manual de Marca</div>
+<div class="font-mono-md text-mono-md text-on-surface-variant">BA-MM</div>
+</div>
+<div class="col-span-9 relative h-7 bg-surface-container-low rounded-lg overflow-hidden">
+<div class="absolute top-1 bottom-1 left-[40%] w-[50%] rounded-md bg-[#10B981] flex items-center px-2.5 text-[11px] font-medium text-white truncate">
+                13 Dic – 29 Dic · Pausado
+              </div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Ficha / Edición de proyecto (panel integrado) -->
+<section aria-label="Ficha y edición de proyecto" class="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 space-y-6">
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-outline-variant pb-4">
+<div>
+<div class="flex items-center gap-2.5">
+<span class="w-3 h-3 rounded-full bg-[#32C8E1]"></span>
+<h2 class="font-headline-sm text-headline-sm text-primary">Ficha de proyecto: Identidad Casa Nube</h2>
+<span class="font-mono-md text-mono-md text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">CN-ID</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface-variant mt-1">Configuración general, etapas y control de retención</p>
+</div>
+<button class="rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg px-4 py-2 hover:bg-inverse-surface active:scale-95 transition-all self-start sm:self-auto" type="button">
+            Guardar cambios
+          </button>
+</div>
+<!-- Configuración de facturación, factor, moneda, responsable -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+<label class="flex items-center gap-3 p-3.5 rounded-xl border border-outline-variant bg-surface-container-low/50 cursor-pointer">
+<input checked="" class="rounded border-outline-variant text-secondary focus:ring-secondary" type="checkbox"/>
+<span class="font-label-lg text-label-lg text-on-surface">Facturable por defecto</span>
+</label>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="factor-uso">Factor de uso</label>
+<select class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 px-3 focus:border-secondary focus:ring-1 focus:ring-secondary" id="factor-uso">
+<option value="1">Estándar x1,0</option>
+<option selected="" value="1.5">Urgencia x1,5</option>
+<option value="2">Finde / Crítico x2,0</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="moneda-proyecto">Moneda</label>
+<select class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 px-3 focus:border-secondary focus:ring-1 focus:ring-secondary" id="moneda-proyecto">
+<option selected="" value="ARS">$ ARS</option>
+<option value="USD">U$D</option>
+</select>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="responsable-proyecto">Responsable asignado</label>
+<select class="rounded-[10px] border border-outline-variant bg-surface-container-lowest font-label-lg text-label-lg text-on-surface py-2 px-3 focus:border-secondary focus:ring-1 focus:ring-secondary" id="responsable-proyecto">
+<option selected="" value="Ramiro Vuné">Ramiro Vuné</option>
+<option value="Sofía Méndez">Sofía Méndez</option>
+<option value="Lucas Pereyra">Lucas Pereyra</option>
+</select>
+</div>
+</div>
+<!-- Etiqueta de color: paleta rápida de 30 tonos + campo Hex -->
+<div class="p-4 rounded-xl border border-outline-variant bg-surface-container-low/40 space-y-3">
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+<span class="font-label-lg text-label-lg text-primary">Etiqueta de color (30 tonos)</span>
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Hex:</span>
+<input class="w-28 rounded-[10px] border border-outline-variant bg-surface-container-lowest font-mono-md text-mono-md text-on-surface py-1 px-2.5 uppercase focus:border-secondary focus:ring-1 focus:ring-secondary" id="hex-color-input" type="text" value="#32C8E1"/>
+</div>
+</div>
+<div class="grid grid-cols-10 sm:grid-cols-15 gap-1.5" id="color-palette">
+<button aria-label="#32C8E1" class="w-6 h-6 rounded-md ring-2 ring-primary ring-offset-1 bg-[#32C8E1]" data-hex="#32C8E1" type="button"></button>
+<button aria-label="#006877" class="w-6 h-6 rounded-md bg-[#006877]" data-hex="#006877" type="button"></button>
+<button aria-label="#0EA5E9" class="w-6 h-6 rounded-md bg-[#0EA5E9]" data-hex="#0EA5E9" type="button"></button>
+<button aria-label="#3B82F6" class="w-6 h-6 rounded-md bg-[#3B82F6]" data-hex="#3B82F6" type="button"></button>
+<button aria-label="#6366F1" class="w-6 h-6 rounded-md bg-[#6366F1]" data-hex="#6366F1" type="button"></button>
+<button aria-label="#8B5CF6" class="w-6 h-6 rounded-md bg-[#8B5CF6]" data-hex="#8B5CF6" type="button"></button>
+<button aria-label="#A855F7" class="w-6 h-6 rounded-md bg-[#A855F7]" data-hex="#A855F7" type="button"></button>
+<button aria-label="#D946EF" class="w-6 h-6 rounded-md bg-[#D946EF]" data-hex="#D946EF" type="button"></button>
+<button aria-label="#EC4899" class="w-6 h-6 rounded-md bg-[#EC4899]" data-hex="#EC4899" type="button"></button>
+<button aria-label="#F43F5E" class="w-6 h-6 rounded-md bg-[#F43F5E]" data-hex="#F43F5E" type="button"></button>
+<button aria-label="#EF4444" class="w-6 h-6 rounded-md bg-[#EF4444]" data-hex="#EF4444" type="button"></button>
+<button aria-label="#F97316" class="w-6 h-6 rounded-md bg-[#F97316]" data-hex="#F97316" type="button"></button>
+<button aria-label="#F59E0B" class="w-6 h-6 rounded-md bg-[#F59E0B]" data-hex="#F59E0B" type="button"></button>
+<button aria-label="#EAB308" class="w-6 h-6 rounded-md bg-[#EAB308]" data-hex="#EAB308" type="button"></button>
+<button aria-label="#84CC16" class="w-6 h-6 rounded-md bg-[#84CC16]" data-hex="#84CC16" type="button"></button>
+<button aria-label="#22C55E" class="w-6 h-6 rounded-md bg-[#22C55E]" data-hex="#22C55E" type="button"></button>
+<button aria-label="#10B981" class="w-6 h-6 rounded-md bg-[#10B981]" data-hex="#10B981" type="button"></button>
+<button aria-label="#14B8A6" class="w-6 h-6 rounded-md bg-[#14B8A6]" data-hex="#14B8A6" type="button"></button>
+<button aria-label="#06B6D4" class="w-6 h-6 rounded-md bg-[#06B6D4]" data-hex="#06B6D4" type="button"></button>
+<button aria-label="#475569" class="w-6 h-6 rounded-md bg-[#475569]" data-hex="#475569" type="button"></button>
+<button aria-label="#1E1E1E" class="w-6 h-6 rounded-md bg-[#1E1E1E]" data-hex="#1E1E1E" type="button"></button>
+<button aria-label="#57534E" class="w-6 h-6 rounded-md bg-[#57534E]" data-hex="#57534E" type="button"></button>
+<button aria-label="#78716C" class="w-6 h-6 rounded-md bg-[#78716C]" data-hex="#78716C" type="button"></button>
+<button aria-label="#838A59" class="w-6 h-6 rounded-md bg-[#838A59]" data-hex="#838A59" type="button"></button>
+<button aria-label="#444A20" class="w-6 h-6 rounded-md bg-[#444A20]" data-hex="#444A20" type="button"></button>
+<button aria-label="#B45309" class="w-6 h-6 rounded-md bg-[#B45309]" data-hex="#B45309" type="button"></button>
+<button aria-label="#BE123C" class="w-6 h-6 rounded-md bg-[#BE123C]" data-hex="#BE123C" type="button"></button>
+<button aria-label="#7E22CE" class="w-6 h-6 rounded-md bg-[#7E22CE]" data-hex="#7E22CE" type="button"></button>
+<button aria-label="#1D4ED8" class="w-6 h-6 rounded-md bg-[#1D4ED8]" data-hex="#1D4ED8" type="button"></button>
+<button aria-label="#0F766E" class="w-6 h-6 rounded-md bg-[#0F766E]" data-hex="#0F766E" type="button"></button>
+</div>
+</div>
+<!-- Etapas como tareas madre expandibles con subtareas que suman horas -->
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="font-title-md text-title-md text-primary">Etapas y subtareas</h3>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">Total proyecto: 42:30 h</span>
+</div>
+<!-- Etapa 1 -->
+<details class="rounded-xl border border-outline-variant bg-surface-container-low/40 overflow-hidden" open="">
+<summary class="flex items-center justify-between p-4 cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">expand_more</span>
+<span class="font-title-md text-title-md text-primary">Etapa 1: Estrategia y Concepto</span>
+</div>
+<span class="font-mono-md text-mono-md text-primary tabular-nums font-medium">18:30 h</span>
+</summary>
+<div class="border-t border-outline-variant divide-y divide-outline-variant bg-surface-container-lowest">
+<div class="flex items-center justify-between px-5 py-2.5 pl-10">
+<span class="font-body-md text-body-md text-on-surface">Auditoría de marca y benchmarks</span>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">06:30 h</span>
+</div>
+<div class="flex items-center justify-between px-5 py-2.5 pl-10">
+<span class="font-body-md text-body-md text-on-surface">Workshop de posicionamiento</span>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">05:00 h</span>
+</div>
+<div class="flex items-center justify-between px-5 py-2.5 pl-10">
+<span class="font-body-md text-body-md text-on-surface">Definición de territorio visual</span>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">07:00 h</span>
+</div>
+</div>
+</details>
+<!-- Etapa 2 -->
+<details class="rounded-xl border border-outline-variant bg-surface-container-low/40 overflow-hidden">
+<summary class="flex items-center justify-between p-4 cursor-pointer select-none hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">chevron_right</span>
+<span class="font-title-md text-title-md text-primary">Etapa 2: Sistema Visual</span>
+</div>
+<span class="font-mono-md text-mono-md text-primary tabular-nums font-medium">24:00 h</span>
+</summary>
+<div class="border-t border-outline-variant divide-y divide-outline-variant bg-surface-container-lowest">
+<div class="flex items-center justify-between px-5 py-2.5 pl-10">
+<span class="font-body-md text-body-md text-on-surface">Logotipo y grilla constructiva</span>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">12:00 h</span>
+</div>
+<div class="flex items-center justify-between px-5 py-2.5 pl-10">
+<span class="font-body-md text-body-md text-on-surface">Paleta, tipografía y aplicaciones</span>
+<span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">12:00 h</span>
+</div>
+</div>
+</details>
+</div>
+<!-- Alerta crítica de borrado a papelera -->
+<div class="rounded-xl border border-error/40 bg-error-container/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-[20px] text-error mt-0.5" data-icon="warning">warning</span>
+<div>
+<div class="font-title-md text-title-md text-on-error-container">Zona crítica: Enviar a papelera (45 días)</div>
+<p class="font-body-md text-body-md text-on-error-container/90">El proyecto permanecerá en la papelera durante 45 días antes de su eliminación definitiva e irreversible.</p>
+</div>
+</div>
+<button class="rounded-full bg-error text-on-error font-label-lg text-label-lg px-4 py-2 hover:opacity-90 active:scale-95 transition-all shrink-0 self-start sm:self-center" type="button">
+            Enviar a papelera (45 días)
+          </button>
+</div>
+</section>
+<!-- Panel Papelera (oculto por defecto hasta seleccionar pestaña) -->
+<section class="hidden rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 text-center space-y-2" id="panel-papelera">
+<span class="material-symbols-outlined text-[28px] text-on-surface-variant" data-icon="delete_outline">delete_outline</span>
+<div class="font-title-md text-title-md text-primary">Papelera de proyectos (retención de 45 días)</div>
+<p class="font-body-md text-body-md text-on-surface-variant">No hay proyectos eliminados en los últimos 45 días.</p>
+</section>
 </div>
 </main>
 <script>
@@ -490,7 +752,7 @@
       filterModality.addEventListener('change', applyFilters);
 
       // Cronómetro activo interactivo
-      let seconds = 1 * 3600 + 24 * 60 + 15;
+      let seconds = 1 * 3600 + 24 * 60 + 18;
       let running = true;
       const timerDisplay = document.getElementById('timer-display');
       const timerToggle = document.getElementById('timer-toggle');
@@ -511,6 +773,51 @@
 
       timerToggle.addEventListener('click', () => {
         running = !running;
+      });
+
+      // Selector de color rápido
+      const hexInput = document.getElementById('hex-color-input');
+      const paletteButtons = document.querySelectorAll('#color-palette button');
+      paletteButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          paletteButtons.forEach((b) => b.classList.remove('ring-2', 'ring-primary', 'ring-offset-1'));
+          btn.classList.add('ring-2', 'ring-primary', 'ring-offset-1');
+          hexInput.value = btn.dataset.hex;
+        });
+      });
+
+      // Pestañas principales
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const panelActivos = document.getElementById('panel-activos');
+      const panelGantt = document.getElementById('panel-gantt');
+      const panelPapelera = document.getElementById('panel-papelera');
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabButtons.forEach((b) => {
+            b.classList.remove('bg-primary-container', 'text-on-primary');
+            b.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('bg-primary-container', 'text-on-primary');
+          btn.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface-variant');
+          btn.setAttribute('aria-selected', 'true');
+
+          const tab = btn.dataset.tab;
+          if (tab === 'papelera') {
+            panelActivos.classList.add('hidden');
+            panelGantt.classList.add('hidden');
+            panelPapelera.classList.remove('hidden');
+          } else if (tab === 'gantt') {
+            panelActivos.classList.add('hidden');
+            panelPapelera.classList.add('hidden');
+            panelGantt.classList.remove('hidden');
+          } else {
+            panelActivos.classList.remove('hidden');
+            panelGantt.classList.remove('hidden');
+            panelPapelera.classList.add('hidden');
+          }
+        });
       });
     })();
   </script>

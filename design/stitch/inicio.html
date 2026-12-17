@@ -153,7 +153,6 @@
 <span class="material-symbols-outlined text-[20px]">notifications</span>
 <span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-error"></span>
 </button>
-<img alt="Avatar de usuario de Estudio Vuné" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="Minimalist editorial portrait of a creative studio director in a sunlit room, wearing neutral linen tones, soft natural lighting, warm cream and charcoal palette matching Estudio Vuné aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyNUNauvNIrn0HsZPBEkw4jLUaNbgohrjsZzuDhul2R2nl-4SE80N4YkNWWRuvTBXH-tVZf8oJ5no-xFXn6NXXSpT0twzK5x05ePfzZPNUEkPB2-z4VW1XvVHwsUum_6R3SdLJtk7qzIomFGwpGFcrT_pFa_xD6xJnJi2adqmwVgycmSHriNTfISJOBenwhpknBLb4RfIPNHv5qrTY2VhbBc5d6EbLeNDFz_HnWx1Evlf7C-IS37uoQv3XKW-MVw"/>
 </div>
 </header>
 <!-- SideNavBar -->
@@ -203,7 +202,7 @@
 <span class="material-symbols-outlined text-[20px]">settings</span>
 <span class="font-label-lg text-label-lg">Configuración</span>
 </a>
-</div>
+<div class="pt-3 mt-2 border-t border-outline-variant space-y-2"><div class="flex items-center gap-2.5 px-2 py-1.5"><img alt="Ramiro Vuné" class="w-8 h-8 rounded-full object-cover border border-outline-variant shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyNUNauvNIrn0HsZPBEkw4jLUaNbgohrjsZzuDhul2R2nl-4SE80N4YkNWWRuvTBXH-tVZf8oJ5no-xFXn6NXXSpT0twzK5x05ePfzZPNUEkPB2-z4VW1XvVHwsUum_6R3SdLJtk7qzIomFGwpGFcrT_pFa_xD6xJnJi2adqmwVgycmSHriNTfISJOBenwhpknBLb4RfIPNHv5qrTY2VhbBc5d6EbLeNDFz_HnWx1Evlf7C-IS37uoQv3XKW-MVw"/><div class="min-w-0"><p class="font-title-md text-title-md text-on-surface truncate">Ramiro Vuné</p><p class="font-label-sm text-label-sm text-on-surface-variant truncate">Dirección</p></div></div><button class="w-full flex items-center gap-3 py-2 px-3 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150 cursor-pointer" type="button"><span class="material-symbols-outlined text-[20px]">logout</span><span class="font-label-lg text-label-lg">Cerrar sesión</span></button></div></div>
 </aside>
 <!-- Main Content -->
 <main class="ml-60 pt-14 min-h-screen">
@@ -211,9 +210,7 @@
 <!-- Page Header -->
 <div class="flex items-center justify-between">
 <h1 class="font-headline-lg text-headline-lg text-on-surface">Inicio</h1>
-<button class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:bg-primary transition-all duration-150 active:scale-95" type="button">
-          + Nuevo elemento
-        </button>
+<button class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:bg-primary transition-all duration-150 active:scale-95" type="button">+ Nueva tarea</button>
 </div>
 <!-- Top Row: 3 KPI Cards -->
 <section aria-label="Indicadores clave" class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -238,7 +235,7 @@
 <span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant">Dic 2026</span>
 </div>
 </div>
-</section>
+</section><section aria-label="Alertas de límite mensual" class="bg-surface-container-lowest rounded-2xl border border-outline-variant p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-[20px] text-on-surface-variant">monitoring</span><div><p class="font-title-md text-title-md text-on-surface">Límite mensual de clientes propios</p><p class="font-label-sm text-label-sm text-on-surface-variant">Asignados a Ramiro Vuné · Seguimiento de consumo</p></div></div><div class="flex flex-wrap items-center gap-2.5"><div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant"><span class="font-label-md text-label-md text-on-surface">Casa Nube</span><span class="font-mono-md text-mono-md tabular-nums text-on-surface">85.6%</span><span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full" style="background-color:#7F1D1D;color:#FFFFFF;">Alerta 75% activa</span></div><div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant"><span class="font-label-md text-label-md text-on-surface">Estudio Sur</span><span class="font-mono-md text-mono-md tabular-nums text-on-surface">62%</span><span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full" style="background-color:#EA580C;color:#FFFFFF;">Alerta 50% superada</span></div></div></section>
 <!-- Main 3-Column Grid -->
 <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 <!-- Left Column (5 cols) -->
@@ -379,22 +376,7 @@
 <span class="font-label-sm text-label-sm text-on-surface-variant">S</span>
 <span class="font-label-sm text-label-sm text-on-surface-variant">D</span>
 </div>
-<div class="grid grid-cols-7 gap-1 text-center font-mono-md text-mono-md tabular-nums">
-<span class="py-1.5 text-on-surface-variant">7</span>
-<span class="py-1.5 rounded-lg bg-primary-container text-surface-container-low font-medium">8</span>
-<span class="py-1.5 text-on-surface">9</span>
-<span class="py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant">10</span>
-<span class="py-1.5 text-on-surface">11</span>
-<span class="py-1.5 text-on-surface-variant">12</span>
-<span class="py-1.5 text-on-surface-variant">13</span>
-<span class="py-1.5 text-on-surface">14</span>
-<span class="py-1.5 rounded-lg bg-error-container text-on-error-container">15</span>
-<span class="py-1.5 text-on-surface">16</span>
-<span class="py-1.5 text-on-surface">17</span>
-<span class="py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant">18</span>
-<span class="py-1.5 text-on-surface-variant">19</span>
-<span class="py-1.5 text-on-surface-variant">20</span>
-</div>
+<div class="grid grid-cols-7 gap-1 text-center font-mono-md text-mono-md tabular-nums"><button class="py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>7</span></button><button class="py-1.5 rounded-lg bg-primary-container text-surface-container-low font-medium hover:bg-primary transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>8</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#32C8E1;"></span><span class="w-1 h-1 rounded-full" style="background-color:#8B9A6B;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>9</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#D97736;"></span></span></button><button class="py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant hover:opacity-90 transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>10</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#32C8E1;"></span><span class="w-1 h-1 rounded-full" style="background-color:#D97736;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>11</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#8B9A6B;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>12</span></button><button class="py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>13</span></button><button class="py-1.5 rounded-lg text-on-surface hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>14</span></button><button class="py-1.5 rounded-lg bg-error-container text-on-error-container hover:opacity-90 transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>15</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#D97736;"></span><span class="w-1 h-1 rounded-full" style="background-color:#32C8E1;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>16</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#8B9A6B;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>17</span></button><button class="py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant hover:opacity-90 transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>18</span><span class="flex items-center gap-0.5"><span class="w-1 h-1 rounded-full" style="background-color:#32C8E1;"></span></span></button><button class="py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>19</span></button><button class="py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5" type="button"><span>20</span></button></div>
 <div class="mt-4 pt-3 border-t border-outline-variant space-y-2">
 <div class="flex items-center justify-between">
 <span class="font-label-md text-label-md text-on-surface">Entrega Casa Nube</span>
@@ -510,7 +492,7 @@
 </div>
 </div>
 </section>
-</div>
+<div class="rounded-2xl border border-outline-variant px-4 py-3 flex items-center justify-between gap-4" style="background-color:#F6F3EC;"><div class="flex items-center gap-3"><div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0" style="border-color:#32C8E1;box-shadow:0 0 10px rgba(50,200,225,0.45);"><div class="w-2 h-2 rounded-full" style="background-color:#32C8E1;"></div></div><span class="font-label-md text-label-md text-on-surface-variant">Precarga holográfica Vuné · Sincronización de módulos ERP</span></div><div class="w-32 h-1.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full rounded-full" style="width:72%;background:linear-gradient(90deg,#32C8E1,#a3eeff);box-shadow:0 0 8px rgba(50,200,225,0.6);"></div></div></div></div>
 </main>
 <script>
     let timerRunning = false;

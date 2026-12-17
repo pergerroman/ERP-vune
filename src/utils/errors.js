@@ -22,6 +22,6 @@ export function localizeError(error, fallback = 'Ocurrió un error inesperado. V
     if (match) return typeof translation === 'function' ? translation(...match) : translation;
   }
   // Preserve clear messages already written in Spanish; unknown raw server text is never shown.
-  if (/[áéíóúñ¿¡]/i.test(message) || /^(No |El |La |Los |Las |Ingresá|Elegí|Esta cuenta|Ese correo|Solo se pueden)/i.test(message)) return message;
+  if (/[áéíóúñ¿¡]/i.test(message) || /^(No |El |La |Los |Las |Una |Ingresá|Elegí|Esta cuenta|Ese correo|Solo se pueden|Solo se permite|Acceso denegado)/i.test(message)) return message;
   return fallback;
 }

@@ -71,10 +71,12 @@ export async function updatePassword(password) {
   return data.user;
 }
 
+const PROFILE_COLUMNS = 'id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, workday_start_time, workday_end_time, timezone, time_format, email_eod_enabled, inicio_layout_json, onboarding_completed_at';
+
 export async function getCurrentProfile(userId) {
   if (!isSupabaseConfigured() || !userId) return null;
   const { data, error } = await supabase.from('profiles')
-    .select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, workday_start_time, workday_end_time, timezone, email_eod_enabled, inicio_layout_json, onboarding_completed_at')
+    .select(PROFILE_COLUMNS)
     .eq('id', userId)
     .maybeSingle();
   if (error) throw new Error(localizeError(error));
@@ -88,7 +90,10 @@ export const getInternalProfile = getCurrentProfile;
 
 export async function updateInternalProfile(userId, changes) {
   const client = requireSupabase();
-  const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select('id, user_code, full_name, role, avatar_initials, avatar_url, background_color_id, timezone, workday_start_time, workday_end_time, email_eod_enabled, inicio_layout_json, onboarding_completed_at').single();
+  if (changes && 'time_format' in changes && !['24h', '12h'].includes(changes.time_format)) {
+    throw new Error('El formato horario debe ser 24h o 12h.');
+  }
+  const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select(PROFILE_COLUMNS).single();
   if (error) throw new Error(localizeError(error));
   return data;
 }

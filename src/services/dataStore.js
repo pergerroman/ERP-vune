@@ -5,6 +5,8 @@ import * as projects from './projects.js';
 import * as tasks from './tasks.js';
 import * as timeEntries from './timeEntries.js';
 import * as notifications from './notifications.js';
+import * as tickets from './tickets.js';
+import * as settings from './settings.js';
 
 export const dataStore = {
   mode: () => 'supabase',
@@ -16,4 +18,6 @@ export const dataStore = {
   tasks,
   timeEntries,
   notifications,
+  tickets,
+  settings,
 };

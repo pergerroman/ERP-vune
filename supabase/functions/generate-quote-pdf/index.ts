@@ -28,7 +28,10 @@ function formatCurrency(amount: number, currency = "ARS"): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(amount || 0));
-  return currency === "USD" ? `USD ${formatted}` : `$ ${formatted} ${currency}`;
+  const normalized = String(currency || "ARS").toUpperCase();
+  return normalized === "USD" || normalized === "U$D"
+    ? `U$D ${formatted}`
+    : `$ ${formatted}`;
 }
 
 function renderQuoteHtml(params: {
@@ -164,6 +167,12 @@ Deno.serve(async (req: Request) => {
     if (userErr || !userData?.user) {
       return new Response(JSON.stringify({ error: "Sesión inválida o vencida. Volvé a iniciar sesión." }), {
         status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!userData.user.email_confirmed_at) {
+      return new Response(JSON.stringify({ error: "Tu correo electrónico todavía no está verificado." }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

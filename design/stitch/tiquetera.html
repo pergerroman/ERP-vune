@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+
+<html lang="es-AR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Tiquetera interna — Estudio Vuné ERP</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Gruesa+Libre&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline": "#747878",
+            "on-tertiary-fixed-variant": "#444a20",
+            "surface-variant": "#e5e2db",
+            "on-primary": "#ffffff",
+            "on-secondary-container": "#006573",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#e5e2e1",
+            "tertiary": "#030400",
+            "primary-fixed-dim": "#c8c6c5",
+            "primary": "#040505",
+            "on-primary-fixed-variant": "#474746",
+            "on-tertiary": "#ffffff",
+            "secondary": "#006877",
+            "tertiary-fixed-dim": "#c4cb95",
+            "surface-container-low": "#f6f3ec",
+            "background": "#fcf9f2",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#838a59",
+            "secondary-fixed": "#a3eeff",
+            "on-surface": "#1c1c18",
+            "surface-container": "#f1eee7",
+            "inverse-on-surface": "#f3f0e9",
+            "on-tertiary-fixed": "#191e00",
+            "outline-variant": "#c4c7c7",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#dcdad3",
+            "on-error": "#ffffff",
+            "secondary-fixed-dim": "#4ad8f1",
+            "primary-container": "#1e1e1e",
+            "tertiary-container": "#1b2000",
+            "on-primary-container": "#878585",
+            "on-secondary": "#ffffff",
+            "inverse-primary": "#c8c6c5",
+            "secondary-container": "#5ee6ff",
+            "on-surface-variant": "#444748",
+            "on-secondary-fixed": "#001f25",
+            "surface": "#fcf9f2",
+            "surface-container-highest": "#e5e2db",
+            "on-secondary-fixed-variant": "#004e5a",
+            "on-background": "#1c1c18",
+            "surface-container-high": "#ebe8e1",
+            "tertiary-fixed": "#e0e7af",
+            "error": "#ba1a1a",
+            "on-primary-fixed": "#1b1b1c",
+            "surface-bright": "#fcf9f2",
+            "surface-tint": "#5f5e5e",
+            "inverse-surface": "#31312c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "gutter": "1rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "headline-lg-mobile": [
+              "Averia Gruesa Libre"
+            ],
+            "label-sm": [
+              "Inter"
+            ],
+            "label-lg": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "title-md": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "mono-md": [
+              "JetBrains Mono"
+            ],
+            "mono-lg": [
+              "JetBrains Mono"
+            ],
+            "title-lg": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Averia Gruesa Libre"
+            ],
+            "headline-sm": [
+              "Inter"
+            ],
+            "body-lg": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "headline-lg-mobile": [
+              "28px",
+              {
+                "lineHeight": "36px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "400"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-lg": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "500"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ],
+            "title-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "600"
+              }
+            ],
+            "mono-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-lg": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "500"
+              }
+            ],
+            "title-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-lg": [
+              "36px",
+              {
+                "lineHeight": "44px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-sm": [
+              "20px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .vune-border {
+      border-color: rgba(91, 51, 33, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body-md text-body-md antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-40 flex items-center justify-between px-6 bg-surface-container-lowest border-b vune-border">
+<div class="flex items-center gap-4">
+<button aria-label="Abrir menú" class="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors" id="mobile-menu-btn">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-on-surface-variant absolute left-3 pointer-events-none" style="font-size: 16px;">filter_list</span>
+<select aria-label="Filtro global de clientes" class="pl-8 pr-8 py-1.5 rounded-full bg-surface-container-low border vune-border font-label-lg text-label-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim cursor-pointer">
+<option value="all">Todos los clientes</option>
+<option value="malba">MALBA</option>
+<option value="bodega">Bodega Norton</option>
+<option value="editorial">Editorial Sudamericana</option>
+</select>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<!-- Cronómetro activo -->
+<div class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-surface-container-low border vune-border">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim animate-pulse"></span>
+<span class="font-mono-md text-mono-md text-on-surface tabular-nums" id="topbar-timer">01:24:08</span>
+<button class="p-0.5 rounded-full hover:bg-surface-container text-secondary transition-colors active:scale-95" id="timer-toggle" title="Pausar / Reanudar cronómetro">
+<span class="material-symbols-outlined" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<!-- Notificaciones -->
+<button aria-label="Notificaciones" class="relative p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150 active:scale-95">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<!-- Botón primario -->
+<button class="px-4 py-1.5 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:opacity-90 transition-all duration-150 active:scale-95">
+        + Nueva tarea
+      </button>
+</div>
+</header>
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-14 bottom-0 w-60 z-30 flex flex-col justify-between p-4 bg-surface-container-low border-r vune-border -translate-x-full lg:translate-x-0 transition-transform duration-200" id="sidebar">
+<div>
+<!-- Brand Header -->
+<div class="px-3 pb-5 mb-3 border-b vune-border">
+<div class="font-headline-lg text-title-lg text-primary tracking-tight">Estudio Vuné</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">ERP Interno</div>
+</div>
+<!-- Navigation -->
+<nav aria-label="Navegación principal" class="space-y-1">
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#inicio">
+<span class="material-symbols-outlined">home</span>
+<span>Inicio</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#tiempo-dia">
+<span class="material-symbols-outlined">schedule</span>
+<span>Tiempo día</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#proyectos">
+<span class="material-symbols-outlined">folder</span>
+<span>Proyectos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#calendario">
+<span class="material-symbols-outlined">calendar_today</span>
+<span>Calendario</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#clientes">
+<span class="material-symbols-outlined">group</span>
+<span>Clientes</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#presupuestos">
+<span class="material-symbols-outlined">request_quote</span>
+<span>Presupuestos</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all duration-150" href="#facturacion">
+<span class="material-symbols-outlined">receipt_long</span>
+<span>Facturación/reportes</span>
+</a>
+<a class="flex items-center gap-3 py-2 pl-3 pr-3 rounded-r-lg font-label-lg text-label-lg text-primary font-semibold border-l-2 border-primary bg-surface-container-lowest/70 transition-all duration-150" href="#tiquetera">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">confirmation_number</span>
+<span>Tiquetera interna</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer: User & Cerrar sesión -->
+<div class="pt-4 border-t vune-border space-y-2">
+<div class="flex items-center gap-3 px-2 py-1.5">
+<div class="w-8 h-8 rounded-full bg-primary-container text-surface-container-low flex items-center justify-center font-label-md text-label-md font-semibold shrink-0">
+          RV
+        </div>
+<div class="min-w-0">
+<div class="font-title-md text-title-md text-on-surface truncate">Ramiro Vuné</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant truncate">Dirección</div>
+</div>
+</div>
+<button class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container hover:text-error transition-all duration-150 active:scale-95">
+<span class="material-symbols-outlined" style="font-size: 18px;">logout</span>
+<span>Cerrar sesión</span>
+</button>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="lg:pl-60 pt-14 min-h-screen">
+<div class="max-w-7xl mx-auto p-6 lg:p-8 space-y-6">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-primary">Tiquetera interna</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">
+            Registro interno de errores, ideas, sugerencias y omisiones del sistema.
+          </p>
+</div>
+<button class="self-start sm:self-auto px-5 py-2.5 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:opacity-90 transition-all duration-150 active:scale-95 shrink-0" id="open-new-ticket-modal">
+          + Nuevo ticket
+        </button>
+</div>
+<!-- Filter Bar -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-container-lowest p-4 rounded-2xl border vune-border">
+<!-- Category Pills -->
+<div aria-label="Filtrar por categoría" class="flex flex-wrap items-center gap-2" id="category-filters" role="group">
+<button class="cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-surface-container-low transition-all" data-category="Todos">Todos</button>
+<button class="cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low text-on-surface-variant border vune-border hover:bg-surface-container transition-all" data-category="Error">Error</button>
+<button class="cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low text-on-surface-variant border vune-border hover:bg-surface-container transition-all" data-category="Idea">Idea</button>
+<button class="cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low text-on-surface-variant border vune-border hover:bg-surface-container transition-all" data-category="Sugerencia">Sugerencia</button>
+<button class="cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low text-on-surface-variant border vune-border hover:bg-surface-container transition-all" data-category="Omisión">Omisión</button>
+</div>
+<!-- Status Filter -->
+<div class="flex items-center gap-2.5 shrink-0">
+<label class="font-label-md text-label-md text-on-surface-variant" for="status-filter">Estado:</label>
+<select class="px-3.5 py-1.5 rounded-[10px] bg-surface-container-lowest border vune-border font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim cursor-pointer" id="status-filter">
+<option value="Todos">Todos los estados</option>
+<option value="Abierto">Abierto</option>
+<option value="En revisión">En revisión</option>
+<option value="Planificado">Planificado</option>
+<option value="Resuelto">Resuelto</option>
+<option value="Descartado">Descartado</option>
+</select>
+</div>
+</div>
+<!-- Tickets Table Card -->
+<section class="bg-surface-container-lowest rounded-2xl border vune-border overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b vune-border bg-surface-container-low/50">
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider w-28">Código</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[260px]">Ticket y ruta</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider w-44">Categoría / Prioridad</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider w-24">Autor</th>
+<th class="py-3.5 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[220px]">Notas de revisión</th>
+<th class="py-3.5 px-5 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider w-40">Estado</th>
+</tr>
+</thead>
+<tbody class="divide-y vune-border" id="tickets-tbody">
+<!-- Populated by JS -->
+</tbody>
+</table>
+</div>
+<div class="hidden py-12 text-center" id="empty-state">
+<span class="material-symbols-outlined text-on-surface-variant mb-2" style="font-size: 32px;">inbox</span>
+<p class="font-body-md text-body-md text-on-surface-variant">No hay tickets que coincidan con los filtros seleccionados.</p>
+</div>
+</section>
+</div>
+</main>
+<!-- Modal Nuevo Ticket -->
+<div class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/30 backdrop-blur-[1px]" id="new-ticket-modal">
+<div class="bg-surface-container-lowest rounded-2xl border vune-border w-full max-w-lg p-6 space-y-5">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-primary">Nuevo ticket interno</h2>
+<button class="p-1.5 rounded-full hover:bg-surface-container text-on-surface-variant" id="close-modal-btn">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<form class="space-y-4" id="new-ticket-form">
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1">Título breve</label>
+<input class="w-full px-3.5 py-2 rounded-[10px] bg-surface-container-lowest border vune-border font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim" id="ticket-title" placeholder="Ej. Error al calcular horas extras en reporte mensual" required="" type="text"/>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1">Ruta de contexto</label>
+<input class="w-full px-3.5 py-2 rounded-[10px] bg-surface-container-lowest border vune-border font-mono-md text-mono-md focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim" id="ticket-route" placeholder="#proyectos" required="" type="text"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1">Categoría</label>
+<select class="w-full px-3.5 py-2 rounded-[10px] bg-surface-container-lowest border vune-border font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim" id="ticket-category">
+<option value="Error">Error</option>
+<option value="Idea">Idea</option>
+<option value="Sugerencia">Sugerencia</option>
+<option value="Omisión">Omisión</option>
+</select>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1">Prioridad</label>
+<select class="w-full px-3.5 py-2 rounded-[10px] bg-surface-container-lowest border vune-border font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim" id="ticket-priority">
+<option value="Alta">Alta</option>
+<option selected="" value="Media">Media</option>
+<option value="Baja">Baja</option>
+</select>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1">Autor</label>
+<input class="w-full px-3.5 py-2 rounded-[10px] bg-surface-container-lowest border vune-border font-label-md text-label-md focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim" id="ticket-author" maxlength="3" type="text" value="RV"/>
+</div>
+</div>
+<div class="flex justify-end gap-3 pt-2">
+<button class="px-4 py-2 rounded-full bg-surface-container-lowest border vune-border font-label-lg text-label-lg text-on-surface hover:bg-surface-container transition-all" id="cancel-modal-btn" type="button">Cancelar</button>
+<button class="px-5 py-2 rounded-full bg-primary-container text-surface-container-low font-label-lg text-label-lg hover:opacity-90 transition-all" type="submit">Crear ticket</button>
+</div>
+</form>
+</div>
+</div>
+<script>
+    const initialTickets = [
+      {
+        id: 'TIQ-0001',
+        title: 'Error al exportar PDF de presupuesto con ítems sin IVA',
+        route: '#presupuestos',
+        category: 'Error',
+        priority: 'Alta',
+        author: 'RV',
+        note: 'Reproducido en Chrome; revisar cálculo de subtotal exento.',
+        status: 'Abierto'
+      },
+      {
+        id: 'TIQ-0002',
+        title: 'Agregar filtro rápido por semana en carga de horas',
+        route: '#tiempo-dia',
+        category: 'Idea',
+        priority: 'Media',
+        author: 'LP',
+        note: 'Evaluar junto con el rediseño de grilla semanal.',
+        status: 'En revisión'
+      },
+      {
+        id: 'TIQ-0003',
+        title: 'Falta confirmación antes de archivar un proyecto activo',
+        route: '#proyectos',
+        category: 'Omisión',
+        priority: 'Alta',
+        author: 'MG',
+        note: 'Incluido en el sprint actual de mejoras UX.',
+        status: 'Planificado'
+      },
+      {
+        id: 'TIQ-0004',
+        title: 'Permitir duplicar eventos recurrentes desde vista mensual',
+        route: '#calendario',
+        category: 'Sugerencia',
+        priority: 'Baja',
+        author: 'RV',
+        note: 'Implementado en v1.4.2 con atajo Alt+arrastrar.',
+        status: 'Resuelto'
+      }
+    ];
+
+    let tickets = [...initialTickets];
+    let activeCategory = 'Todos';
+    let activeStatus = 'Todos';
+
+    const categoryStyles = {
+      'Error': 'bg-error-container text-on-error-container',
+      'Idea': 'bg-secondary-fixed text-on-secondary-fixed-variant',
+      'Sugerencia': 'bg-tertiary-fixed text-on-tertiary-fixed-variant',
+      'Omisión': 'bg-surface-container-highest text-on-surface'
+    };
+
+    const priorityStyles = {
+      'Alta': 'text-error font-semibold',
+      'Media': 'text-on-surface-variant',
+      'Baja': 'text-outline'
+    };
+
+    function renderTickets() {
+      const tbody = document.getElementById('tickets-tbody');
+      const emptyState = document.getElementById('empty-state');
+
+      const filtered = tickets.filter(t => {
+        const matchCat = activeCategory === 'Todos' || t.category === activeCategory;
+        const matchStatus = activeStatus === 'Todos' || t.status === activeStatus;
+        return matchCat && matchStatus;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tbody.innerHTML = filtered.map((ticket, index) => `
+        <tr class="hover:bg-surface-container-low/40 transition-colors">
+          <td class="py-4 px-5 align-top">
+            <span class="font-mono-md text-mono-md text-on-surface tabular-nums font-medium">${ticket.id}</span>
+          </td>
+          <td class="py-4 px-4 align-top">
+            <div class="font-title-md text-title-md text-on-surface leading-snug">${ticket.title}</div>
+            <div class="font-mono-md text-mono-md text-on-surface-variant mt-1">${ticket.route}</div>
+          </td>
+          <td class="py-4 px-4 align-top">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full font-label-sm text-label-sm ${categoryStyles[ticket.category] || 'bg-surface-container text-on-surface'}">${ticket.category}</span>
+              <span class="font-label-sm text-label-sm ${priorityStyles[ticket.priority]}">${ticket.priority}</span>
+            </div>
+          </td>
+          <td class="py-4 px-4 align-top">
+            <div class="w-7 h-7 rounded-full bg-surface-container-high border vune-border flex items-center justify-center font-label-sm text-label-sm text-on-surface" title="Autor: ${ticket.author}">
+              ${ticket.author}
+            </div>
+          </td>
+          <td class="py-4 px-4 align-top">
+            <input
+              type="text"
+              value="${ticket.note}"
+              data-id="${ticket.id}"
+              aria-label="Nota de revisión para ${ticket.id}"
+              class="note-input w-full px-2.5 py-1.5 rounded-[10px] bg-transparent hover:bg-surface-container-low focus:bg-surface-container-lowest border border-transparent hover:vune-border focus:border-secondary-fixed-dim font-body-md text-body-md text-on-surface-variant focus:text-on-surface focus:outline-none transition-all"
+              placeholder="Agregar nota de revisión..."
+            />
+          </td>
+          <td class="py-4 px-5 align-top">
+            <select
+              data-id="${ticket.id}"
+              aria-label="Estado de ${ticket.id}"
+              class="status-select w-full px-2.5 py-1.5 rounded-[10px] bg-surface-container-low border vune-border font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary-fixed-dim cursor-pointer"
+            >
+              ${['Abierto', 'En revisión', 'Planificado', 'Resuelto', 'Descartado'].map(st =>
+                `<option value="${st}" ${ticket.status === st ? 'selected' : ''}>${st}</option>`
+              ).join('')}
+            </select>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.note-input').forEach(input => {
+        input.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-id');
+          const t = tickets.find(item => item.id === id);
+          if (t) t.note = e.target.value;
+        });
+      });
+
+      document.querySelectorAll('.status-select').forEach(select => {
+        select.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-id');
+          const t = tickets.find(item => item.id === id);
+          if (t) t.status = e.target.value;
+        });
+      });
+    }
+
+    // Category filter pills
+    document.querySelectorAll('.cat-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCategory = btn.getAttribute('data-category');
+        document.querySelectorAll('.cat-pill').forEach(b => {
+          b.className = 'cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low text-on-surface-variant border vune-border hover:bg-surface-container transition-all';
+        });
+        btn.className = 'cat-pill px-3.5 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-surface-container-low transition-all';
+        renderTickets();
+      });
+    });
+
+    // Status filter
+    document.getElementById('status-filter').addEventListener('change', (e) => {
+      activeStatus = e.target.value;
+      renderTickets();
+    });
+
+    // Mobile sidebar toggle
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    });
+
+    // Modal logic
+    const modal = document.getElementById('new-ticket-modal');
+    document.getElementById('open-new-ticket-modal').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('cancel-modal-btn').addEventListener('click', () => modal.classList.add('hidden'));
+
+    document.getElementById('new-ticket-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nextNum = String(tickets.length + 1).padStart(4, '0');
+      const newTicket = {
+        id: `TIQ-${nextNum}`,
+        title: document.getElementById('ticket-title').value.trim(),
+        route: document.getElementById('ticket-route').value.trim() || '#general',
+        category: document.getElementById('ticket-category').value,
+        priority: document.getElementById('ticket-priority').value,
+        author: document.getElementById('ticket-author').value.trim().toUpperCase() || 'RV',
+        note: 'Pendiente de revisión inicial.',
+        status: 'Abierto'
+      };
+      tickets.unshift(newTicket);
+      e.target.reset();
+      modal.classList.add('hidden');
+      renderTickets();
+    });
+
+    renderTickets();
+  </script>
+</body></html>

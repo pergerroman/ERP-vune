@@ -9,7 +9,55 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="vune-preloader" class="vune-preloader" aria-busy="true" aria-label="Cargando ERP Estudio Vuné">
+        <header class="vune-preloader-topbar">
+          <div class="vune-preloader-brand">
+            <img class="h-7 w-20 object-contain object-left" src="/assets/vune-logo.svg" alt="Estudio Vuné" />
+            <span class="vune-preloader-tag">ERP interno</span>
+          </div>
+          <div class="vune-preloader-actions" aria-hidden="true">
+            <span class="vune-holo-surface vune-preloader-pill vune-preloader-pill--wide"></span>
+            <span class="vune-holo-surface vune-preloader-pill"></span>
+            <span class="vune-holo-surface vune-preloader-circle"></span>
+          </div>
+        </header>
+        <div class="vune-preloader-shell">
+          <aside class="vune-preloader-sidebar" aria-hidden="true">
+            <div class="vune-preloader-nav">
+              <span class="vune-holo-surface vune-preloader-line vune-preloader-line--strong"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+            </div>
+            <div class="vune-preloader-user">
+              <span class="vune-holo-surface vune-preloader-circle"></span>
+              <span class="vune-holo-surface vune-preloader-line"></span>
+            </div>
+          </aside>
+          <main class="vune-preloader-main">
+            <div class="vune-preloader-status">
+              <div>
+                <p class="vune-preloader-eyebrow">Estudio Vuné</p>
+                <p class="vune-preloader-copy">Preparando tu espacio de trabajo…</p>
+              </div>
+              <progress class="vune-preloader-progress" aria-label="Cargando espacio de trabajo"></progress>
+            </div>
+            <div class="vune-preloader-kpis" aria-hidden="true">
+              <div class="vune-holo-surface vune-preloader-card"></div>
+              <div class="vune-holo-surface vune-preloader-card"></div>
+              <div class="vune-holo-surface vune-preloader-card"></div>
+            </div>
+            <div class="vune-preloader-panels" aria-hidden="true">
+              <div class="vune-holo-surface vune-preloader-panel"></div>
+              <div class="vune-holo-surface vune-preloader-panel"></div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

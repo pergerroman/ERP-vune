@@ -158,9 +158,6 @@
 <span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-error"></span>
 </button>
 <!-- User Avatar -->
-<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold" title="Avatar de usuario de Estudio Vuné">
-        RV
-      </div>
 </div>
 </header>
 <!-- SideNavBar -->
@@ -213,7 +210,7 @@
 <span class="material-symbols-outlined" data-icon="settings">settings</span>
 <span>Configuración</span>
 </a>
-</nav>
+<div class="mt-2 pt-3 border-t border-outline-variant flex items-center gap-3 px-3 py-1.5"><div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-md text-label-md font-semibold shrink-0">RV</div><div class="min-w-0"><div class="font-title-md text-title-md text-primary truncate">Ramiro Vuné</div><div class="font-label-sm text-label-sm text-on-surface-variant truncate">Dirección</div></div></div></nav>
 </aside>
 <!-- Main Content -->
 <main class="ml-60 pt-14 min-h-screen bg-surface-container-low">
@@ -273,189 +270,181 @@
 <!-- Calendar Weeks (December 2026: starts on Tuesday 1) -->
 <div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
 <!-- Nov 30 -->
-<div class="min-h-[108px] p-2.5 bg-surface-container-low/50">
+<div class="min-h-[108px] p-2.5 bg-surface-container-low/50 cursor-pointer">
 <span class="font-mono-md text-mono-md text-outline">30</span>
 </div>
 <!-- Dec 1 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">1</span>
 </div>
 <!-- Dec 2 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">2</span>
 <div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Kickoff Web Editorial">
               Kickoff Web Editorial
             </div>
 </div>
 <!-- Dec 3 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">3</span>
 </div>
 <!-- Dec 4 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">4</span>
 <div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Feedback Estudio Sur">
               Feedback Estudio Sur
             </div>
 </div>
 <!-- Dec 5 (Sat) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">5</span>
 </div>
 <!-- Dec 6 (Sun) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">6</span>
 </div>
 </div>
 <!-- Week 2 -->
 <div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
 <!-- Dec 7 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">7</span>
 <div class="px-2 py-1 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm truncate" title="Ajustes Packaging 250g">
               Ajustes Packaging
             </div>
 </div>
 <!-- Dec 8 (TODAY) -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 bg-surface-container-low/30">
-<div class="flex items-center justify-between">
-<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-container text-on-primary font-mono-md text-mono-md font-medium">8</span>
-<span class="font-label-sm text-label-sm text-secondary">Hoy</span>
-</div>
-<div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Revisión interna Vuné">
-              Revisión interna
-            </div>
-</div>
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 bg-surface-container-low border-2 border-primary-container cursor-pointer"><div class="flex items-center justify-between"><span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-container text-on-primary font-mono-md text-mono-md font-medium">8</span><span class="font-label-sm text-label-sm text-secondary font-semibold">Hoy · Seleccionado</span></div><div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Revisión interna Vuné">Revisión interna</div></div>
 <!-- Dec 9 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">9</span>
 </div>
 <!-- Dec 10 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">10</span>
 <div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Entrega Casa Nube">
               Entrega Casa Nube
             </div>
 </div>
 <!-- Dec 11 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">11</span>
 </div>
 <!-- Dec 12 (Sat) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">12</span>
 </div>
 <!-- Dec 13 (Sun) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">13</span>
 </div>
 </div>
 <!-- Week 3 -->
 <div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
 <!-- Dec 14 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">14</span>
 </div>
 <!-- Dec 15 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">15</span>
 <div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Cierre Café Tostado">
               Cierre Café Tostado
             </div>
 </div>
 <!-- Dec 16 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">16</span>
 </div>
 <!-- Dec 17 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">17</span>
 </div>
 <!-- Dec 18 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">18</span>
 <div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Revisión Bodega Alta">
               Revisión Bodega Alta
             </div>
 </div>
 <!-- Dec 19 (Sat) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">19</span>
 </div>
 <!-- Dec 20 (Sun) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">20</span>
 </div>
 </div>
 <!-- Week 4 -->
 <div class="grid grid-cols-7 divide-x divide-outline-variant border-b border-outline-variant">
 <!-- Dec 21 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">21</span>
 </div>
 <!-- Dec 22 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">22</span>
 <div class="px-2 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm truncate" title="Entrega Manual de Marca">
               Entrega Manual
             </div>
 </div>
 <!-- Dec 23 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">23</span>
 </div>
 <!-- Dec 24 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">24</span>
 </div>
 <!-- Dec 25 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">25</span>
 </div>
 <!-- Dec 26 (Sat) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">26</span>
 </div>
 <!-- Dec 27 (Sun) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">27</span>
 </div>
 </div>
 <!-- Week 5 -->
 <div class="grid grid-cols-7 divide-x divide-outline-variant">
 <!-- Dec 28 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">28</span>
 </div>
 <!-- Dec 29 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">29</span>
 </div>
 <!-- Dec 30 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">30</span>
 <div class="px-2 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm truncate" title="Cierre anual clientes">
               Cierre anual
             </div>
 </div>
 <!-- Dec 31 -->
-<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5">
+<div class="min-h-[108px] p-2.5 flex flex-col gap-1.5 cursor-pointer">
 <span class="font-mono-md text-mono-md text-on-surface-variant">31</span>
 </div>
 <!-- Jan 1 -->
-<div class="min-h-[108px] p-2.5 bg-surface-container-low/50">
+<div class="min-h-[108px] p-2.5 bg-surface-container-low/50 cursor-pointer">
 <span class="font-mono-md text-mono-md text-outline">1</span>
 </div>
 <!-- Jan 2 (Sat) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-outline">2</span>
 </div>
 <!-- Jan 3 (Sun) -->
-<div class="min-h-[108px] p-2.5 bg-surface">
+<div class="min-h-[108px] p-2.5 bg-surface cursor-pointer">
 <span class="font-mono-md text-mono-md text-outline">3</span>
 </div>
 </div>
-</section>
+</section><section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-6"><div class="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant pb-4"><div class="flex items-center gap-3"><h2 class="font-title-lg text-title-lg text-on-surface">Detalle del día · Martes 8 Dic 2026</h2><span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">Hoy</span></div><span class="font-mono-md text-mono-md text-on-surface-variant tabular-nums">Total registrado: 05:30 h</span></div><div class="grid grid-cols-2 gap-6"><div class="flex flex-col gap-3"><h3 class="font-label-lg text-label-lg text-on-surface-variant uppercase tracking-wider">Tareas programadas / pendientes</h3><div class="flex flex-col gap-2.5"><div class="p-3 rounded-lg bg-surface-container-low/50 border border-outline-variant border-l-4 flex items-center justify-between gap-3" style="border-left-color: #32C8E1;"><div class="flex items-start gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background-color: #32C8E1;"></span><div class="min-w-0"><div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-surface-container font-mono-md text-label-sm text-on-surface-variant">CN-ID</span><span class="font-body-md text-body-md text-on-surface font-medium truncate">Ajustes finales identidad</span></div><div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums mt-0.5">14:00 – 16:30 · 02:30 h</div></div></div><div class="flex items-center gap-2 shrink-0"><button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface underline" type="button">Editar tarea</button><a class="font-label-sm text-label-sm text-secondary hover:underline" href="#">Ir a Tiempo del día</a></div></div><div class="p-3 rounded-lg bg-surface-container-low/50 border border-outline-variant border-l-4 flex items-center justify-between gap-3" style="border-left-color: #D97706;"><div class="flex items-start gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background-color: #D97706;"></span><div class="min-w-0"><div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-surface-container font-mono-md text-label-sm text-on-surface-variant">CT-PKG</span><span class="font-body-md text-body-md text-on-surface font-medium truncate">Revisión troquelado 250g</span></div><div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums mt-0.5">17:00 – 18:00 · 01:00 h</div></div></div><div class="flex items-center gap-2 shrink-0"><button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface underline" type="button">Editar tarea</button><a class="font-label-sm text-label-sm text-secondary hover:underline" href="#">Ir a Tiempo del día</a></div></div></div></div><div class="flex flex-col gap-3"><h3 class="font-label-lg text-label-lg text-on-surface-variant uppercase tracking-wider">Tareas realizadas / con tiempo registrado</h3><div class="flex flex-col gap-2.5"><div class="p-3 rounded-lg bg-surface-container-low/50 border border-outline-variant border-l-4 flex items-center justify-between gap-3" style="border-left-color: #8B9A46;"><div class="flex items-start gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background-color: #8B9A46;"></span><div class="min-w-0"><div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-surface-container font-mono-md text-label-sm text-on-surface-variant">ES-WEB</span><span class="font-body-md text-body-md text-on-surface font-medium truncate">Revisión interna Vuné</span></div><div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums mt-0.5">10:00 – 12:00 · 02:00 h</div></div></div><div class="flex items-center gap-2 shrink-0"><button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface underline" type="button">Editar tarea</button><a class="font-label-sm text-label-sm text-secondary hover:underline" href="#">Ir a Tiempo del día</a></div></div><div class="p-3 rounded-lg bg-surface-container-low/50 border border-outline-variant border-l-4 flex items-center justify-between gap-3" style="border-left-color: #32C8E1;"><div class="flex items-start gap-2.5 min-w-0"><span class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background-color: #32C8E1;"></span><div class="min-w-0"><div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-surface-container font-mono-md text-label-sm text-on-surface-variant">CN-ID</span><span class="font-body-md text-body-md text-on-surface font-medium truncate">Armado de grilla de marca</span></div><div class="font-mono-md text-mono-md text-on-surface-variant tabular-nums mt-0.5">08:30 – 12:00 · 03:30 h</div></div></div><div class="flex items-center gap-2 shrink-0"><button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface underline" type="button">Editar tarea</button><a class="font-label-sm text-label-sm text-secondary hover:underline" href="#">Ir a Tiempo del día</a></div></div></div></div></div></section>
 <!-- Bottom 2-Column Panels -->
 <div class="grid grid-cols-2 gap-6">
 <!-- Panel 1: Entregas del mes -->
