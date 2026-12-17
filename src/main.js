@@ -19,7 +19,7 @@ import { convertProspectToClient, createClient, createProspect, deleteClient, up
 import { createProject, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getHourlyRateSuggestions, getProjectProfitability, hardDeleteTrashedProject, listProjectStages, listUserKpis, purgeExpiredProjects, restoreProject, softDeleteProject, updateProject, updateProjectTemplate, updateUserKpi } from './services/projects.js';
 import { createTask, deleteTask, updateTask, updateTaskStatus } from './services/tasks.js';
 import { createTimeEntry, deleteTimeEntry, getActiveTimeEntry, startTimeEntry, stopTimeEntry, updateTimeEntry } from './services/timeEntries.js';
-import { createTicket, deleteTicket, listTickets, updateTicket } from './services/tickets.js';
+import { createTicket, createTicketComment, deleteTicket, deleteTicketComment, listTickets, updateTicket } from './services/tickets.js';
 import { setExchangeRate } from './services/settings.js';
 import { dismissNotification, getNotificationTypeLabel, listNotifications, markNotificationRead } from './services/notifications.js';
 import { createQuote, duplicateQuote, generateQuotePdf, listQuotes, updateQuote } from './services/quotes.js';
@@ -40,7 +40,7 @@ const VALID_ROUTES = [
   'calendario',
   'presupuestos',
   'facturacion-reportes',
-  'tiquetera',
+  'ticketera',
   'perfil',
   'configuracion',
 ];
@@ -53,7 +53,7 @@ const routeTitles = {
   calendario: 'Calendario',
   presupuestos: 'Presupuestos',
   'facturacion-reportes': 'Facturación/reportes',
-  tiquetera: 'Tiquetera',
+  ticketera: 'Ticketera',
   perfil: 'Perfil',
   configuracion: 'Configuración',
 };
@@ -73,6 +73,7 @@ let showProspects = false;
 let quotes = [];
 let tickets = [];
 let ticketFilters = { category: 'all', status: 'all' };
+let openTicketThreadId = null;
 let workspace = null;
 let profile = null;
 let session = null;
@@ -167,7 +168,8 @@ async function completeOnboarding({ returnToInicio = false } = {}) {
 }
 
 function getRoute() {
-  const route = window.location.hash.replace(/^#/, '').split('?')[0];
+  const raw = window.location.hash.replace(/^#/, '').split('?')[0];
+  const route = raw === 'tiquetera' ? 'ticketera' : raw;
   return VALID_ROUTES.includes(route) ? route : 'inicio';
 }
 
@@ -195,7 +197,7 @@ function syncRouteParamsFromHash() {
     if (['active', 'gantt', 'trash'].includes(tabParam)) projectsTab = tabParam;
   } else if (rawRoute === 'tiempo-dia') {
     const viewParam = params.get('view');
-    if (['day', 'week'].includes(viewParam)) tiempoViewMode = viewParam;
+    if (['day', 'week', 'month', 'tasks'].includes(viewParam)) tiempoViewMode = viewParam;
   }
 }
 
@@ -343,12 +345,13 @@ function render() {
       profitabilities: billingProfitabilities,
       exchangeRate,
     });
-  } else if (activeRoute === 'tiquetera') {
+  } else if (activeRoute === 'ticketera') {
     content = renderTiquetera({
       tickets,
       users: workspace?.users ?? [],
       currentUser: profile,
       filters: ticketFilters,
+      openThreadId: openTicketThreadId,
     });
   } else if (activeRoute === 'perfil') {
     content = renderPerfil({
@@ -576,11 +579,18 @@ function render() {
         else { const date = new Date(`${selectedDate}T12:00:00`); date.setDate(date.getDate() + offset); selectedDate = localDateKey(date); }
         render();
       },
+      onDateSelect: (isoDate) => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+          selectedDate = isoDate;
+          render();
+        }
+      },
       onQuickStart: startTrackedTime,
       onManualSave: (entry) => createTimeEntry(entry),
       onEntryUpdate: (id, changes) => updateTimeEntry(id, changes),
       onEntryDelete: (id) => deleteTimeEntry(id),
       onOpenTask: (task) => taskModal?.open({ mode: 'edit', task }),
+      onNewTask: () => taskModal?.open({ mode: 'create', clientId: currentModalClientId() }),
     });
   } else if (activeRoute === 'proyectos') {
     bindProyectos({
@@ -816,13 +826,14 @@ function render() {
       },
       onError: (message) => showFeedback(message),
     });
-  } else if (activeRoute === 'tiquetera') {
+  } else if (activeRoute === 'ticketera') {
     bindTiquetera({
       tickets,
       currentUser: profile,
       onCreate: async (input) => {
-        await createTicket(input);
+        const created = await createTicket(input);
         tickets = await listTickets();
+        openTicketThreadId = created?.id ?? null;
         render();
         showFeedback('Ticket creado correctamente.', 'ok');
       },
@@ -834,9 +845,27 @@ function render() {
       },
       onDelete: async (id) => {
         await deleteTicket(id);
+        if (openTicketThreadId === id) openTicketThreadId = null;
         tickets = await listTickets();
         render();
         showFeedback('Ticket eliminado.', 'ok');
+      },
+      onAddComment: async (ticketId, body) => {
+        await createTicketComment({ ticket_id: ticketId, body });
+        tickets = await listTickets();
+        openTicketThreadId = ticketId;
+        render();
+        showFeedback('Comentario publicado.', 'ok');
+      },
+      onDeleteComment: async (commentId, ticketId) => {
+        await deleteTicketComment(commentId);
+        tickets = await listTickets();
+        openTicketThreadId = ticketId;
+        render();
+        showFeedback('Comentario eliminado.', 'ok');
+      },
+      onToggleThread: (ticketId) => {
+        openTicketThreadId = ticketId;
       },
       onFilterChange: (nextFilters) => {
         ticketFilters = { ...ticketFilters, ...nextFilters };
@@ -1055,7 +1084,7 @@ async function refreshWorkspace() {
   workspace = await dataStore.refresh();
   const route = getRoute();
   if (route === 'presupuestos') quotes = await listQuotes();
-  else if (route === 'tiquetera') tickets = await listTickets();
+  else if (route === 'ticketera') tickets = await listTickets();
   else if (route === 'facturacion-reportes') {
     billingDocuments = await listBillingDocuments();
     billingProfitabilities = await loadFacturacionProfitabilities(workspace?.projects ?? []);

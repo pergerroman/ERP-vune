@@ -75,6 +75,7 @@ function renderClientRow(client, { projects, tasks, timeEntries, users, exchange
   const owner = resolveUser(users, client.owner_id);
   const colorHex = normalizeHex(client.color_hex ?? '');
   const safeDriveUrl = normalizeSafeHttpUrl(client.drive_folder_url ?? '');
+  const safeWebsiteUrl = normalizeSafeHttpUrl(client.website_url ?? '');
   const badgeBg = colorHex || '#F7F7F4';
   const badgeFg = colorHex ? getContrastText(colorHex) : '#1E1E1E';
   const search = [
@@ -200,9 +201,14 @@ function renderClientFormDialog(users = []) {
         </label>
       </div>
 
-      <label class="block text-[13px]">Carpeta de Google Drive (link opcional)
-        <input name="drive_folder_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://drive.google.com/drive/folders/..." />
-      </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="block text-[13px]">Sitio web (link opcional)
+          <input name="website_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://www.cliente.com" />
+        </label>
+        <label class="block text-[13px]">Carpeta de Google Drive (link opcional)
+          <input name="drive_folder_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://drive.google.com/drive/folders/..." />
+        </label>
+      </div>
 
       <div class="grid gap-4 sm:grid-cols-2 items-end">
         <label class="block text-[13px]">Responsable asignado
@@ -283,9 +289,14 @@ function renderConvertDialog(users = []) {
         <label class="block text-[13px]">Límite mensual (hs)<input name="monthly_hour_limit" type="number" min="0.5" step="0.5" class="form-control mt-1.5 block w-full tabular-nums" /></label>
         <label class="block text-[13px]">Responsable<select name="owner_id" class="form-control mt-1.5 block w-full">${renderUserOptions(users)}</select></label>
       </div>
-      <label class="block text-[13px]">Carpeta de Google Drive (link opcional)
-        <input name="drive_folder_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://drive.google.com/drive/folders/..." />
-      </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="block text-[13px]">Sitio web (link opcional)
+          <input name="website_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://www.cliente.com" />
+        </label>
+        <label class="block text-[13px]">Carpeta de Google Drive (link opcional)
+          <input name="drive_folder_url" type="url" class="form-control mt-1.5 block w-full" maxlength="500" placeholder="https://drive.google.com/drive/folders/..." />
+        </label>
+      </div>
       <div id="convert-color-picker-wrap" class="rounded-2xl border border-[var(--border-default)] bg-[var(--vune-warm-white)] p-3.5">
         ${renderColorPicker({ name: 'color_hex', value: '', idPrefix: 'convert-color', label: 'Color identificador' })}
       </div>
@@ -340,6 +351,7 @@ function renderClientDetailMarkup(client, { projects = [], tasks = [], timeEntri
   const owner = resolveUser(users, client.owner_id);
   const colorHex = normalizeHex(client.color_hex ?? '');
   const safeDriveUrl = normalizeSafeHttpUrl(client.drive_folder_url ?? '');
+  const safeWebsiteUrl = normalizeSafeHttpUrl(client.website_url ?? '');
   const badgeBg = colorHex || '#F7F7F4';
   const badgeFg = colorHex ? getContrastText(colorHex) : '#1E1E1E';
   const statusPill = client.is_active === false
@@ -438,14 +450,19 @@ function renderClientDetailMarkup(client, { projects = [], tasks = [], timeEntri
         <span class="block text-[11px] muted">Teléfono</span>
         <span class="mt-0.5 block tabular-nums text-[13px]">${escapeHtml(client.contact_phone || '—')}</span>
       </div>
-      <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-default)] pt-2.5">
+      <div class="sm:col-span-3 grid gap-3 border-t border-[var(--border-default)] pt-2.5 sm:grid-cols-2">
+        <div class="min-w-0">
+          <span class="block text-[11px] muted">Sitio web</span>
+          ${safeWebsiteUrl
+            ? `<a href="${escapeHtml(safeWebsiteUrl)}" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[13px] font-medium underline hover:text-[var(--vune-brown)]"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">language</span><span class="truncate">${escapeHtml(safeWebsiteUrl.replace(/^https?:\/\//i, ''))}</span></a>`
+            : '<span class="mt-0.5 block text-[12px] muted">Sin sitio web cargado</span>'}
+        </div>
         <div class="min-w-0">
           <span class="block text-[11px] muted">Carpeta de Drive</span>
           ${safeDriveUrl
             ? `<a href="${escapeHtml(safeDriveUrl)}" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[13px] font-medium underline hover:text-[var(--vune-brown)]"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span><span class="truncate">Abrir carpeta en Drive</span></a>`
             : '<span class="mt-0.5 block text-[12px] muted">Sin carpeta de Drive vinculada</span>'}
         </div>
-        ${safeDriveUrl ? `<a href="${escapeHtml(safeDriveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3 py-1 text-[11px] font-medium hover:bg-[var(--surface-hover)]"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>Ir a Drive</a>` : ''}
       </div>
       ${client.notes ? `<div class="sm:col-span-3 border-t border-[var(--border-default)] pt-2.5"><span class="block text-[11px] muted">Notas</span><p class="mt-0.5 text-[12px] whitespace-pre-line">${escapeHtml(client.notes)}</p></div>` : ''}
     </div>
@@ -635,6 +652,7 @@ export function bindClientes({
     clientForm.elements.contact_name.value = client?.contact_name ?? '';
     clientForm.elements.contact_email.value = client?.contact_email ?? '';
     clientForm.elements.contact_phone.value = client?.contact_phone ?? '';
+    clientForm.elements.website_url.value = client?.website_url ?? '';
     clientForm.elements.drive_folder_url.value = client?.drive_folder_url ?? '';
     clientForm.elements.notes.value = client?.notes ?? '';
     clientForm.elements.monthly_hour_limit.value = client?.monthly_hour_limit ?? '';
@@ -732,6 +750,13 @@ export function bindClientes({
       return;
     }
 
+    const rawWebUrl = String(values.get('website_url') || '').trim();
+    if (rawWebUrl && !normalizeSafeHttpUrl(rawWebUrl)) {
+      error.textContent = 'Ingresá un enlace válido para el sitio web (https://...).';
+      clientForm.elements.website_url?.focus();
+      return;
+    }
+
     const rawDriveUrl = String(values.get('drive_folder_url') || '').trim();
     if (rawDriveUrl && !normalizeSafeHttpUrl(rawDriveUrl)) {
       error.textContent = 'Ingresá un enlace válido para la carpeta de Drive (https://...).';
@@ -748,6 +773,7 @@ export function bindClientes({
       contact_name: String(values.get('contact_name') || '').trim(),
       contact_email: String(values.get('contact_email') || '').trim(),
       contact_phone: String(values.get('contact_phone') || '').trim(),
+      website_url: rawWebUrl ? normalizeSafeHttpUrl(rawWebUrl) : '',
       drive_folder_url: rawDriveUrl ? normalizeSafeHttpUrl(rawDriveUrl) : '',
       notes: String(values.get('notes') || '').trim(),
       monthly_hour_limit: rawLimit ? Number(rawLimit) : null,
@@ -863,6 +889,7 @@ export function bindClientes({
       convertForm.elements.tax_id_cuit.value = '';
       convertForm.elements.industry.value = '';
       convertForm.elements.monthly_hour_limit.value = '';
+      convertForm.elements.website_url.value = '';
       convertForm.elements.drive_folder_url.value = '';
       convertForm.elements.owner_id.value = currentUserId ?? '';
       convertColorPicker.setValue('');
@@ -882,6 +909,13 @@ export function bindClientes({
       return;
     }
 
+    const rawWebUrl = String(values.get('website_url') || '').trim();
+    if (rawWebUrl && !normalizeSafeHttpUrl(rawWebUrl)) {
+      error.textContent = 'Ingresá un enlace válido para el sitio web (https://...).';
+      convertForm.elements.website_url?.focus();
+      return;
+    }
+
     const rawDriveUrl = String(values.get('drive_folder_url') || '').trim();
     if (rawDriveUrl && !normalizeSafeHttpUrl(rawDriveUrl)) {
       error.textContent = 'Ingresá un enlace válido para la carpeta de Drive (https://...).';
@@ -898,6 +932,7 @@ export function bindClientes({
         tax_id_cuit: rawCuit ? formatCuit(rawCuit) : '',
         industry: String(values.get('industry') || '').trim(),
         monthly_hour_limit: rawLimit ? Number(rawLimit) : null,
+        website_url: rawWebUrl ? normalizeSafeHttpUrl(rawWebUrl) : '',
         drive_folder_url: rawDriveUrl ? normalizeSafeHttpUrl(rawDriveUrl) : '',
         owner_id: String(values.get('owner_id') || '').trim() || null,
         color_hex: convertColorPicker.getValue(),

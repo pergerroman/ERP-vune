@@ -71,7 +71,7 @@ function filterTickets(tickets, filters = {}) {
 }
 
 function renderTicketDialog() {
-  const defaultRoute = typeof window !== 'undefined' && window.location?.hash && window.location.hash !== '#tiquetera'
+  const defaultRoute = typeof window !== 'undefined' && window.location?.hash && !['#ticketera', '#tiquetera'].includes(window.location.hash)
     ? window.location.hash
     : '';
   return `
@@ -79,7 +79,7 @@ function renderTicketDialog() {
       <form id="new-ticket-form" class="space-y-4 p-5 sm:p-7">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <p class="text-[11px] uppercase tracking-[0.12em] muted">Tiquetera interna</p>
+            <p class="text-[11px] uppercase tracking-[0.12em] muted">Ticketera interna</p>
             <h2 id="new-ticket-title" class="page-title mt-0.5 text-[28px] leading-tight">Nuevo ticket</h2>
           </div>
           <button type="button" class="ticket-dialog-close grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-[var(--surface-hover)]" aria-label="Cerrar diálogo">×</button>
@@ -115,7 +115,27 @@ function renderTicketDialog() {
   `;
 }
 
-function renderTicketCard(ticket, { users, currentUser }) {
+function renderCommentItem(comment, { users, currentUser, timeFormat }) {
+  const author = resolveAuthor({ creator: comment.author, created_by: comment.created_by }, users);
+  const canDelete = Boolean(currentUser && (comment.created_by === currentUser.id || currentUser.role === 'admin'));
+  return `<li class="flex items-start gap-2.5 rounded-xl border border-[var(--border-default)] bg-white p-3" data-comment-id="${safe(comment.id)}">
+    <span class="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full border border-[var(--border-default)] bg-[var(--bg-sidebar)] text-[10px] font-semibold" title="${safe(author.name)}">
+      ${author.avatarUrl ? `<img src="${safe(author.avatarUrl)}" alt="${safe(author.name)}" class="h-full w-full object-cover" />` : safe(author.initials)}
+    </span>
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <strong class="text-[12px] font-semibold">${safe(author.name)}</strong>
+          <time class="tabular-nums text-[10px] muted">${safe(formatDateTime(comment.created_at, timeFormat))}</time>
+        </div>
+        ${canDelete ? `<button type="button" class="ticket-comment-delete text-[11px] text-[var(--status-danger-fg)] hover:underline" data-comment-id="${safe(comment.id)}" data-ticket-id="${safe(comment.ticket_id)}">Eliminar</button>` : ''}
+      </div>
+      <p class="mt-1 text-[13px] leading-relaxed whitespace-pre-line break-words">${safe(comment.body)}</p>
+    </div>
+  </li>`;
+}
+
+function renderTicketCard(ticket, { users, currentUser, openThreadId = null }) {
   const category = CATEGORY_META[ticket.category] || CATEGORY_META.bug;
   const status = STATUS_META[ticket.status] || STATUS_META.open;
   const priority = PRIORITY_META[ticket.priority] || PRIORITY_META.medium;
@@ -124,6 +144,8 @@ function renderTicketCard(ticket, { users, currentUser }) {
   const canDelete = Boolean(currentUser && (ticket.created_by === currentUser.id || currentUser.role === 'admin'));
   const timeFormat = currentUser?.time_format === '12h' ? '12h' : '24h';
   const code = ticket.ticket_code || 'TIQ-0000';
+  const comments = Array.isArray(ticket.comments) ? ticket.comments : [];
+  const isThreadOpen = openThreadId === ticket.id;
 
   return `
     <article class="ticket-card panel !p-4 sm:!p-5 space-y-3" data-ticket-id="${safe(ticket.id)}">
@@ -163,10 +185,31 @@ function renderTicketCard(ticket, { users, currentUser }) {
           <input class="ticket-notes-input form-control mt-1 block w-full !min-h-9 !py-1.5 text-[12px]" type="text" maxlength="500" data-ticket-id="${safe(ticket.id)}" value="${safe(ticket.review_notes || '')}" placeholder="Agregar nota o resolución…" aria-label="Notas de revisión para ${safe(code)}" />
         </label>
         <div class="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" class="ticket-thread-toggle inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]" data-ticket-id="${safe(ticket.id)}" aria-expanded="${isThreadOpen}">
+            <span aria-hidden="true" class="material-symbols-outlined !text-[15px]">forum</span>
+            <span>Conversación (${comments.length})</span>
+          </button>
           <button type="button" class="ticket-save-btn rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[12px] font-medium text-[var(--action-primary-fg)] hover:opacity-90" data-ticket-id="${safe(ticket.id)}">Guardar</button>
           ${canDelete ? `<button type="button" class="ticket-delete-trigger rounded-full border border-[var(--border-default)] px-3 py-2 text-[12px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]" data-ticket-id="${safe(ticket.id)}" aria-label="Eliminar ${safe(code)}">Eliminar</button>` : ''}
         </div>
       </div>
+
+      <section class="ticket-thread ${isThreadOpen ? '' : 'hidden'} space-y-3 rounded-2xl border border-[var(--border-default)] bg-[var(--vune-warm-white)] p-4" data-ticket-thread="${safe(ticket.id)}" aria-label="Conversación interna de ${safe(code)}">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-[12px] font-semibold uppercase tracking-wide muted">Conversación interna (${comments.length})</h3>
+        </div>
+        ${comments.length
+          ? `<ul class="space-y-2">${comments.map((comment) => renderCommentItem(comment, { users, currentUser, timeFormat })).join('')}</ul>`
+          : '<p class="text-[12px] muted">Todavía no hay comentarios en este ticket. Iniciá la conversación abajo.</p>'}
+        <form class="ticket-comment-form space-y-2" data-ticket-id="${safe(ticket.id)}">
+          <label class="sr-only" for="ticket-comment-input-${safe(ticket.id)}">Escribir comentario en ${safe(code)}</label>
+          <textarea id="ticket-comment-input-${safe(ticket.id)}" name="body" rows="2" maxlength="2000" required class="form-control block w-full bg-white text-[13px]" placeholder="Escribí un comentario o respuesta para el equipo…"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <span class="ticket-comment-error text-[11px] text-[var(--status-danger-fg)]" role="alert"></span>
+            <button type="submit" class="rounded-full bg-[var(--action-primary-bg)] px-4 py-1.5 text-[12px] font-medium text-[var(--action-primary-fg)] hover:opacity-90">Comentar</button>
+          </div>
+        </form>
+      </section>
 
       ${canDelete ? `
         <div class="ticket-delete-confirm hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--status-danger-fg)]/25 bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-[12px]" data-ticket-id="${safe(ticket.id)}" role="alert">
@@ -191,6 +234,7 @@ export function renderTiquetera({
   users = [],
   currentUser = null,
   filters = { category: 'all', status: 'all' },
+  openThreadId = null,
 } = {}) {
   const activeCategory = filters?.category || 'all';
   const activeStatus = filters?.status || 'all';
@@ -207,8 +251,8 @@ export function renderTiquetera({
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="mb-1 text-[11px] uppercase tracking-[0.12em] muted">Equipo · Feedback interno</p>
-          <h1 class="page-title text-[32px] sm:text-[36px] leading-tight">Tiquetera interna</h1>
-          <p class="mt-1 text-[13px] muted">Registro de errores, ideas, sugerencias y omisiones del ERP.</p>
+          <h1 class="page-title text-[32px] sm:text-[36px] leading-tight">Ticketera interna</h1>
+          <p class="mt-1 text-[13px] muted">Registro y conversación interna sobre errores, ideas, sugerencias y omisiones del ERP.</p>
         </div>
         <button id="open-new-ticket-modal" type="button" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2.5 text-[13px] font-medium text-[var(--action-primary-fg)] hover:opacity-90">+ Nuevo ticket</button>
       </header>
@@ -228,7 +272,7 @@ export function renderTiquetera({
         </article>
       </section>
 
-      <section class="panel !p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between" aria-label="Filtros de tiquetera">
+      <section class="panel !p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between" aria-label="Filtros de ticketera">
         <div id="ticket-category-filters" role="group" aria-label="Filtrar por categoría" class="flex flex-wrap items-center gap-2">
           <button type="button" data-category="all" aria-pressed="${activeCategory === 'all'}" class="ticket-cat-pill rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${activeCategory === 'all' ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]' : 'border border-[var(--border-default)] bg-[var(--bg-sidebar)] muted hover:bg-[var(--surface-hover)]'}">Todos</button>
           ${Object.entries(CATEGORY_META).map(([key, meta]) => `
@@ -248,7 +292,7 @@ export function renderTiquetera({
 
       <section aria-label="Listado de tickets" class="space-y-3">
         ${filteredTickets.length
-          ? filteredTickets.map((ticket) => renderTicketCard(ticket, { users, currentUser })).join('')
+          ? filteredTickets.map((ticket) => renderTicketCard(ticket, { users, currentUser, openThreadId })).join('')
           : `<div class="panel py-12 text-center space-y-3">
               <span aria-hidden="true" class="material-symbols-outlined text-[32px] muted">confirmation_number</span>
               <p class="text-[13px] muted">${escapeHtml(emptyMessage)}</p>
@@ -266,6 +310,9 @@ export function bindTiquetera({
   onCreate = async () => {},
   onUpdate = async () => {},
   onDelete = async () => {},
+  onAddComment = async () => {},
+  onDeleteComment = async () => {},
+  onToggleThread = () => {},
   onFilterChange = () => {},
 } = {}) {
   const dialog = document.querySelector('#new-ticket-dialog');
@@ -394,6 +441,58 @@ export function bindTiquetera({
       if (confirmBox) {
         confirmBox.classList.add('hidden');
         confirmBox.classList.remove('flex');
+      }
+    });
+  });
+
+  document.querySelectorAll('.ticket-thread-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ticketId = btn.dataset.ticketId;
+      const thread = document.querySelector(`[data-ticket-thread="${CSS.escape(ticketId)}"]`);
+      if (!thread) return;
+      const willOpen = thread.classList.contains('hidden');
+      thread.classList.toggle('hidden', !willOpen);
+      btn.setAttribute('aria-expanded', String(willOpen));
+      onToggleThread(willOpen ? ticketId : null);
+      if (willOpen) thread.querySelector('textarea[name="body"]')?.focus();
+    });
+  });
+
+  document.querySelectorAll('.ticket-comment-form').forEach((commentForm) => {
+    commentForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const ticketId = commentForm.dataset.ticketId;
+      const textarea = commentForm.querySelector('textarea[name="body"]');
+      const errEl = commentForm.querySelector('.ticket-comment-error');
+      const submitBtn = commentForm.querySelector('[type="submit"]');
+      const body = String(textarea?.value || '').trim();
+      if (errEl) errEl.textContent = '';
+      if (!body) {
+        if (errEl) errEl.textContent = 'Escribí un comentario antes de enviarlo.';
+        textarea?.focus();
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await onAddComment(ticketId, body);
+      } catch (error) {
+        if (errEl) errEl.textContent = localizeError(error, 'No se pudo publicar el comentario.');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll('.ticket-comment-delete').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const commentId = btn.dataset.commentId;
+      const ticketId = btn.dataset.ticketId;
+      btn.disabled = true;
+      try {
+        await onDeleteComment(commentId, ticketId);
+      } catch (error) {
+        showListError(localizeError(error, 'No se pudo eliminar el comentario.'));
+        btn.disabled = false;
       }
     });
   });

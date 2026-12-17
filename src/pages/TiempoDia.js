@@ -55,6 +55,26 @@ function weekRangeLabel(selectedDate) {
   return `${fmt.format(start)} – ${fmt.format(end)}`;
 }
 
+function monthRangeLabel(selectedDate) {
+  const d = new Date(`${selectedDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return selectedDate;
+  const label = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(d);
+  return `${label[0].toUpperCase()}${label.slice(1)}`;
+}
+
+function shiftDateByMonth(selectedDate, deltaMonths) {
+  const d = new Date(`${selectedDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return localDateKey(new Date());
+  const targetMonth = new Date(d.getFullYear(), d.getMonth() + deltaMonths, 1, 12, 0, 0);
+  const maxDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+  targetMonth.setDate(Math.min(d.getDate(), maxDay));
+  return localDateKey(targetMonth);
+}
+
+function normalizeViewMode(mode) {
+  return ['day', 'week', 'month', 'tasks'].includes(mode) ? mode : 'day';
+}
+
 function resolveSources({ projects = [], tasks = [], timeEntries = [] } = {}) {
   return {
     projectsList: projects.length ? projects : runtimeProjects,
@@ -123,6 +143,32 @@ function getWeekEntries({ selectedDate, selectedClient, timer, projectsList, ent
     }
   }
   return { weekStart, entries };
+}
+
+function getMonthEntries({ selectedDate, selectedClient, timer, projectsList, entriesList }) {
+  const ref = new Date(`${selectedDate}T12:00:00`);
+  const year = ref.getFullYear();
+  const month = ref.getMonth();
+  const monthStart = new Date(year, month, 1, 0, 0, 0, 0);
+  const monthEnd = new Date(year, month + 1, 1, 0, 0, 0, 0);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const activeId = timer?.isRunning?.() ? timer.getActiveEntry()?.id : null;
+
+  const entries = entriesList.filter((entry) => {
+    if (entry.id === activeId || !entry.started_at) return false;
+    const started = new Date(entry.started_at);
+    const sameClient = selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient;
+    return started >= monthStart && started < monthEnd && sameClient;
+  });
+  const active = timer?.isRunning?.() ? timer.getActiveEntry() : null;
+  if (active?.started_at) {
+    const started = new Date(active.started_at);
+    const sameClient = selectedClient === 'all' || getClient(active.project_id, projectsList)?.id === selectedClient;
+    if (started >= monthStart && started < monthEnd && sameClient) {
+      entries.unshift({ ...active, status: 'running', duration_seconds: timer.getElapsed() });
+    }
+  }
+  return { year, month, daysInMonth, entries };
 }
 
 function getStats({ selectedDate, selectedClient, timer, exchangeRate = null, projectsList = runtimeProjects, entriesList = runtimeTimeEntries }) {
@@ -406,6 +452,268 @@ function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList
   </section>`;
 }
 
+function renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList }) {
+  const { year, month, daysInMonth, entries } = getMonthEntries({ selectedDate, selectedClient, timer, projectsList, entriesList });
+  const todayIso = localDateKey(new Date());
+  const days = Array.from({ length: daysInMonth }, (_, i) => {
+    const d = new Date(year, month, i + 1, 12, 0, 0);
+    const iso = localDateKey(d);
+    const shortDay = new Intl.DateTimeFormat('es-AR', { weekday: 'short' }).format(d).replace('.', '');
+    return {
+      iso,
+      label: `${shortDay[0].toUpperCase()}${shortDay.slice(1)} ${i + 1}`,
+      isSelected: iso === selectedDate,
+      isToday: iso === todayIso,
+      isWeekend: d.getDay() === 0 || d.getDay() === 6,
+    };
+  });
+
+  const groups = new Map();
+  let billableTotal = 0;
+  let nonBillableTotal = 0;
+  const dailyTotals = Object.fromEntries(days.map((d) => [d.iso, 0]));
+
+  for (const entry of entries) {
+    const task = entry.task_id ? tasksList.find((t) => t.id === entry.task_id && !t._legacyStage) : null;
+    const project = getProject(entry.project_id, projectsList);
+    const client = getClient(entry.project_id, projectsList);
+    const groupKey = `${entry.project_id || 'none'}::${entry.task_id || entry.description || 'sin-tarea'}::${entry.is_billable ? '1' : '0'}`;
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        project,
+        projectId: entry.project_id || '',
+        client,
+        task,
+        title: task?.title ?? task?.name ?? entry.description ?? 'Sin descripción',
+        tag: entry.tag || task?.tag || 'General',
+        isBillable: Boolean(entry.is_billable),
+        byDay: Object.fromEntries(days.map((d) => [d.iso, 0])),
+        total: 0,
+      });
+    }
+    const g = groups.get(groupKey);
+    const iso = localDateKey(entry.started_at);
+    const secs = getDuration(entry);
+    if (iso in g.byDay) {
+      g.byDay[iso] += secs;
+      dailyTotals[iso] += secs;
+    }
+    g.total += secs;
+    if (entry.is_billable) billableTotal += secs;
+    else nonBillableTotal += secs;
+  }
+
+  const grandTotal = billableTotal + nonBillableTotal;
+  const activeProjects = projectsList.filter((p) => !p.deleted_at);
+
+  const rowsMarkup = groups.size
+    ? [...groups.values()].map((g) => {
+      const dotColor = g.task?.color_hex || g.project?.color_hex || '#979E6C';
+      return `<tr class="month-ts-row border-t border-[var(--border-default)] hover:bg-[var(--surface-subtle)]" data-project-id="${escapeHtml(g.projectId)}">
+        <td class="sticky left-0 z-10 min-w-[260px] border-r border-[var(--border-default)] bg-white px-4 py-3">
+          <div class="min-w-0">
+            ${g.task
+              ? `<button type="button" class="tiempo-open-task block truncate text-left text-[13px] font-medium hover:text-[#0e6b7c] hover:underline" data-task-id="${escapeHtml(g.task.id)}">${escapeHtml(g.title)}</button>`
+              : `<span class="block truncate text-[13px] font-medium">${escapeHtml(g.title)}</span>`}
+            <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] muted">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/10" style="background-color:${escapeHtml(dotColor)}" aria-hidden="true"></span>
+              <span class="truncate font-medium text-[var(--text-primary)]">${escapeHtml(g.project?.title ?? g.project?.name ?? 'Sin proyecto')}</span>
+              ${g.client?.abbreviation ? `<span>· ${escapeHtml(g.client.abbreviation)}</span>` : ''}
+              <span class="${g.isBillable ? 'status-ok' : 'status-warn'} rounded-full px-1.5 py-0.5 text-[10px] font-semibold" title="${g.isBillable ? 'Facturable' : 'No facturable'}">${g.isBillable ? '$' : '—'}</span>
+              <span class="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px]">${escapeHtml(g.tag)}</span>
+            </div>
+          </div>
+        </td>
+        ${days.map((d) => {
+          const secs = g.byDay[d.iso];
+          return `<td class="tabular-nums px-2.5 py-3 text-center text-[12px] ${d.isSelected ? 'bg-[rgba(50,200,225,0.10)] font-medium' : d.isWeekend ? 'bg-[var(--vune-warm-white)]' : ''} ${secs ? '' : 'muted'}">${secs ? formatDurationHM(secs) : '—'}</td>`;
+        }).join('')}
+        <td class="sticky right-0 z-10 border-l border-[var(--border-default)] bg-white px-4 py-3 text-right tabular-nums text-[13px] font-semibold">${formatDurationHM(g.total)}</td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="${days.length + 2}" class="px-6 py-12 text-center text-[13px] muted">Todavía no hay horas registradas en ${escapeHtml(monthRangeLabel(selectedDate))} para el filtro seleccionado.</td></tr>`;
+
+  return `<section class="panel overflow-hidden !p-0" aria-label="Hoja de horas mensual">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <div>
+        <h2 class="text-[16px] font-semibold">Mis hojas de horas · ${escapeHtml(monthRangeLabel(selectedDate))}</h2>
+        <p class="mt-0.5 text-[11px] muted">Grilla mensual por elemento de trabajo (desplazá horizontalmente para ver todos los días)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-[12px]">
+        <select id="month-project-filter" class="form-control !min-h-[34px] !py-1 text-[12px]" aria-label="Filtrar hoja mensual por proyecto">
+          <option value="all">Proyecto: Todos</option>
+          ${activeProjects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title ?? p.name)}</option>`).join('')}
+        </select>
+        <span class="tabular-nums rounded-full bg-[var(--surface-subtle)] px-3 py-1">Facturable: <strong>${formatDurationHM(billableTotal)} hs</strong></span>
+        <span class="tabular-nums rounded-full bg-[var(--surface-subtle)] px-3 py-1">No facturable: <strong>${formatDurationHM(nonBillableTotal)} hs</strong></span>
+      </div>
+    </div>
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de hoja de horas mensual">
+      <table class="w-max min-w-full border-collapse text-left">
+        <thead class="bg-[var(--table-head)]">
+          <tr class="text-[10px] font-semibold uppercase tracking-wide muted">
+            <th scope="col" class="sticky left-0 z-20 min-w-[260px] border-r border-[var(--border-default)] bg-[var(--table-head)] px-4 py-3">Elementos de trabajo</th>
+            ${days.map((d) => `<th scope="col" class="min-w-[66px] px-2.5 py-2.5 text-center ${d.isSelected ? 'bg-[rgba(50,200,225,0.16)] text-[var(--text-primary)]' : ''}">${escapeHtml(d.label)}${d.isToday ? ' ·' : ''}</th>`).join('')}
+            <th scope="col" class="sticky right-0 z-20 min-w-[84px] border-l border-[var(--border-default)] bg-[var(--table-head)] px-4 py-3 text-right">Total</th>
+          </tr>
+          <tr class="border-t border-[var(--border-default)] bg-[var(--vune-warm-white)] text-[11px] font-semibold">
+            <td class="sticky left-0 z-20 border-r border-[var(--border-default)] bg-[var(--vune-warm-white)] px-4 py-2 muted">Totales diarios</td>
+            ${days.map((d) => `<td class="tabular-nums px-2.5 py-2 text-center ${d.isSelected ? 'bg-[rgba(50,200,225,0.14)]' : ''}">${formatDurationHM(dailyTotals[d.iso])}</td>`).join('')}
+            <td class="sticky right-0 z-20 border-l border-[var(--border-default)] bg-[var(--vune-warm-white)] px-4 py-2 text-right tabular-nums">${formatDurationHM(grandTotal)}</td>
+          </tr>
+        </thead>
+        <tbody>${rowsMarkup}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+const TASK_STATUS_META = {
+  todo: ['Por hacer', 'status-warn'],
+  in_progress: ['En progreso', 'status-info'],
+  review: ['En revisión', 'status-warn'],
+  blocked: ['Bloqueada', 'status-danger'],
+  done: ['Completada', 'status-ok'],
+};
+
+function renderAllTasksView({ selectedClient, projectsList, tasksList }) {
+  const activeProjects = projectsList.filter((p) => !p.deleted_at);
+  const activeProjectIds = new Set(activeProjects.map((p) => p.id));
+
+  const visibleTasks = tasksList
+    .filter((t) => {
+      if (t._legacyStage) return false;
+      if (t.project_id && !activeProjectIds.has(t.project_id)) return false;
+      if (selectedClient !== 'all') {
+        const clientId = t.clientId ?? getClient(t.project_id, projectsList)?.id;
+        if (clientId !== selectedClient) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const aDone = a.status === 'done' || a.done ? 1 : 0;
+      const bDone = b.status === 'done' || b.done ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      if (a.due_date && b.due_date && a.due_date !== b.due_date) return a.due_date.localeCompare(b.due_date);
+      return String(a.title ?? a.name ?? '').localeCompare(String(b.title ?? b.name ?? ''));
+    });
+
+  const openCount = visibleTasks.filter((t) => t.status !== 'done' && !t.done).length;
+  const doneCount = visibleTasks.length - openCount;
+
+  const rowsMarkup = visibleTasks.length
+    ? visibleTasks.map((task) => {
+      const project = getProject(task.project_id, projectsList);
+      const client = getClient(task.project_id, projectsList);
+      const assignee = task.assignee_id ? runtimeUsers.find((u) => u.id === task.assignee_id) : null;
+      const [statusLabel, statusClass] = TASK_STATUS_META[task.status] ?? ['Por hacer', 'status-warn'];
+      const dotColor = task.color_hex || project?.color_hex || null;
+      const title = task.title ?? task.name ?? 'Tarea sin título';
+      const datesText = task.start_date || task.due_date
+        ? `${task.start_date || '—'} → ${task.due_date || '—'}`
+        : 'Sin fecha';
+      const searchBlob = [
+        title,
+        task.task_code,
+        task.tag,
+        project?.title ?? project?.name,
+        client?.name,
+        client?.abbreviation,
+        assignee?.name,
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+
+      return `<tr class="all-task-row border-t border-[var(--border-default)] hover:bg-[var(--surface-subtle)]"
+        data-task-row
+        data-search="${escapeHtml(searchBlob)}"
+        data-project-id="${escapeHtml(task.project_id || '')}"
+        data-status="${escapeHtml(task.status || 'todo')}"
+        data-assignee-id="${escapeHtml(task.assignee_id || '')}">
+        <td class="px-4 py-3.5">
+          <div class="flex min-w-56 items-start gap-2.5">
+            ${dotColor ? `<span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border border-black/10" style="background-color:${escapeHtml(dotColor)}" aria-hidden="true"></span>` : ''}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${task.is_stage ? '<span class="rounded-full bg-[var(--vune-ink)] px-2 py-0.5 text-[10px] font-medium text-[var(--vune-cream)]">Etapa</span>' : ''}
+                ${task.parent_task_id ? '<span class="text-[11px] muted" aria-hidden="true">↳</span>' : ''}
+                <button type="button" class="tiempo-open-task text-left text-[13px] font-medium hover:text-[#0e6b7c] hover:underline" data-task-id="${escapeHtml(task.id)}">${escapeHtml(title)}</button>
+                <span class="${task.is_billable ? 'status-ok' : 'status-warn'} rounded-full px-1.5 py-0.5 text-[10px] font-semibold" title="${task.is_billable ? 'Facturable' : 'No facturable'}">${task.is_billable ? '$' : '—'}</span>
+              </div>
+              <small class="block tabular-nums text-[10px] muted">${escapeHtml(task.task_code || 'TAR-—')} · ${escapeHtml(task.tag || 'General')}</small>
+            </div>
+          </div>
+        </td>
+        <td class="px-4 py-3.5 text-[12px]">
+          <span class="block whitespace-nowrap">${escapeHtml(project?.title ?? project?.name ?? 'Sin proyecto')}</span>
+          <small class="text-[10px] muted">${escapeHtml(client?.abbreviation ?? '—')}</small>
+        </td>
+        <td class="px-4 py-3.5"><span class="${statusClass} inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium">${statusLabel}</span></td>
+        <td class="px-4 py-3.5 text-[12px]">
+          ${assignee
+            ? `<span class="inline-flex items-center gap-2 whitespace-nowrap"><span class="grid h-6 w-6 place-items-center rounded-full bg-[var(--vune-ink)] text-[9px] font-semibold text-[var(--vune-cream)]">${escapeHtml(assignee.initials || 'US')}</span>${escapeHtml(assignee.name)}</span>`
+            : '<span class="muted">Sin asignar</span>'}
+        </td>
+        <td class="px-4 py-3.5 tabular-nums text-[11px] muted whitespace-nowrap">${escapeHtml(datesText)}</td>
+        <td class="px-4 py-3.5 tabular-nums text-right text-[12px] font-medium whitespace-nowrap">${escapeHtml(task.elapsedLabel || '00:00')} hs</td>
+        <td class="px-4 py-3.5 text-right">
+          <div class="inline-flex items-center justify-end gap-1.5">
+            <button type="button" class="task-row-start grid h-8 w-8 place-items-center rounded-full border border-[var(--border-default)] bg-white hover:bg-[var(--surface-hover)]" data-task-id="${escapeHtml(task.id)}" title="Iniciar cronómetro en esta tarea" aria-label="Iniciar cronómetro: ${escapeHtml(title)}">▶</button>
+            <button type="button" class="tiempo-open-task grid h-8 w-8 place-items-center rounded-full border border-[var(--border-default)] bg-white hover:bg-[var(--surface-hover)]" data-task-id="${escapeHtml(task.id)}" title="Editar tarea" aria-label="Editar tarea: ${escapeHtml(title)}">${iconPencil}</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="7" class="px-6 py-12 text-center text-[13px] muted">Todavía no hay tareas cargadas en el sistema. Usá "+ Nueva tarea" para crear la primera.</td></tr>';
+
+  return `<section class="panel overflow-hidden !p-0" aria-label="Todas las tareas sin filtro de fecha">
+    <div class="space-y-3 px-5 py-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[16px] font-semibold">Todas las tareas</h2>
+          <p class="mt-0.5 text-[11px] muted">Vista completa sin filtro de fecha · <span class="tabular-nums">${openCount} abiertas</span> · <span class="tabular-nums">${doneCount} completadas</span></p>
+        </div>
+        <button id="tasks-all-new" type="button" class="rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[12px] font-medium text-[var(--action-primary-fg)] hover:opacity-85">+ Nueva tarea</button>
+      </div>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <input id="tasks-all-search" type="search" class="form-control !min-h-[36px] text-[12px]" placeholder="Buscar tarea, código, etiqueta o proyecto…" aria-label="Buscar tareas" />
+        <select id="tasks-all-project" class="form-control !min-h-[36px] !py-1 text-[12px]" aria-label="Filtrar tareas por proyecto">
+          <option value="all">Proyecto: Todos</option>
+          ${activeProjects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title ?? p.name)}</option>`).join('')}
+        </select>
+        <select id="tasks-all-status" class="form-control !min-h-[36px] !py-1 text-[12px]" aria-label="Filtrar tareas por estado">
+          <option value="all">Estado: Todas</option>
+          <option value="open">Solo abiertas</option>
+          <option value="todo">Por hacer</option>
+          <option value="in_progress">En progreso</option>
+          <option value="review">En revisión</option>
+          <option value="blocked">Bloqueadas</option>
+          <option value="done">Completadas</option>
+        </select>
+        <select id="tasks-all-assignee" class="form-control !min-h-[36px] !py-1 text-[12px]" aria-label="Filtrar tareas por responsable">
+          <option value="all">Responsable: Todos</option>
+          <option value="unassigned">Sin asignar</option>
+          ${runtimeUsers.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[920px] border-collapse text-left">
+        <thead class="bg-[var(--table-head)]">
+          <tr class="text-[10px] font-semibold uppercase tracking-wide muted">
+            <th scope="col" class="px-4 py-3">Tarea</th>
+            <th scope="col" class="px-4 py-3">Proyecto</th>
+            <th scope="col" class="px-4 py-3">Estado</th>
+            <th scope="col" class="px-4 py-3">Responsable</th>
+            <th scope="col" class="px-4 py-3">Fechas</th>
+            <th scope="col" class="px-4 py-3 text-right">Horas</th>
+            <th scope="col" class="px-4 py-3 text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="all-tasks-tbody">${rowsMarkup}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
 function renderModal(selectedDate, projectsList, tasksList) {
   return `<dialog id="manual-time-dialog" closedby="any" aria-labelledby="manual-dialog-title" class="manual-dialog w-[min(560px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)] shadow-xl">
     <form id="manual-time-form" class="space-y-4 p-6">
@@ -451,22 +759,40 @@ export function renderTiempoDia({
   const sources = resolveSources({ projects, tasks, timeEntries });
   lastRenderedSources = sources;
   const { projectsList, tasksList, entriesList } = sources;
-  const normalizedView = viewMode === 'week' ? 'week' : 'day';
+  const normalizedView = normalizeViewMode(viewMode);
   const normalizedFormat = timeFormat === '12h' ? '12h' : '24h';
   const stats = getStats({ selectedDate, selectedClient, timer, exchangeRate, projectsList, entriesList });
   const dayEntries = getCurrentDayEntries({ selectedDate, selectedClient, timer, projectsList, entriesList });
+  const activeProjectIds = new Set(projectsList.filter((p) => !p.deleted_at).map((p) => p.id));
+  const openTasksTotal = tasksList.filter((t) => !t._legacyStage && (!t.project_id || activeProjectIds.has(t.project_id)) && t.status !== 'done' && !t.done).length;
+  const currentPeriodLabel = normalizedView === 'month'
+    ? monthRangeLabel(selectedDate)
+    : normalizedView === 'week'
+      ? weekRangeLabel(selectedDate)
+      : dateLabel(selectedDate);
+  const prevLabel = normalizedView === 'month' ? 'Mes anterior' : normalizedView === 'week' ? 'Semana anterior' : 'Día anterior';
+  const nextLabel = normalizedView === 'month' ? 'Mes siguiente' : normalizedView === 'week' ? 'Semana siguiente' : 'Día siguiente';
 
   return `<div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="page-title text-[36px] leading-tight">Tiempo del día</h1>
-      <div class="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Modo de visualización de tiempo" class="inline-flex rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] p-1">
-          <button id="tiempo-tab-day" role="tab" type="button" data-view-mode="day" aria-selected="${normalizedView === 'day'}" class="tiempo-view-tab rounded-full px-3.5 py-1.5 text-[12px] font-medium ${normalizedView === 'day' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Día</button>
-          <button id="tiempo-tab-week" role="tab" type="button" data-view-mode="week" aria-selected="${normalizedView === 'week'}" class="tiempo-view-tab rounded-full px-3.5 py-1.5 text-[12px] font-medium ${normalizedView === 'week' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Semana (Hoja de horas)</button>
+      <h1 class="page-title text-[36px] leading-tight">Tiempo y tareas</h1>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div role="tablist" aria-label="Modo de visualización de tiempo y tareas" class="inline-flex flex-wrap rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] p-1">
+          <button id="tiempo-tab-day" role="tab" type="button" data-view-mode="day" aria-selected="${normalizedView === 'day'}" class="tiempo-view-tab rounded-full px-3 py-1.5 text-[12px] font-medium ${normalizedView === 'day' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Día</button>
+          <button id="tiempo-tab-week" role="tab" type="button" data-view-mode="week" aria-selected="${normalizedView === 'week'}" class="tiempo-view-tab rounded-full px-3 py-1.5 text-[12px] font-medium ${normalizedView === 'week' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Semana</button>
+          <button id="tiempo-tab-month" role="tab" type="button" data-view-mode="month" aria-selected="${normalizedView === 'month'}" class="tiempo-view-tab rounded-full px-3 py-1.5 text-[12px] font-medium ${normalizedView === 'month' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Mes</button>
+          <button id="tiempo-tab-tasks" role="tab" type="button" data-view-mode="tasks" aria-selected="${normalizedView === 'tasks'}" class="tiempo-view-tab rounded-full px-3 py-1.5 text-[12px] font-medium ${normalizedView === 'tasks' ? 'bg-white text-[var(--text-primary)] shadow-xs' : 'muted'}">Tareas (${openTasksTotal})</button>
         </div>
-        <div class="flex h-10 items-center gap-2 rounded-full border border-[var(--border-default)] bg-white px-2">
-          <button id="date-previous" class="date-step grid h-7 w-7 place-items-center rounded-full" type="button" aria-label="${normalizedView === 'week' ? 'Semana anterior' : 'Día anterior'}">‹</button>
-          <button id="date-today" class="rounded-full px-2 text-[12px] font-medium" type="button">${normalizedView === 'week' ? escapeHtml(weekRangeLabel(selectedDate)) : escapeHtml(dateLabel(selectedDate))}</button>
-          <button id="date-next" class="date-step grid h-7 w-7 place-items-center rounded-full" type="button" aria-label="${normalizedView === 'week' ? 'Semana siguiente' : 'Día siguiente'}">›</button>
+        <div id="tiempo-date-controls" class="flex h-10 items-center gap-1 rounded-full border border-[var(--border-default)] bg-white px-2 ${normalizedView === 'tasks' ? 'hidden' : ''}">
+          <button id="date-previous" class="date-step grid h-7 w-7 place-items-center rounded-full hover:bg-[var(--surface-hover)]" type="button" aria-label="${prevLabel}">‹</button>
+          <div class="relative flex items-center">
+            <button id="date-picker-trigger" class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]" type="button" title="Elegir fecha específica en calendario" aria-label="Elegir fecha específica">
+              <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">calendar_month</span>
+              <span>${escapeHtml(currentPeriodLabel)}</span>
+            </button>
+            <input id="date-picker-input" type="date" value="${escapeHtml(selectedDate)}" aria-label="Seleccionar fecha específica" class="pointer-events-none absolute inset-0 h-full w-full opacity-0" tabindex="-1" />
+          </div>
+          <button id="date-next" class="date-step grid h-7 w-7 place-items-center rounded-full hover:bg-[var(--surface-hover)]" type="button" aria-label="${nextLabel}">›</button>
+          <button id="date-today" class="ml-0.5 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--surface-hover)]" type="button" title="Volver a hoy">Hoy</button>
         </div>
         <button id="open-manual-time" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2.5 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Carga manual</button>
       </div>
@@ -478,6 +804,12 @@ export function renderTiempoDia({
     </div>
     <div id="tiempo-view-week" class="${normalizedView === 'week' ? '' : 'hidden'}">
       ${renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList })}
+    </div>
+    <div id="tiempo-view-month" class="${normalizedView === 'month' ? '' : 'hidden'}">
+      ${renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList })}
+    </div>
+    <div id="tiempo-view-tasks" class="${normalizedView === 'tasks' ? '' : 'hidden'}">
+      ${renderAllTasksView({ selectedClient, projectsList, tasksList })}
     </div>
     ${renderModal(selectedDate, projectsList, tasksList)}`;
 }
@@ -624,11 +956,13 @@ export function bindTiempoDia({
   onViewModeChange = () => {},
   onRefresh = () => {},
   onDateChange = () => {},
+  onDateSelect = () => {},
   onQuickStart = async () => {},
   onManualSave = async () => ({}),
   onEntryUpdate = async () => ({}),
   onEntryDelete = async () => {},
   onOpenTask = () => {},
+  onNewTask = () => {},
 } = {}) {
   const projectsList = lastRenderedSources?.projectsList?.length ? lastRenderedSources.projectsList : runtimeProjects;
   const tasksList = lastRenderedSources?.tasksList?.length ? lastRenderedSources.tasksList : runtimeTasks;
@@ -641,7 +975,7 @@ export function bindTiempoDia({
   const billableCheckbox = document.querySelector('#quick-billable');
   const suggestions = document.querySelector('#task-suggestions');
   let selectedHistory = null;
-  let currentView = viewMode === 'week' ? 'week' : 'day';
+  let currentView = normalizeViewMode(viewMode);
   let pendingDeleteId = null;
 
   const setBillableState = (next) => {
@@ -738,7 +1072,7 @@ export function bindTiempoDia({
 
   document.querySelectorAll('.tiempo-view-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
-      const nextView = tab.dataset.viewMode === 'week' ? 'week' : 'day';
+      const nextView = normalizeViewMode(tab.dataset.viewMode);
       if (nextView === currentView) return;
       currentView = nextView;
       document.querySelectorAll('.tiempo-view-tab').forEach((btn) => {
@@ -750,13 +1084,83 @@ export function bindTiempoDia({
       });
       document.querySelector('#tiempo-view-day')?.classList.toggle('hidden', nextView !== 'day');
       document.querySelector('#tiempo-view-week')?.classList.toggle('hidden', nextView !== 'week');
+      document.querySelector('#tiempo-view-month')?.classList.toggle('hidden', nextView !== 'month');
+      document.querySelector('#tiempo-view-tasks')?.classList.toggle('hidden', nextView !== 'tasks');
+      document.querySelector('#tiempo-date-controls')?.classList.toggle('hidden', nextView === 'tasks');
       onViewModeChange(nextView);
     });
   });
 
-  document.querySelector('#date-previous')?.addEventListener('click', () => onDateChange(currentView === 'week' ? -7 : -1));
-  document.querySelector('#date-next')?.addEventListener('click', () => onDateChange(currentView === 'week' ? 7 : 1));
+  document.querySelector('#date-previous')?.addEventListener('click', () => {
+    if (currentView === 'month') onDateSelect(shiftDateByMonth(selectedDate, -1));
+    else onDateChange(currentView === 'week' ? -7 : -1);
+  });
+  document.querySelector('#date-next')?.addEventListener('click', () => {
+    if (currentView === 'month') onDateSelect(shiftDateByMonth(selectedDate, 1));
+    else onDateChange(currentView === 'week' ? 7 : 1);
+  });
   document.querySelector('#date-today')?.addEventListener('click', () => onDateChange(0, true));
+
+  const datePickerInput = document.querySelector('#date-picker-input');
+  document.querySelector('#date-picker-trigger')?.addEventListener('click', () => {
+    if (!datePickerInput) return;
+    if (typeof datePickerInput.showPicker === 'function') {
+      try { datePickerInput.showPicker(); return; } catch { /* fallback below */ }
+    }
+    datePickerInput.focus();
+    datePickerInput.click();
+  });
+  datePickerInput?.addEventListener('change', () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePickerInput.value)) {
+      onDateSelect(datePickerInput.value);
+    }
+  });
+
+  document.querySelector('#month-project-filter')?.addEventListener('change', (event) => {
+    const selectedProj = event.currentTarget.value;
+    document.querySelectorAll('.month-ts-row').forEach((row) => {
+      row.classList.toggle('hidden', selectedProj !== 'all' && row.dataset.projectId !== selectedProj);
+    });
+  });
+
+  const filterAllTasks = () => {
+    const query = (document.querySelector('#tasks-all-search')?.value || '').trim().toLocaleLowerCase();
+    const proj = document.querySelector('#tasks-all-project')?.value || 'all';
+    const status = document.querySelector('#tasks-all-status')?.value || 'all';
+    const assignee = document.querySelector('#tasks-all-assignee')?.value || 'all';
+    document.querySelectorAll('[data-task-row]').forEach((row) => {
+      const okSearch = !query || (row.dataset.search || '').includes(query);
+      const okProj = proj === 'all' || row.dataset.projectId === proj;
+      const okStatus = status === 'all'
+        || (status === 'open' ? row.dataset.status !== 'done' : row.dataset.status === status);
+      const okAssignee = assignee === 'all'
+        || (assignee === 'unassigned' ? !row.dataset.assigneeId : row.dataset.assigneeId === assignee);
+      row.classList.toggle('hidden', !(okSearch && okProj && okStatus && okAssignee));
+    });
+  };
+  document.querySelector('#tasks-all-search')?.addEventListener('input', filterAllTasks);
+  document.querySelector('#tasks-all-project')?.addEventListener('change', filterAllTasks);
+  document.querySelector('#tasks-all-status')?.addEventListener('change', filterAllTasks);
+  document.querySelector('#tasks-all-assignee')?.addEventListener('change', filterAllTasks);
+  document.querySelector('#tasks-all-new')?.addEventListener('click', onNewTask);
+
+  document.querySelectorAll('.task-row-start').forEach((button) => {
+    button.addEventListener('click', () => {
+      const task = tasksList.find((item) => item.id === button.dataset.taskId);
+      if (!task) return;
+      onQuickStart(
+        makeEntry({
+          description: task.title ?? task.name ?? 'Tarea',
+          projectId: task.project_id,
+          tag: task.tag || 'General',
+          isBillable: task.is_billable !== false,
+          startedAt: new Date(),
+          taskId: task.id,
+          status: 'running',
+        })
+      );
+    });
+  });
 
   document.querySelector('#open-manual-time')?.addEventListener('click', () => dialog?.showModal());
   document.querySelectorAll('.dialog-close').forEach((button) => button.addEventListener('click', () => dialog?.close()));

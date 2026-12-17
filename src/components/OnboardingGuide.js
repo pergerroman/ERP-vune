@@ -103,10 +103,10 @@ export const ONBOARDING_STEPS = [
         route: 'facturacion-reportes',
       },
       {
-        title: 'Tu perfil, Tiquetera y esta guía',
-        text: 'Tocá tu avatar en la barra lateral para entrar a Perfil (foto, color y formato horario). Usá Tiquetera para registrar errores, ideas o sugerencias, y Configuración para ordenar tu pizarra.',
+        title: 'Tu perfil, Ticketera y esta guía',
+        text: 'Tocá tu avatar en la barra lateral para entrar a Perfil (foto, color y formato horario). Usá Ticketera para registrar y conversar sobre errores, ideas o sugerencias, y Configuración para ordenar tu pizarra.',
         note: 'Para volver a esta guía: abrí Perfil o Configuración y seleccioná Ver tutorial de primeros pasos.',
-        selectors: ['.sidebar-avatar-card', '[data-route="tiquetera"]', '[data-route="perfil"]', '[data-route="configuracion"]', '#open-onboarding-perfil'],
+        selectors: ['.sidebar-avatar-card', '[data-route="ticketera"]', '[data-route="perfil"]', '[data-route="configuracion"]', '#open-onboarding-perfil'],
         route: 'perfil',
       },
     ],

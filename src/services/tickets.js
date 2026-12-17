@@ -5,7 +5,17 @@ export const TICKET_CATEGORIES = ['bug', 'idea', 'suggestion', 'omission'];
 export const TICKET_STATUSES = ['open', 'in_review', 'planned', 'resolved', 'dismissed'];
 export const TICKET_PRIORITIES = ['low', 'medium', 'high', 'critical'];
 
-const TICKET_SELECT = 'id, ticket_code, title, description, category, status, priority, route_context, review_notes, created_by, reviewed_by, reviewed_at, created_at, updated_at, creator:profiles!tickets_created_by_fkey(id, full_name, avatar_initials, avatar_url, background_color_id), reviewer:profiles!tickets_reviewed_by_fkey(id, full_name)';
+const TICKET_SELECT = 'id, ticket_code, title, description, category, status, priority, route_context, review_notes, created_by, reviewed_by, reviewed_at, created_at, updated_at, creator:profiles!tickets_created_by_fkey(id, full_name, avatar_initials, avatar_url, background_color_id), reviewer:profiles!tickets_reviewed_by_fkey(id, full_name), comments:ticket_comments(id, ticket_id, body, created_by, created_at, author:profiles!ticket_comments_created_by_fkey(id, full_name, avatar_initials, avatar_url))';
+
+const COMMENT_SELECT = 'id, ticket_id, body, created_by, created_at, author:profiles!ticket_comments_created_by_fkey(id, full_name, avatar_initials, avatar_url)';
+
+function sortTicketComments(ticket) {
+  if (!ticket) return ticket;
+  const comments = Array.isArray(ticket.comments)
+    ? [...ticket.comments].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    : [];
+  return { ...ticket, comments };
+}
 
 export async function listTickets({ status, category } = {}) {
   const supabase = requireSupabase();
@@ -17,7 +27,7 @@ export async function listTickets({ status, category } = {}) {
   if (category && category !== 'all') query = query.eq('category', category);
   const { data, error } = await query;
   if (error) throw new Error(localizeError(error));
-  return data ?? [];
+  return (data ?? []).map(sortTicketComments);
 }
 
 export async function createTicket({
@@ -94,5 +104,26 @@ export async function deleteTicket(id) {
   if (!id) throw new Error('Falta el identificador del ticket.');
   const supabase = requireSupabase();
   const { error } = await supabase.from('tickets').delete().eq('id', id);
+  if (error) throw new Error(localizeError(error));
+}
+
+export async function createTicketComment({ ticket_id, body } = {}) {
+  if (!ticket_id) throw new Error('Falta el identificador del ticket.');
+  const cleanBody = String(body ?? '').trim();
+  if (!cleanBody) throw new Error('Escribí un comentario antes de enviarlo.');
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from('ticket_comments')
+    .insert({ ticket_id, body: cleanBody })
+    .select(COMMENT_SELECT)
+    .single();
+  if (error) throw new Error(localizeError(error));
+  return data;
+}
+
+export async function deleteTicketComment(id) {
+  if (!id) throw new Error('Falta el identificador del comentario.');
+  const supabase = requireSupabase();
+  const { error } = await supabase.from('ticket_comments').delete().eq('id', id);
   if (error) throw new Error(localizeError(error));
 }

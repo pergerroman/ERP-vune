@@ -11,10 +11,11 @@ const navigation = [
   ['group', 'Clientes', 'clientes'],
   ['request_quote', 'Presupuestos', 'presupuestos'],
   ['receipt_long', 'Facturación/reportes', 'facturacion-reportes'],
-  ['confirmation_number', 'Tiquetera', 'tiquetera'],
+];
+const supportNavigation = [
+  ['confirmation_number', 'Ticketera', 'ticketera'],
 ];
 const accountNavigation = [
-  ['person', 'Perfil', 'perfil'],
   ['settings', 'Configuración', 'configuracion'],
 ];
 const icon = (name) => `<span aria-hidden="true" class="material-symbols-outlined">${name}</span>`;
@@ -58,7 +59,6 @@ export function renderShell(
     : 'all';
 
   const displayName = profile?.full_name || profile?.name || 'Equipo';
-  const roleLabel = profile?.role === 'admin' ? 'Administrador' : 'Diseño';
   const initials = profile?.avatar_initials
     || profile?.initials
     || displayName.split(/\s+/).map((part) => part[0]).filter(Boolean).join('').slice(0, 2).toUpperCase()
@@ -107,16 +107,20 @@ export function renderShell(
         </button>
         <nav aria-label="Navegación principal" class="space-y-1">${navigation.map((item) => renderNavLink(item, route)).join('')}</nav>
       </div>
-      <div class="space-y-2 border-t border-[var(--border-default)] pt-3">
-        <nav aria-label="Cuenta" class="space-y-1">${accountNavigation.map((item) => renderNavLink(item, route)).join('')}</nav>
-        <a href="#perfil" data-route="perfil" class="sidebar-avatar-card" title="Ir a tu perfil (${escapeHtml(displayName)})" aria-label="Ir a tu perfil: ${escapeHtml(displayName)}">
-          <span class="sidebar-avatar" data-user-avatar style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}">${profile?.avatar_url ? `<img src="${escapeHtml(profile.avatar_url)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</span>
-          <span class="sidebar-avatar-meta min-w-0">
-            <span class="block truncate text-[12px] font-semibold leading-tight">${escapeHtml(displayName)}</span>
-            <span class="block truncate text-[10px] muted">${escapeHtml(roleLabel)} · Perfil</span>
-          </span>
-        </a>
-        <button title="Cerrar sesión" class="sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] muted transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--status-danger-fg)]" id="sidebar-sign-out" type="button">${icon('logout')}<span class="sidebar-label whitespace-nowrap">Cerrar sesión</span></button>
+      <div class="space-y-3">
+        <nav aria-label="Soporte y mejoras" class="space-y-1">${supportNavigation.map((item) => renderNavLink(item, route)).join('')}</nav>
+        <div class="space-y-2 border-t border-[var(--border-default)] pt-3">
+          <nav aria-label="Cuenta" class="space-y-1">
+            ${accountNavigation.map((item) => renderNavLink(item, route)).join('')}
+            <a href="#perfil" data-route="perfil" class="sidebar-avatar-card ${route === 'perfil' ? 'active-nav' : ''}" ${route === 'perfil' ? 'aria-current="page"' : ''} title="${escapeHtml(displayName)}" aria-label="Perfil de ${escapeHtml(displayName)}">
+              <span class="sidebar-avatar" data-user-avatar style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}">${profile?.avatar_url ? `<img src="${escapeHtml(profile.avatar_url)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</span>
+              <span class="sidebar-avatar-meta min-w-0">
+                <span class="block truncate text-[13px] font-semibold leading-tight">${escapeHtml(displayName)}</span>
+              </span>
+            </a>
+          </nav>
+          <button title="Cerrar sesión" class="sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] muted transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--status-danger-fg)]" id="sidebar-sign-out" type="button">${icon('logout')}<span class="sidebar-label whitespace-nowrap">Cerrar sesión</span></button>
+        </div>
       </div>
     </aside>
     <main class="main-content ml-[var(--sidebar-width)] min-h-screen pt-14" id="main-content">
@@ -220,7 +224,9 @@ export function setActiveNavigation(route) {
   document.querySelectorAll('nav [data-route]').forEach((link) => {
     const active = link.dataset.route === route;
     link.classList.toggle('active-nav', active);
-    link.classList.toggle('muted', !active);
+    if (link.classList.contains('sidebar-link')) {
+      link.classList.toggle('muted', !active);
+    }
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });

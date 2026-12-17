@@ -2,7 +2,7 @@ import { requireSupabase } from '../lib/supabase.js';
 import { normalizeHex } from '../utils/colors.js';
 import { formatCuit, isValidCuit, normalizeSafeHttpUrl } from '../utils/formatters.js';
 
-const CLIENT_COLUMNS = 'id, client_code, name, abbreviation, tax_id_cuit, industry, is_active, contact_name, contact_email, contact_phone, drive_folder_url, notes, monthly_hour_limit, color_hex, owner_id, created_at';
+const CLIENT_COLUMNS = 'id, client_code, name, abbreviation, tax_id_cuit, industry, is_active, contact_name, contact_email, contact_phone, drive_folder_url, website_url, notes, monthly_hour_limit, color_hex, owner_id, created_at';
 
 function sanitizeClientFields(input, { isUpdate = false } = {}) {
   const payload = {};
@@ -47,6 +47,16 @@ function sanitizeClientFields(input, { isUpdate = false } = {}) {
       const safeUrl = normalizeSafeHttpUrl(rawUrl);
       if (!safeUrl) throw new Error('Ingresá un enlace válido para la carpeta de Drive (https://...).');
       payload.drive_folder_url = safeUrl;
+    }
+  }
+  if (!isUpdate || 'website_url' in input) {
+    const rawWeb = String(input.website_url ?? '').trim();
+    if (!rawWeb) {
+      payload.website_url = null;
+    } else {
+      const safeWeb = normalizeSafeHttpUrl(rawWeb);
+      if (!safeWeb) throw new Error('Ingresá un enlace válido para el sitio web (https://...).');
+      payload.website_url = safeWeb;
     }
   }
   if (!isUpdate || 'notes' in input) {
@@ -147,7 +157,7 @@ export async function deleteProspect(id) {
   if (error) throw error;
 }
 
-export async function convertProspectToClient(prospectId, { abbreviation, tax_id_cuit = '', industry = '', owner_id = null, color_hex = null, monthly_hour_limit = null, drive_folder_url = '' } = {}) {
+export async function convertProspectToClient(prospectId, { abbreviation, tax_id_cuit = '', industry = '', owner_id = null, color_hex = null, monthly_hour_limit = null, drive_folder_url = '', website_url = '' } = {}) {
   const supabase = requireSupabase();
   const cleanCuit = tax_id_cuit?.trim() ? formatCuit(tax_id_cuit) : null;
   if (cleanCuit && !isValidCuit(cleanCuit)) {
@@ -167,6 +177,7 @@ export async function convertProspectToClient(prospectId, { abbreviation, tax_id
   if (color_hex) extra.color_hex = color_hex;
   if (monthly_hour_limit) extra.monthly_hour_limit = monthly_hour_limit;
   if (drive_folder_url?.trim()) extra.drive_folder_url = drive_folder_url.trim();
+  if (website_url?.trim()) extra.website_url = website_url.trim();
   if (Object.keys(extra).length) {
     return updateClient(clientId, extra);
   }
