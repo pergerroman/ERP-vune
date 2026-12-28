@@ -715,7 +715,7 @@ function renderAllTasksView({ selectedClient, projectsList, tasksList }) {
 }
 
 function renderModal(selectedDate, projectsList, tasksList) {
-  return `<dialog id="manual-time-dialog" closedby="any" aria-labelledby="manual-dialog-title" class="manual-dialog w-[min(560px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)] shadow-xl">
+  return `<dialog id="manual-time-dialog" closedby="closerequest" aria-labelledby="manual-dialog-title" class="manual-dialog w-[min(560px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)] shadow-xl">
     <form id="manual-time-form" class="space-y-4 p-6">
       <div class="flex items-start justify-between gap-4"><div><h2 id="manual-dialog-title" class="text-[20px] font-semibold">Cargar bloque de tiempo</h2><p class="mt-1 text-[12px] muted">Sumá un registro manual al día seleccionado.</p></div><button type="button" class="dialog-close rounded-full p-2 muted" aria-label="Cerrar">✕</button></div>
       <div><label for="manual-description" class="mb-1 block text-[12px] font-medium">Descripción *</label><input id="manual-description" name="description" type="text" list="manual-task-history" class="form-control w-full" required /><datalist id="manual-task-history">${runtimeTaskHistory.map((task) => `<option value="${escapeHtml(task.description)}"></option>`).join('')}</datalist></div>

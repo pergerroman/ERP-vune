@@ -56,7 +56,7 @@ export function renderNewTaskModal({
     .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name ?? p.name)}</option>`)
     .join('');
 
-  return `<dialog id="new-task-dialog" closedby="any" aria-labelledby="task-dialog-title" class="manual-dialog w-[min(760px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
+  return `<dialog id="new-task-dialog" closedby="closerequest" aria-labelledby="task-dialog-title" class="manual-dialog w-[min(760px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <div class="p-5 sm:p-7 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">

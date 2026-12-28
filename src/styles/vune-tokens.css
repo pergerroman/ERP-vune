@@ -263,9 +263,10 @@
 .ticket-prio-critical { background: var(--status-danger-bg); color: var(--status-danger-fg); font-weight: 600; }
 .ticket-status-open { background: var(--status-warn-bg); color: var(--status-warn-fg); }
 .ticket-status-in_review { background: rgba(50, 200, 225, 0.16); color: #0e6b7c; }
-.ticket-status-planned { background: rgba(91, 51, 33, 0.09); color: var(--vune-brown); }
+.ticket-status-in_progress { background: rgba(30, 30, 30, 0.08); color: var(--vune-ink); }
+.ticket-status-waiting_response { background: rgba(91, 51, 33, 0.11); color: var(--vune-brown); }
 .ticket-status-resolved { background: var(--status-ok-bg); color: var(--status-ok-fg); }
-.ticket-status-dismissed { background: var(--surface-subtle); color: var(--text-secondary); }
+.ticket-status-closed { background: var(--surface-subtle); color: var(--text-secondary); }
 
 @media (max-width: 1023px) {
   :root { --sidebar-width: 76px; }

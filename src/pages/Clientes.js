@@ -158,7 +158,7 @@ function renderUserOptions(users = [], selectedId = '') {
 }
 
 function renderClientFormDialog(users = []) {
-  return `<dialog id="client-dialog" closedby="any" aria-labelledby="client-form-title" class="manual-dialog w-[min(640px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
+  return `<dialog id="client-dialog" closedby="closerequest" aria-labelledby="client-form-title" class="manual-dialog w-[min(640px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <form id="client-form" class="space-y-4 p-6 sm:p-8">
       <div class="flex items-start justify-between gap-3">
         <div>
@@ -244,7 +244,7 @@ function renderClientFormDialog(users = []) {
 }
 
 function renderProspectDialog() {
-  return `<dialog id="prospect-dialog" closedby="any" aria-labelledby="prospect-dialog-title" class="manual-dialog w-[min(560px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
+  return `<dialog id="prospect-dialog" closedby="closerequest" aria-labelledby="prospect-dialog-title" class="manual-dialog w-[min(560px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <form id="prospect-form" class="space-y-5 p-6 sm:p-8">
       <div class="flex items-start justify-between">
         <div>
@@ -270,7 +270,7 @@ function renderProspectDialog() {
 }
 
 function renderConvertDialog(users = []) {
-  return `<dialog id="convert-dialog" closedby="any" aria-labelledby="convert-dialog-title" class="manual-dialog w-[min(580px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
+  return `<dialog id="convert-dialog" closedby="closerequest" aria-labelledby="convert-dialog-title" class="manual-dialog w-[min(580px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <form id="convert-form" class="space-y-4 p-6 sm:p-8">
       <div class="flex items-start justify-between">
         <div>
@@ -622,7 +622,7 @@ export function bindClientes({
   const detailDialog = document.querySelector('#client-detail-dialog');
   const deleteDialog = document.querySelector('#client-delete-dialog');
 
-  [clientDialog, prospectDialog, convertDialog, detailDialog].forEach(attachLightDismiss);
+  [detailDialog].forEach(attachLightDismiss);
 
   const clientForm = document.querySelector('#client-form');
   const convertForm = document.querySelector('#convert-form');

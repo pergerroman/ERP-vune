@@ -48,7 +48,7 @@ function attachLightDismiss(dialog) {
 }
 
 function quoteDialog(clients, prospects) {
-  return `<dialog id="quote-dialog" closedby="any" aria-labelledby="quote-dialog-title" class="manual-dialog w-[min(760px,calc(100vw-28px))] rounded-2xl border border-[var(--border-default)] bg-white p-0">
+  return `<dialog id="quote-dialog" closedby="closerequest" aria-labelledby="quote-dialog-title" class="manual-dialog w-[min(760px,calc(100vw-28px))] rounded-2xl border border-[var(--border-default)] bg-white p-0">
     <form id="quote-form" class="space-y-5 p-6 sm:p-8">
       <div class="flex items-start justify-between gap-3">
         <div>
@@ -118,7 +118,7 @@ function quoteDialog(clients, prospects) {
 }
 
 function convertProspectDialog() {
-  return `<dialog id="quote-convert-dialog" closedby="any" aria-labelledby="quote-convert-title" class="manual-dialog w-[min(460px,calc(100vw-28px))] rounded-2xl border border-[var(--border-default)] bg-white p-0">
+  return `<dialog id="quote-convert-dialog" closedby="closerequest" aria-labelledby="quote-convert-title" class="manual-dialog w-[min(460px,calc(100vw-28px))] rounded-2xl border border-[var(--border-default)] bg-white p-0">
     <form id="quote-convert-form" class="space-y-4 p-6">
       <div class="flex items-start justify-between gap-3">
         <div>
@@ -316,8 +316,7 @@ export function bindPresupuestos({
   };
 
   addItem();
-  attachLightDismiss(dialog);
-  attachLightDismiss(convertDialog);
+  // Diálogos de edición con cierre explícito para evitar pérdida de datos al tipear
 
   bindCuitInput(form?.querySelector('[name="new_tax_id_cuit"]'));
   bindCuitInput(convertForm?.querySelector('[name="tax_id_cuit"]'));

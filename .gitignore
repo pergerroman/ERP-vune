@@ -10,6 +10,7 @@ dist/
 *.local.md
 docs/credenciales-correos.local.md
 
-# Sistema operativo y editores
+# Sistema operativo, artefactos locales y editores
 .DS_Store
 *.log
+graphify-out/

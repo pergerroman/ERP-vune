@@ -5,10 +5,10 @@ Guía operativa para coordinar el agente principal, los **14 roles especialistas
 ## Estado operativo: Hechos confirmados, Propuestas y Decisiones pendientes
 
 - **Hechos confirmados:**
-  - Existen 14 roles definidos en `.agents/agents/`, 2 reglas permanentes en `.agents/rules/` (`erp-vune-core.md` y `ponytail.md`) y 10 skills en `.agents/skills/` (5 base previas + 5 `erp-*`).
-  - `codex-bridge` opera vía MCP con `scope: "erp-vune"` e hilo principal `erp-vune-orchestration`; no hay binario `codex` CLI instalado en `$PATH`.
+  - Existen 14 roles definidos en `.agents/agents/`, 2 reglas permanentes en `.agents/rules/` (`erp-vune-core.md` y `ponytail.md`) y 15 skills en `.agents/skills/` (5 base previas + 5 `erp-*` + `graphify` + 4 de `addyosmani/agent-skills`).
+  - `codex-bridge` opera vía MCP con `scope: "erp-vune"` e hilo principal `erp-vune-orchestration`.
   - Stitch opera vía MCP en el proyecto `projects/8106487745655608461` (`assets/9643ed4d60f5448fb5c2c3b7f0692d48`).
-  - Las herramientas CLI `skillspector`, `reach` (`skill-reach`) y `ocr` (`open-code-review`) **no** están instaladas en el entorno local.
+  - Están instaladas localmente las CLIs `uv`, `skillspector`, `reach`, `ocr`, `playwright`, `agent-reach` y `graphify` (`graphifyy 0.9.131`), con el grafo AST local generado en `graphify-out/` (ignorado en `.gitignore`).
 - **Propuestas (sujetas a autorización del usuario antes de instalar/activar):**
   - Instalar opcionalmente el plugin Ponytail en Codex o las CLIs `SkillSpector`, `skill-reach` y `ocr` (ver [skills-instaladas.md](skills-instaladas.md) y [ADR-0003](decisions/0003-auditoria-herramientas-externas.md)).
 - **Decisiones pendientes (intocables sin orden explícita del usuario):**
@@ -49,8 +49,9 @@ Guía operativa para coordinar el agente principal, los **14 roles especialistas
 | --- | --- | --- | --- |
 | Ajuste menor UI/lógica en 1 archivo | Agente principal directo | `.agents/rules/ponytail.md` | Ninguno |
 | Pantalla nueva o rediseño complejo | `ux-ui-designer` → `design-engineer` + `frontend-engineer` → `code-reviewer` | `vune-identity`, `erp-design-system`, `vune-erp-ui-patterns` | Stitch (`projects/8106487745655608461`) solo para layout inicial; Codex opcional |
-| Bug en UI, servicios o Supabase | `qa-engineer` (reproducción) → especialista dueño (`frontend`/`backend`/`database`) → `code-reviewer` | `erp-debugging`, `erp-test-driven-development` | Ninguno salvo acción en navegador |
-| Feature nueva punta a punta | `technical-lead` + (`product-manager` / `software-architect` si cambia contrato) → `database`/`backend`/`frontend` → `qa-engineer` + `code-reviewer` | `erp-feature-development`, `supabase`, `erp-quality-review` | Codex si se delega capa frontend |
+| Bug en UI, servicios o Supabase | `qa-engineer` (reproducción) → especialista dueño (`frontend`/`backend`/`database`) → `code-reviewer` | `erp-debugging`, `erp-test-driven-development`, `graphify` | Ninguno salvo acción en navegador |
+| Feature nueva punta a punta | `technical-lead` + (`product-manager` / `software-architect` si cambia contrato) → `database`/`backend`/`frontend` → `qa-engineer` + `code-reviewer` | `planning-and-task-breakdown`, `api-and-interface-design`, `erp-feature-development`, `supabase`, `erp-quality-review`, `documentation-and-adrs` | Codex si se delega capa frontend |
+| Optimización de bundle, queries o render | `performance-engineer` → dueño (`frontend`/`database`) → `qa-engineer` | `performance-optimization`, `graphify`, `supabase-postgres-best-practices` | Ninguno |
 | Cambio de esquema, RLS, RPC o Edge Function | `database-engineer` / `backend-engineer` → `security-engineer` + `performance-engineer` | `supabase`, `supabase-postgres-best-practices` | MCP `supabase_mcp` (sin migraciones destructivas sin permiso) |
 | Correos HTML o templates Auth | `creative-director` + `design-engineer` → `qa-engineer` | `vune-identity`, `erp-design-system` | Resend MCP / Codex solo si hay carga manual autorizada |
 | Config Vercel / DNS / CI | `devops-engineer` → `security-engineer` | `erp-vune-orchestration` | Vercel MCP / Codex en cPanel solo con autorización expresa |
@@ -116,7 +117,14 @@ Guía operativa para coordinar el agente principal, los **14 roles especialistas
   - *Feature completa:* `"Necesito agregar [funcionalidad] siguiendo AGENTS.md y erp-feature-development; definí primero contrato de servicios/SQL y archivos por rol antes de editar."`
   - *Bugfix:* `"Reproducí y corregí [síntoma] con erp-debugging y ponytail.md; mostrame causa raíz, diff mínimo y salida de npm run build."`
   - *Revisión de cierre:* `"Ejecutá la triple verificación de docs/agent-workflow.md sobre los cambios actuales sin editar código."`
-- **Agent Reach (`Panniantong/Agent-Reach`):** si el usuario autoriza su uso futuro, queda restringido exclusivamente a **exploración y lectura** de documentación o web externa, totalmente separado de la ejecución de código en el ERP.
+- **Graphify (`graphifyy 0.9.131` + `.agents/skills/graphify`):** usar `graphify query "<tema>"`, `graphify explain "<símbolo>"` o `graphify path "<A>" "<B>"` sobre `graphify-out/graph.json` **antes** de hacer búsquedas extensas o refactors transversales entre `src/pages/`, `src/services/` y `src/main.js`. Consume `0` tokens de LLM para la extracción AST local y evita lecturas redundantes de archivos.
+- **Skills incorporadas de Addy Osmani (`addyosmani/agent-skills`, MIT):** se incorporaron únicamente las 4 que aportan valor sin solapar con `erp-*` ni `vune-*`:
+  - `planning-and-task-breakdown`: para partir pedidos complejos en subtareas ordenadas antes de paralelizar.
+  - `api-and-interface-design`: para cerrar contratos estables entre `src/services/`, RPCs y Edge Functions.
+  - `performance-optimization`: para medir antes de optimizar (p. ej. code-splitting del bundle Vite y consultas).
+  - `documentation-and-adrs`: para registrar decisiones en `docs/decisions/` y evitar desvíos documentales.
+- **OmniRoute (`cheaper-inference/OmniRoute`, MIT):** **no es necesario incluirlo** en `ERP-vune`. El ERP no consume LLMs en runtime, y Antigravity/Codex/Stitch ya operan con sus proveedores nativos. Su único uso opcional (fuera del repositorio) sería en desarrollo local como endpoint OpenAI-compatible para CLIs externas como `ocr`, respetando la misma prohibición de no enviar código ni datos del estudio a tiers gratuitos externos.
+- **Agent Reach (`Panniantong/Agent-Reach`):** restringido exclusivamente a **exploración y lectura** de documentación o web externa, separado de la ejecución de código en el ERP.
 - **FreeLLMAPI (`tashfeenahmed/freellmapi`):** uso **estrictamente aislado** para pruebas personales de maquetación fuera del proyecto. **Prohibido** conectarlo al ERP o enviarle código fuente, esquemas o datos de Estudio Vuné/clientes.
 - **Plugin Ponytail en Codex (instalación manual opcional por el usuario):**
   1. `codex plugin marketplace add DietrichGebert/ponytail`

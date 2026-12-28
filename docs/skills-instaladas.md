@@ -17,7 +17,12 @@ Repositorio local: `/Users/pergerroman/Documents/GitHub/ERP-vune/.agents/skills/
 | **`erp-quality-review`** *(nueva 2026-12-17)* | [`.agents/skills/erp-quality-review/SKILL.md`](../.agents/skills/erp-quality-review/SKILL.md) | Creada a medida para `ERP-vune` | Auditoría pre-entrega de solo lectura: alcance, casos borde, RLS/Storage, consola/red, `npm run build` y triple verificación por gravedad. |
 | **`erp-design-system`** *(nueva 2026-12-17)* | [`.agents/skills/erp-design-system/SKILL.md`](../.agents/skills/erp-design-system/SKILL.md) | Creada a medida para `ERP-vune` | Audita y garantiza consistencia con `src/styles/vune-tokens.css`, jerarquía tipográfica, WCAG AA+, foco/teclado y responsive (`360px` a desktop). |
 | **`erp-debugging`** *(nueva 2026-12-17)* | [`.agents/skills/erp-debugging/SKILL.md`](../.agents/skills/erp-debugging/SKILL.md) | Creada a medida para `ERP-vune` | Investigación sistemática de bugs: reproducción con evidencia, causa raíz, hipótesis verificable, parche mínimo (`ponytail`) y regresión. |
-| **`erp-test-driven-development`** *(nueva 2026-12-17)* | [`.agents/skills/erp-test-driven-development/SKILL.md`](../.agents/skills/erp-test-driven-development/SKILL.md) | Creada a medida para `ERP-vune` | Ciclo rojo → verde → refactor usando `node:test`, scripts JS/ESM o Playwright sin agregar dependencias externas no aprobadas. |
+| **`erp-test-driven-development`** *(2026-12-17)* | [`.agents/skills/erp-test-driven-development/SKILL.md`](../.agents/skills/erp-test-driven-development/SKILL.md) | Creada a medida para `ERP-vune` | Ciclo rojo → verde → refactor usando `node:test`, scripts JS/ESM o Playwright sin agregar dependencias externas no aprobadas. |
+| **`graphify`** *(2026-12-19)* | [`.agents/skills/graphify/SKILL.md`](../.agents/skills/graphify/SKILL.md) | Adaptada de `Graphify-Labs/graphify` (`0.9.131`) | Consulta y regenera el grafo AST local (`graphify-out/graph.json`, `578` nodos / `1.918` aristas) para mapear impacto y dependencias con `0` tokens. |
+| **`planning-and-task-breakdown`** *(2026-12-19)* | [`.agents/skills/planning-and-task-breakdown/SKILL.md`](../.agents/skills/planning-and-task-breakdown/SKILL.md) | `addyosmani/agent-skills` (MIT) | Descompone pedidos grandes en tareas ordenadas y verificables antes de ejecutar en paralelo. |
+| **`api-and-interface-design`** *(2026-12-19)* | [`.agents/skills/api-and-interface-design/SKILL.md`](../.agents/skills/api-and-interface-design/SKILL.md) | `addyosmani/agent-skills` (MIT) | Diseña contratos estables entre `src/services/*.js`, RPCs de Supabase y Edge Functions. |
+| **`performance-optimization`** *(2026-12-19)* | [`.agents/skills/performance-optimization/SKILL.md`](../.agents/skills/performance-optimization/SKILL.md) | `addyosmani/agent-skills` (MIT) | Guía medición antes/después en bundle Vite (code-splitting), queries SQL y renderizado UI. |
+| **`documentation-and-adrs`** *(2026-12-19)* | [`.agents/skills/documentation-and-adrs/SKILL.md`](../.agents/skills/documentation-and-adrs/SKILL.md) | `addyosmani/agent-skills` (MIT) | Mantiene ADRs en `docs/decisions/` y detecta desvíos entre documentación y código. |
 
 ## 2. Skills Globales / Plugins Activos en Antigravity usados por este proyecto
 
@@ -34,19 +39,13 @@ Repositorio local: `/Users/pergerroman/Documents/GitHub/ERP-vune/.agents/skills/
 
 ---
 
-## 3. Auditoría de solapamientos y seguridad (`.agents/skills/` — 2026-12-17)
+## 3. Auditoría de solapamientos y seguridad (`.agents/skills/` — 2026-12-19)
 
-Ejecutada en vivo con `reach` (`skill-reach 0.1.0`) y `skillspector` (`2.14.0`, modo `--no-llm`) sobre las `10` skills del workspace:
+Ejecutada en vivo con `reach` (`skill-reach 0.1.0`) y `skillspector` (`2.14.0`, modo `--no-llm`) sobre las `15` skills del workspace:
 
 - **`reach lint .agents/skills/`:** `0` errores, `0` warnings y `2` `INFO` (`lockfile-drift` en `supabase` y `supabase-postgres-best-practices` respecto a `skills-lock.json`).
-- **`reach overlap .agents/skills/`:** solapamiento léxico máximo de `0.31` (`erp-design-system` vs `vune-erp-ui-patterns`) y `0.30` (`supabase-postgres-best-practices` vs `supabase`); el resto entre `0.13` y `0.28`. Fronteras limpias:
-  - **Diseño (`vune-identity` vs `vune-erp-ui-patterns` vs `erp-design-system`):** `vune-identity` define la marca; `vune-erp-ui-patterns` define conversión Stitch → JS vanilla (`Shell.js`, `escapeHtml()`, `<dialog>`); `erp-design-system` aporta el checklist operativo de auditoría UI/a11y/responsive (`360px` a desktop) sobre `src/styles/vune-tokens.css`.
-  - **Orquestación y entrega (`erp-vune-orchestration` vs `erp-feature-development`):** `erp-vune-orchestration` fija arquitectura de puentes externos e invariantes v1 *(conserva referencias históricas a modo demo y `NewTaskModal.js` aclaradas en [AGENTS.md](../AGENTS.md), [product/overview.md](product/overview.md) y [design/overview.md](design/overview.md))*; `erp-feature-development` guía el ciclo punta a punta por feature.
-  - **Datos (`supabase` vs `supabase-postgres-best-practices`):** plataforma completa vs. ingeniería SQL/Postgres pura.
-  - **Reglas permanentes vs skills:** [`.agents/rules/ponytail.md`](../.agents/rules/ponytail.md) rige diff mínimo en toda edición; `erp-debugging` y `erp-test-driven-development` orquestan diagnóstico y verificación.
-- **`skillspector scan <skill> --no-llm` (individual sobre las 10 skills):**
-  - `7/10` skills con `0` hallazgos (`score: 0`, `LOW`): `erp-debugging`, `erp-feature-development`, `erp-quality-review`, `erp-test-driven-development`, `erp-vune-orchestration`, `supabase-postgres-best-practices`, `vune-erp-ui-patterns`.
-  - `3/10` skills con falsos positivos estáticos (`--no-llm`, sin riesgo ejecutable): `erp-design-system` (`LOW`, `2 MEDIUM` por citar rutas `.agents/skills/` en línea 17), `vune-identity` (`LOW`, `1 HIGH` YARA en el binario JPEG `assets/images/collage.jpg`) y `supabase` (`HIGH`, `13` matches por documentación oficial de `RLS`/privilegios en `SKILL.md` y `CHANGELOG.md`).
+- **`reach overlap .agents/skills/`:** solapamiento léxico máximo de `0.36` (`erp-design-system` vs `vune-erp-ui-patterns`); las 5 skills nuevas quedan entre `0.18` (`graphify`) y `0.27` (`performance-optimization`), sin colisiones de ruteo.
+- **`skillspector scan <skill> --no-llm`:** las `4` skills de `addyosmani/agent-skills` seleccionadas arrojaron riesgo `LOW` (`0` a `20` pts, `0` hallazgos `HIGH`/`CRITICAL`; se excluyeron `security-and-hardening` y `shipping-and-launch` por falsos positivos estáticos `CRITICAL`/`HIGH`), y `.agents/skills/graphify` adaptada arrojó `LOW` (`score: 6`, `SAFE`).
 
 ---
 
@@ -62,7 +61,9 @@ Inspección estática read-only (sin ejecutar scripts ni instalar paquetes; deta
 | `AgriciDaniel/claude-seo` | MIT | 30 sub-skills SEO/CWV/GEO para Claude Code; hooks incompatibles con Codex. | ERP privado (`anon` bloqueado); SEO no aplica. | **No instalar.** Reutilizar criterios de semántica y CWV en triple verificación. |
 | `alibaba/open-code-review` | Apache-2.0 | CLI `ocr` en Go + 2 skills; requiere endpoint LLM propio. | Parcial con `code-reviewer` y `erp-quality-review`. | **No instalar ahora.** Opción futura tras autorización. |
 | `cloudflare/security-audit-skill` | MIT | Limpia pero masiva (50–150 agentes, `advise.cjs`), excesiva en tokens. | Solapa con `security-engineer` y `supabase`. | **No instalar.** Usar solo criterios de *diff review* y *trust boundaries*. |
-| `addyosmani/agent-skills` | MIT | 26 skills web limpias. | Alto solapamiento con las 5 `erp-*` y `vune-erp-ui-patterns`. | **No instalar en bloque.** Mantener skills locales ajustadas a Vuné. |
+| `addyosmani/agent-skills` | MIT | `planning-and-task-breakdown`, `api-and-interface-design`, `performance-optimization`, `documentation-and-adrs` pasaron `SkillSpector` (`LOW`). | Se omiten las 22 que solapan con `erp-*`/`vune-*` o tienen alertas estáticas. | **4 skills instaladas** en `.agents/skills/`. |
+| `Graphify-Labs/graphify` | MIT / Apache-2.0 | CLI `graphifyy 0.9.131` vía `uv`; skill adaptada limpia (`LOW`, score `6`). | Sin solapamiento local. | **Instalado** (`graphify` CLI + `.agents/skills/graphify/SKILL.md`). |
+| `cheaper-inference/OmniRoute` | MIT | Router local LLM (`localhost:20128/v1`). | El ERP no usa LLM en runtime; Antigravity/Codex ya tienen cuotas propias. | **No incluir en el ERP.** Opcional solo en local para `ocr`. |
 | `mattpocock/skills` | MIT | Skills limpias (`grill-with-docs`, `domain-modeling`, `tdd`, `diagnosing-bugs`). | Solapamiento directo de `tdd` y `diagnosing-bugs` con `erp-*`. | **No instalar ahora.** Evaluar a futuro solo `grill-with-docs` / `domain-modeling`. |
 
 ---
@@ -79,4 +80,5 @@ Instaladas globalmente en el entorno local (`PATH` actualizado en `~/.zshrc` con
 | **`playwright`** | `1.66.0` (`~/.npm-global/bin/playwright`) + Chromium (`v1259`) | Pruebas responsive (`360px` a desktop) y QA en navegador headless. |
 | **`ocr`** (`@alibaba-group/open-code-review`) | `1.14.14` (`~/.npm-global/bin/ocr`) | Revisión asistida complementaria *(requiere configurar `ocr config provider` / `ocr config model` antes del primer uso)*. |
 | **`agent-reach`** | `1.6.2` (`~/.local/bin/agent-reach`) | Exploración y lectura web separada de la ejecución del ERP (`agent-reach read <url>`). |
+| **`graphify`** (`graphifyy`) | `0.9.131` (`~/.local/bin/graphify`) | Grafo de conocimiento AST local en `graphify-out/` (`graphify query` / `explain` / `path`). |
 | **Plugin `ponytail` en Codex** | `5.4.0` (`~/.codex/plugins/cache/ponytail/ponytail/5.4.0`) | Instalado vía `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex plugin add ponytail@ponytail` *(revisar/aprobar hooks en `/hooks` al abrir Codex)*. |

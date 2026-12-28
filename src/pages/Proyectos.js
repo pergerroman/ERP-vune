@@ -476,7 +476,7 @@ function renderGanttTab({
 }
 
 function renderProjectDialog(clients = [], templates = [], users = []) {
-  return `<dialog id="project-dialog" closedby="any" aria-labelledby="project-form-title" class="manual-dialog w-[min(680px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
+  return `<dialog id="project-dialog" closedby="closerequest" aria-labelledby="project-form-title" class="manual-dialog w-[min(680px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <form id="project-form" class="space-y-4 p-6 sm:p-8">
       <div class="flex items-start justify-between gap-3">
         <div>
@@ -994,7 +994,7 @@ export function bindProyectos({
   const deleteDialog = document.querySelector('#project-delete-dialog');
   const hardDeleteDialog = document.querySelector('#project-hard-delete-dialog');
 
-  [dialog, detailDialog].forEach(attachLightDismiss);
+  [detailDialog].forEach(attachLightDismiss);
 
   const form = document.querySelector('#project-form');
   const projectColorPicker = bindColorPicker(document.querySelector('#project-color-picker-wrap'));

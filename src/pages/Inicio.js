@@ -104,24 +104,59 @@ function renderClientLimitAlerts({ selectedClient = 'all', currentUserId = null,
   </section>`;
 }
 
+const TASK_STATUS_META = {
+  todo: { label: 'Por hacer', cls: 'status-warn' },
+  in_progress: { label: 'En progreso', cls: 'status-info' },
+  review: { label: 'En revisión', cls: 'status-warn' },
+  blocked: { label: 'Bloqueada', cls: 'status-danger' },
+  done: { label: 'Completada', cls: 'status-ok' },
+};
+
+function resolveTaskClientAndProject(task) {
+  const project = projects.find((item) => item.id === task.project_id) ?? null;
+  const clientId = project?.client_id ?? project?.clientId ?? task.clientId ?? null;
+  const client = clients.find((item) => item.id === clientId) ?? null;
+  const clientTag = client?.abbreviation || client?.name || '';
+  const projectName = project?.title ?? project?.name ?? task.project ?? 'Sin proyecto';
+  const projectCode = project?.abbreviation || '';
+  const colorHex = normalizeHex(client?.color_hex || project?.color_hex || '') || null;
+  return { clientTag, projectName, projectCode, colorHex };
+}
+
 function renderTasks(selectedClient, currentUserId) {
   const visibleTasks = getVisibleTasks(currentUserId, selectedClient).filter((task) => !task.done && task.status !== 'done' && !task.is_stage);
   const body = visibleTasks.length
     ? `<div class="divide-y divide-[var(--border-default)]">
       ${visibleTasks.map((task) => {
         const elapsed = task.elapsedLabel ?? formatDurationHM(task.elapsedSeconds ?? 0);
-        return `<article class="task-row flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 ${task.done ? 'is-complete' : ''}" data-task-id="${escapeHtml(task.id)}">
-          <div class="flex min-w-0 items-start gap-3">
+        const meta = resolveTaskClientAndProject(task);
+        const statusKey = TASK_STATUS_META[task.status] ? task.status : 'todo';
+        const statusCls = TASK_STATUS_META[statusKey].cls;
+        const clientChip = meta.clientTag
+          ? `<span class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2 py-0.5 text-[10px] font-semibold tracking-wide">${meta.colorHex ? `<span class="h-1.5 w-1.5 rounded-full" style="background-color:${escapeHtml(meta.colorHex)}" aria-hidden="true"></span>` : ''}${escapeHtml(meta.clientTag)}</span>`
+          : '';
+        const projectLabel = meta.projectCode && meta.clientTag
+          ? `${meta.projectCode}.${meta.clientTag}`
+          : meta.projectName;
+
+        return `<article class="task-row flex flex-wrap items-center justify-between gap-2.5 py-3 first:pt-0 last:pb-0 ${task.done ? 'is-complete' : ''}" data-task-id="${escapeHtml(task.id)}">
+          <div class="flex min-w-0 flex-1 items-start gap-3">
             <input aria-label="Marcar ${escapeHtml(task.title)} como completada" class="task-checkbox mt-1 shrink-0" type="checkbox" ${task.done ? 'checked' : ''} />
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
                 ${task.color_hex ? `<span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/10" style="background-color:${escapeHtml(task.color_hex)}" aria-hidden="true"></span>` : ''}
-                <button type="button" class="inicio-open-task task-title truncate text-left text-[13px] hover:text-[#0e6b7c] hover:underline" data-task-id="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button>
+                <button type="button" class="inicio-open-task task-title truncate text-left text-[13px] font-medium hover:text-[#0e6b7c] hover:underline" data-task-id="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button>
               </div>
-              ${clientBadge(escapeHtml(task.project || 'Sin proyecto'))}
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                ${clientChip}
+                <span class="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] muted" title="${escapeHtml(meta.projectName)}">${escapeHtml(projectLabel)}</span>
+              </div>
             </div>
           </div>
-          <div class="flex shrink-0 items-center gap-2.5">
+          <div class="flex shrink-0 items-center gap-2">
+            <select aria-label="Estado de ${escapeHtml(task.title)}" class="inicio-task-status ${statusCls} h-7 cursor-pointer rounded-full border border-[var(--border-default)] px-2.5 text-[10px] font-medium focus:outline-none" data-task-id="${escapeHtml(task.id)}">
+              ${Object.entries(TASK_STATUS_META).map(([key, info]) => `<option value="${key}" ${statusKey === key ? 'selected' : ''}>${escapeHtml(info.label)}</option>`).join('')}
+            </select>
             <span class="tabular-nums text-[12px] muted">${escapeHtml(elapsed)}</span>
             <button class="quick-play grid h-8 w-8 place-items-center rounded-full border border-[var(--border-default)] muted transition-colors hover:border-[var(--vune-cyan)] hover:bg-[var(--vune-cyan)] hover:text-[var(--vune-ink)]" type="button" aria-label="Iniciar tarea: ${escapeHtml(task.title)}">${icon('play_arrow')}</button>
           </div>
@@ -514,6 +549,14 @@ export function bindInicio({
     button.addEventListener('click', () => {
       const task = tasks.find((item) => item.id === button.dataset.taskId);
       if (task) onOpenTask(task);
+    });
+  });
+
+  document.querySelectorAll('.inicio-task-status').forEach((select) => {
+    select.addEventListener('change', (event) => {
+      const taskId = event.currentTarget.dataset.taskId;
+      const nextStatus = event.currentTarget.value;
+      if (taskId && nextStatus) onTaskToggle(taskId, nextStatus);
     });
   });
 

@@ -2,16 +2,8 @@ import './styles/vune-tokens.css';
 import { bindShell, renderShell } from './components/Shell.js';
 import { bindNewTaskModal } from './components/TaskModal.js';
 import { bindOnboardingGuide, clampOnboardingPosition, clearOnboardingHighlights, getOnboardingCard, renderOnboardingGuide } from './components/OnboardingGuide.js';
-import { bindInicio, renderClientFilteredSections, renderInicio, updateInicioStats } from './pages/Inicio.js';
-import { bindTiempoDia, addStoppedTimeEntry, renderTiempoDia, updateTiempoStats } from './pages/TiempoDia.js';
-import { bindProyectos, renderProyectos } from './pages/Proyectos.js';
-import { bindClientes, renderClientes } from './pages/Clientes.js';
-import { bindCalendario, renderCalendario } from './pages/Calendario.js';
-import { bindPresupuestos, renderPresupuestos } from './pages/Presupuestos.js';
-import { renderFacturacionReportes, bindFacturacionReportes, listDocuments as listBillingDocuments, loadFacturacionProfitabilities } from './pages/FacturacionReportes.js';
-import { bindTiquetera, renderTiquetera } from './pages/Tiquetera.js';
+import { listDocuments as listBillingDocuments } from './services/documents.js';
 import { bindLogin, renderLogin } from './pages/Login.js';
-import { bindConfiguracion, bindPerfil, renderConfiguracion, renderPerfil } from './pages/PerfilConfig.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { clearRuntimeData } from './data/mock-data.js';
 import { getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
@@ -19,9 +11,61 @@ import { convertProspectToClient, createClient, createProspect, deleteClient, up
 import { createProject, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getHourlyRateSuggestions, getProjectProfitability, hardDeleteTrashedProject, listProjectStages, listUserKpis, purgeExpiredProjects, restoreProject, softDeleteProject, updateProject, updateProjectTemplate, updateUserKpi } from './services/projects.js';
 import { createTask, deleteTask, updateTask, updateTaskStatus } from './services/tasks.js';
 import { createTimeEntry, deleteTimeEntry, getActiveTimeEntry, startTimeEntry, stopTimeEntry, updateTimeEntry } from './services/timeEntries.js';
-import { createTicket, createTicketComment, deleteTicket, deleteTicketComment, listTickets, updateTicket } from './services/tickets.js';
+import { createTicket, createTicketComment, deleteTicket, deleteTicketAttachment, deleteTicketComment, getTicketAttachmentUrl, listTickets, updateTicket, uploadTicketAttachments, validateTicketAttachment } from './services/tickets.js';
 import { setExchangeRate } from './services/settings.js';
-import { dismissNotification, getNotificationTypeLabel, listNotifications, markNotificationRead } from './services/notifications.js';
+import { buildLiveWorkspaceAlerts, dismissNotification, formatNotificationSummary, getNotificationRoute, getNotificationTypeLabel, listNotifications, markNotificationRead } from './services/notifications.js';
+
+const routeModules = {};
+const routeModuleLoaders = {
+  inicio: () => import('./pages/Inicio.js'),
+  'tiempo-dia': () => import('./pages/TiempoDia.js'),
+  proyectos: () => import('./pages/Proyectos.js'),
+  clientes: () => import('./pages/Clientes.js'),
+  calendario: () => import('./pages/Calendario.js'),
+  presupuestos: () => import('./pages/Presupuestos.js'),
+  'facturacion-reportes': () => import('./pages/FacturacionReportes.js'),
+  ticketera: () => import('./pages/Tiquetera.js'),
+  perfil: () => import('./pages/PerfilConfig.js'),
+  configuracion: () => import('./pages/PerfilConfig.js'),
+};
+const pendingRouteLoads = new Map();
+
+function ensureRouteModuleAsync(route) {
+  const key = routeModuleLoaders[route] ? route : 'inicio';
+  if (routeModules[key]) return Promise.resolve(routeModules[key]);
+  if (pendingRouteLoads.has(key)) return pendingRouteLoads.get(key);
+  const promise = routeModuleLoaders[key]()
+    .then(async (mod) => {
+      routeModules[key] = mod;
+      if (key === 'perfil' || key === 'configuracion') {
+        routeModules.perfil = mod;
+        routeModules.configuracion = mod;
+      }
+      if (key === 'facturacion-reportes' && session && workspace) {
+        const [docs, profits] = await Promise.all([
+          listBillingDocuments().catch(() => []),
+          mod.loadFacturacionProfitabilities(workspace?.projects ?? []).catch(() => ({})),
+        ]);
+        billingDocuments = docs;
+        billingProfitabilities = profits;
+      }
+      return mod;
+    })
+    .finally(() => {
+      pendingRouteLoads.delete(key);
+    });
+  pendingRouteLoads.set(key, promise);
+  return promise;
+}
+
+function ensureRouteModule(route) {
+  const key = routeModuleLoaders[route] ? route : 'inicio';
+  if (routeModules[key]) return routeModules[key];
+  ensureRouteModuleAsync(key)
+    .then(() => { if (session && profile) render(); })
+    .catch((error) => showFeedback(localizeError(error, 'No se pudo cargar la vista.')));
+  return null;
+}
 import { createQuote, duplicateQuote, generateQuotePdf, listQuotes, updateQuote } from './services/quotes.js';
 import { dataStore } from './services/dataStore.js';
 import { listAuditLogs } from './services/auditLogs.js';
@@ -71,9 +115,18 @@ let calendarSelectedDate = localDateKey(new Date());
 let calendarFilters = { assigneeId: '', projectId: '' };
 let showProspects = false;
 let quotes = [];
+const INITIAL_TICKET_FILTERS = {
+  search: '',
+  category: 'all',
+  status: 'all',
+  priority: 'all',
+  sector: 'all',
+  assignee: 'all',
+};
 let tickets = [];
-let ticketFilters = { category: 'all', status: 'all' };
-let openTicketThreadId = null;
+let ticketFilters = { ...INITIAL_TICKET_FILTERS };
+let ticketAttachmentUrls = new Map();
+let ticketAttachmentInFlight = new Set();
 let workspace = null;
 let profile = null;
 let session = null;
@@ -167,10 +220,34 @@ async function completeOnboarding({ returnToInicio = false } = {}) {
   render();
 }
 
-function getRoute() {
+function parseHashRoute() {
   const raw = window.location.hash.replace(/^#/, '').split('?')[0];
-  const route = raw === 'tiquetera' ? 'ticketera' : raw;
-  return VALID_ROUTES.includes(route) ? route : 'inicio';
+  const [rawBase = '', subParam = ''] = raw.split('/');
+  const base = rawBase === 'tiquetera' ? 'ticketera' : rawBase;
+  const route = VALID_ROUTES.includes(base) ? base : 'inicio';
+  let selectedTicketCode = null;
+  if (route === 'ticketera' && subParam) {
+    try {
+      selectedTicketCode = decodeURIComponent(subParam).trim().toUpperCase() || null;
+    } catch {
+      selectedTicketCode = subParam.trim().toUpperCase() || null;
+    }
+  }
+  return { route, selectedTicketCode };
+}
+
+function getRoute() {
+  return parseHashRoute().route;
+}
+
+function getSelectedTicketCode() {
+  return parseHashRoute().selectedTicketCode;
+}
+
+function isTicketImageAttachment(att) {
+  const mime = String(att?.mime_type || '').toLowerCase();
+  const name = String(att?.file_name || '').toLowerCase();
+  return mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(name);
 }
 
 function syncRouteParamsFromHash() {
@@ -218,12 +295,31 @@ function renderEmailVerification() {
   else if (!token && !state) { emailVerificationState = { error: 'El enlace no contiene un token de validación.' }; renderEmailVerification(); }
 }
 
+let feedbackTimer = null;
+
 function showFeedback(message, type = 'danger') {
   const feedback = document.querySelector('#app-feedback');
   if (!feedback) return;
+  if (feedbackTimer) window.clearTimeout(feedbackTimer);
   feedback.textContent = message;
-  feedback.className = `fixed bottom-5 right-5 z-[100] max-w-sm rounded-xl border border-[var(--border-default)] bg-white px-4 py-3 text-[12px] shadow-sm ${type === 'danger' ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-ok-fg)]'}`;
-  window.setTimeout(() => { if (feedback.isConnected) feedback.classList.add('hidden'); }, 5000);
+  const toneClass = type === 'danger'
+    ? 'border-[var(--status-danger-fg)]/25 text-[var(--status-danger-fg)]'
+    : 'border-[var(--status-ok-fg)]/25 text-[var(--status-ok-fg)]';
+  feedback.className = `fixed bottom-5 right-5 z-[220] m-0 max-w-sm rounded-xl border bg-white px-4 py-3 text-[12px] font-medium shadow-md ${toneClass}`;
+  try {
+    if (typeof feedback.showPopover === 'function' && !feedback.matches(':popover-open')) {
+      feedback.showPopover();
+    }
+  } catch {}
+  feedbackTimer = window.setTimeout(() => {
+    if (!feedback.isConnected) return;
+    try {
+      if (typeof feedback.hidePopover === 'function' && feedback.matches(':popover-open')) {
+        feedback.hidePopover();
+      }
+    } catch {}
+    feedback.classList.add('hidden');
+  }, 5000);
 }
 
 function renderAuthError(error = '', recovery = recoveryMode, disabled = false) {
@@ -264,8 +360,11 @@ function render() {
   }
 
   const activeRoute = getRoute();
+  const selectedTicketCode = activeRoute === 'ticketera' ? getSelectedTicketCode() : null;
   lastRenderedRoute = activeRoute;
-  document.title = `${routeTitles[activeRoute] || 'Inicio'} — Estudio Vuné ERP`;
+  document.title = activeRoute === 'ticketera' && selectedTicketCode
+    ? `${selectedTicketCode} — Ticketera — Estudio Vuné ERP`
+    : `${routeTitles[activeRoute] || 'Inicio'} — Estudio Vuné ERP`;
 
   const currentUserId = profile?.id ?? null;
   const timeFormat = profile?.time_format === '12h' ? '12h' : '24h';
@@ -276,9 +375,14 @@ function render() {
   const activeKpis = userKpis.filter((item) => item.is_active);
   const kpiData = Object.fromEntries(activeKpis.map((item) => [item.id, calculateInicioKpi(item)]));
 
+  const routeMod = ensureRouteModule(activeRoute);
+  if (activeRoute === 'configuracion' && !routeModules.inicio) ensureRouteModule('inicio');
+
   let content;
-  if (activeRoute === 'tiempo-dia') {
-    content = renderTiempoDia({
+  if (!routeMod) {
+    content = '<div class="surface-card p-6 text-[13px] muted">Cargando vista…</div>';
+  } else if (activeRoute === 'tiempo-dia') {
+    content = routeMod.renderTiempoDia({
       selectedDate,
       selectedClient,
       timer,
@@ -290,7 +394,7 @@ function render() {
       exchangeRate,
     });
   } else if (activeRoute === 'proyectos') {
-    content = renderProyectos({
+    content = routeMod.renderProyectos({
       projects: activeProjects,
       trashedProjects: workspace?.trashedProjects ?? [],
       clients: workspace?.clients ?? [],
@@ -304,7 +408,7 @@ function render() {
       exchangeRate,
     });
   } else if (activeRoute === 'clientes') {
-    content = renderClientes({
+    content = routeMod.renderClientes({
       clients: workspace?.clients ?? [],
       projects: activeProjects,
       tasks: workspace?.tasks ?? [],
@@ -316,7 +420,7 @@ function render() {
       currentUserId,
     });
   } else if (activeRoute === 'calendario') {
-    content = renderCalendario({
+    content = routeMod.renderCalendario({
       tasks: workspace?.tasks ?? [],
       projects: activeProjects,
       timeEntries: workspace?.timeEntries ?? [],
@@ -327,7 +431,7 @@ function render() {
       ...calendarFilters,
     });
   } else if (activeRoute === 'presupuestos') {
-    content = renderPresupuestos({
+    content = routeMod.renderPresupuestos({
       quotes,
       clients: workspace?.clients ?? [],
       prospects: workspace?.prospects ?? [],
@@ -335,7 +439,7 @@ function render() {
       exchangeRate,
     });
   } else if (activeRoute === 'facturacion-reportes') {
-    content = renderFacturacionReportes({
+    content = routeMod.renderFacturacionReportes({
       projects: activeProjects,
       clients: workspace?.clients ?? [],
       timeEntries: workspace?.timeEntries ?? [],
@@ -346,22 +450,23 @@ function render() {
       exchangeRate,
     });
   } else if (activeRoute === 'ticketera') {
-    content = renderTiquetera({
+    content = routeMod.renderTiquetera({
       tickets,
       users: workspace?.users ?? [],
       currentUser: profile,
       filters: ticketFilters,
-      openThreadId: openTicketThreadId,
+      selectedTicketCode,
+      attachmentUrls: ticketAttachmentUrls,
     });
   } else if (activeRoute === 'perfil') {
-    content = renderPerfil({
+    content = routeMod.renderPerfil({
       profile,
       email: session?.user?.email,
       emails: profileEmails,
       backgroundColors,
     });
   } else if (activeRoute === 'configuracion') {
-    content = renderConfiguracion({
+    content = routeMod.renderConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       kpis: userKpis,
       auditLogs,
@@ -379,20 +484,22 @@ function render() {
       exchangeRate,
       timeFormat: profile?.time_format || '24h',
       profile,
-      renderInicioPreview: (draftLayout) => renderInicio({
-        selectedClient: effectiveInicioClient,
-        timer,
-        inicioLayout: draftLayout,
-        customKpis: userKpis,
-        kpiData,
-        previewMode: true,
-        currentUserId,
-        exchangeRate,
-        userTaskColorDots: workspace?.userTaskColorDots ?? {},
-      }),
+      renderInicioPreview: (draftLayout) => (routeModules.inicio?.renderInicio
+        ? routeModules.inicio.renderInicio({
+            selectedClient: effectiveInicioClient,
+            timer,
+            inicioLayout: draftLayout,
+            customKpis: userKpis,
+            kpiData,
+            previewMode: true,
+            currentUserId,
+            exchangeRate,
+            userTaskColorDots: workspace?.userTaskColorDots ?? {},
+          })
+        : '<div class="p-4 text-[12px] muted">Cargando vista previa…</div>'),
     });
   } else {
-    content = renderInicio({
+    content = routeMod.renderInicio({
       selectedClient: effectiveInicioClient,
       timer,
       inicioLayout: profile?.inicio_layout_json ?? null,
@@ -408,6 +515,11 @@ function render() {
   const avatarColor = backgroundColors.find((item) => item.id === profile?.background_color_id) || backgroundColors[0] || { hex_color: '#1E1E1E', text_color: '#F6F3EC' };
   const onboardingHtml = renderOnboardingGuide({ open: onboardingOpen, step: onboardingStep, card: onboardingCard, resumed: onboardingResumed });
 
+  const activeEl = document.activeElement;
+  const preserveTicketSearchFocus = activeEl?.id === 'ticket-search-input';
+  const searchSelectionStart = preserveTicketSearchFocus ? activeEl.selectionStart : null;
+  const searchSelectionEnd = preserveTicketSearchFocus ? activeEl.selectionEnd : null;
+
   app.innerHTML = `${renderShell(content, {
     route: activeRoute,
     selectedClient: activeRoute === 'inicio' ? effectiveInicioClient : selectedClient,
@@ -416,7 +528,7 @@ function render() {
     avatarColor,
     unreadCount,
     currentUserId,
-  })}${onboardingHtml}<div id="app-feedback" class="hidden" role="status" aria-live="polite"></div>`;
+  })}${onboardingHtml}<div id="app-feedback" popover="manual" class="hidden" role="status" aria-live="polite"></div>`;
 
   taskModalDirty = false;
   projectDetailDirty = false;
@@ -463,12 +575,14 @@ function render() {
       await refreshWorkspace();
       taskModalDirty = false;
       render();
+      showFeedback('Cambios guardados.', 'ok');
     },
     onDelete: async (taskId) => {
       await deleteTask(taskId);
       await refreshWorkspace();
       taskModalDirty = false;
       render();
+      showFeedback('Tarea eliminada.', 'ok');
     },
     onStartTimer: async (task) => {
       taskModalDirty = false;
@@ -517,8 +631,12 @@ function render() {
     timer,
     onQuickStart: startTrackedTime,
     onTaskToggle: async (taskId, status) => {
-      try { await updateTaskStatus(taskId, status); await refreshWorkspace(); render(); }
-      catch (error) { showFeedback(localizeError(error)); }
+      try {
+        await updateTaskStatus(taskId, status);
+        await refreshWorkspace();
+        render();
+        showFeedback('Estado de tarea actualizado.', 'ok');
+      } catch (error) { showFeedback(localizeError(error)); }
     },
     onNewTask: () => {
       const eff = getEffectiveInicioClient();
@@ -535,9 +653,9 @@ function render() {
     timer,
     onClientChange: (clientId) => {
       selectedClient = clientId;
-      if (getRoute() === 'inicio' && !activeKpis.length) {
+      if (getRoute() === 'inicio' && !activeKpis.length && routeModules.inicio) {
         const eff = getEffectiveInicioClient();
-        renderClientFilteredSections({
+        routeModules.inicio.renderClientFilteredSections({
           selectedClient: eff,
           timer,
           currentUserId,
@@ -548,14 +666,14 @@ function render() {
           onNewTask: inicioCallbacks.onNewTask,
           onOpenTask: inicioCallbacks.onOpenTask,
         });
-        updateInicioStats({ selectedClient: eff, timer, currentUserId, exchangeRate });
+        routeModules.inicio.updateInicioStats({ selectedClient: eff, timer, currentUserId, exchangeRate });
       } else {
         render();
       }
     },
     onTimerTick: () => {
-      if (getRoute() === 'tiempo-dia') updateTiempoStats({ selectedDate, selectedClient, timer, exchangeRate });
-      else if (getRoute() === 'inicio') updateInicioStats({ selectedClient: getEffectiveInicioClient(), timer, currentUserId, exchangeRate });
+      if (getRoute() === 'tiempo-dia') routeModules['tiempo-dia']?.updateTiempoStats?.({ selectedDate, selectedClient, timer, exchangeRate });
+      else if (getRoute() === 'inicio') routeModules.inicio?.updateInicioStats?.({ selectedClient: getEffectiveInicioClient(), timer, currentUserId, exchangeRate });
     },
     onTimerStart: render,
     onTimerStop: (entry) => { pendingTimerStop = persistStoppedEntry(entry); return pendingTimerStop; },
@@ -565,8 +683,9 @@ function render() {
     onNotifications: showNotifications,
   });
 
+  if (!routeMod) return;
   if (activeRoute === 'tiempo-dia') {
-    bindTiempoDia({
+    routeMod.bindTiempoDia({
       selectedDate,
       selectedClient,
       timer,
@@ -586,14 +705,14 @@ function render() {
         }
       },
       onQuickStart: startTrackedTime,
-      onManualSave: (entry) => createTimeEntry(entry),
-      onEntryUpdate: (id, changes) => updateTimeEntry(id, changes),
-      onEntryDelete: (id) => deleteTimeEntry(id),
+      onManualSave: async (entry) => { const res = await createTimeEntry(entry); showFeedback('Registro guardado.', 'ok'); return res; },
+      onEntryUpdate: async (id, changes) => { const res = await updateTimeEntry(id, changes); showFeedback('Cambios guardados.', 'ok'); return res; },
+      onEntryDelete: async (id) => { await deleteTimeEntry(id); showFeedback('Registro eliminado.', 'ok'); },
       onOpenTask: (task) => taskModal?.open({ mode: 'edit', task }),
       onNewTask: () => taskModal?.open({ mode: 'create', clientId: currentModalClientId() }),
     });
   } else if (activeRoute === 'proyectos') {
-    bindProyectos({
+    routeMod.bindProyectos({
       projects: activeProjects,
       trashedProjects: workspace?.trashedProjects ?? [],
       clients: workspace?.clients ?? [],
@@ -665,11 +784,13 @@ function render() {
         }
         await refreshWorkspace();
         render();
+        showFeedback('Proyecto creado.', 'ok');
       },
       onUpdateProject: async (id, changes) => {
         await updateProject(id, changes);
         await refreshWorkspace();
         render();
+        showFeedback('Cambios guardados.', 'ok');
       },
       onSoftDeleteProject: async (id) => {
         await softDeleteProject(id);
@@ -727,7 +848,7 @@ function render() {
       }
     });
   } else if (activeRoute === 'clientes') {
-    bindClientes({
+    routeMod.bindClientes({
       clients: workspace?.clients ?? [],
       projects: activeProjects,
       tasks: workspace?.tasks ?? [],
@@ -738,14 +859,14 @@ function render() {
       currentUserId,
       exchangeRate,
       onProspectsToggle: (next) => { showProspects = next; render(); },
-      onCreateClient: async (input) => { await createClient(input); await refreshWorkspace(); render(); },
-      onCreateProspect: async (input) => { await createProspect(input); await refreshWorkspace(); render(); },
-      onConvertProspect: async (id, input) => { await convertProspectToClient(id, input); await refreshWorkspace(); render(); },
-      onUpdateClient: async (id, input) => { await updateClient(id, input); await refreshWorkspace(); render(); },
-      onDeleteClient: async (id) => { await deleteClient(id); await refreshWorkspace(); render(); },
+      onCreateClient: async (input) => { await createClient(input); await refreshWorkspace(); render(); showFeedback('Cliente guardado.', 'ok'); },
+      onCreateProspect: async (input) => { await createProspect(input); await refreshWorkspace(); render(); showFeedback('Prospecto guardado.', 'ok'); },
+      onConvertProspect: async (id, input) => { await convertProspectToClient(id, input); await refreshWorkspace(); render(); showFeedback('Prospecto convertido a cliente.', 'ok'); },
+      onUpdateClient: async (id, input) => { await updateClient(id, input); await refreshWorkspace(); render(); showFeedback('Cambios guardados.', 'ok'); },
+      onDeleteClient: async (id) => { await deleteClient(id); await refreshWorkspace(); render(); showFeedback('Cliente eliminado.', 'ok'); },
     });
   } else if (activeRoute === 'calendario') {
-    bindCalendario({
+    routeMod.bindCalendario({
       date: calendarDate,
       selectedDate: calendarSelectedDate,
       onDateChange: (date, selected) => { calendarDate = date; calendarSelectedDate = selected; render(); },
@@ -761,7 +882,7 @@ function render() {
       onOpenTask: (task) => taskModal?.open({ mode: 'edit', task }),
     });
   } else if (activeRoute === 'presupuestos') {
-    bindPresupuestos({
+    routeMod.bindPresupuestos({
       quotes,
       clients: workspace?.clients ?? [],
       prospects: workspace?.prospects ?? [],
@@ -798,18 +919,20 @@ function render() {
           currency: currency || 'ARS',
           created_by: profile?.id ?? null,
         });
+        showFeedback('Presupuesto guardado.', 'ok');
       },
-      onStatus: (id, status) => updateQuote(id, { status }),
-      onDuplicate: (id) => duplicateQuote(id),
+      onStatus: async (id, status) => { const res = await updateQuote(id, { status }); showFeedback('Estado del presupuesto actualizado.', 'ok'); return res; },
+      onDuplicate: async (id) => { const res = await duplicateQuote(id); showFeedback('Presupuesto duplicado.', 'ok'); return res; },
       onConvert: async (id, prospectId, input) => {
         const client = await convertProspectToClient(prospectId, { ...input, owner_id: profile?.id ?? null });
         await updateQuote(id, { client_id: client.id, prospect_id: prospectId });
+        showFeedback('Prospecto convertido a cliente.', 'ok');
       },
       onPdf: (quote) => generateQuotePdf(quote.id),
       onRefresh: async () => { await refreshWorkspace(); quotes = await listQuotes(); render(); },
     });
   } else if (activeRoute === 'facturacion-reportes') {
-    bindFacturacionReportes({
+    routeMod.bindFacturacionReportes({
       projects: activeProjects,
       clients: workspace?.clients ?? [],
       timeEntries: workspace?.timeEntries ?? [],
@@ -827,13 +950,39 @@ function render() {
       onError: (message) => showFeedback(message),
     });
   } else if (activeRoute === 'ticketera') {
-    bindTiquetera({
+    routeMod.bindTiquetera({
       tickets,
+      users: workspace?.users ?? [],
       currentUser: profile,
+      selectedTicketCode,
       onCreate: async (input) => {
-        const created = await createTicket(input);
+        const { files = [], ...ticketInput } = input;
+        const fileList = Array.from(files || []).filter(Boolean);
+        for (const file of fileList) validateTicketAttachment(file);
+        const created = await createTicket(ticketInput);
+        let uploadError = null;
+        if (created?.id && fileList.length) {
+          try {
+            await uploadTicketAttachments(created.id, fileList);
+          } catch (error) {
+            uploadError = error;
+          }
+        }
         tickets = await listTickets();
-        openTicketThreadId = created?.id ?? null;
+        if (uploadError) {
+          const dialog = document.querySelector('#new-ticket-dialog');
+          document.querySelector('#new-ticket-form')?.reset();
+          if (typeof dialog?.close === 'function' && dialog.open) dialog.close();
+          else dialog?.removeAttribute('open');
+          const targetHash = created?.ticket_code ? `#ticketera/${created.ticket_code}` : '#ticketera';
+          if (window.location.hash !== targetHash) window.location.hash = targetHash;
+          render();
+          showFeedback(
+            `Se creó ${created?.ticket_code || 'el ticket'}, pero falló la subida de adjuntos: ${localizeError(uploadError)}`,
+            'danger'
+          );
+          return;
+        }
         render();
         showFeedback('Ticket creado correctamente.', 'ok');
       },
@@ -845,45 +994,132 @@ function render() {
       },
       onDelete: async (id) => {
         await deleteTicket(id);
-        if (openTicketThreadId === id) openTicketThreadId = null;
         tickets = await listTickets();
+        if (window.location.hash !== '#ticketera') window.location.hash = '#ticketera';
         render();
         showFeedback('Ticket eliminado.', 'ok');
       },
-      onAddComment: async (ticketId, body) => {
-        await createTicketComment({ ticket_id: ticketId, body });
+      onAddComment: async (ticketId, body, files = []) => {
+        const cleanBody = String(body ?? '').trim();
+        const fileList = Array.from(files || []).filter(Boolean);
+        for (const file of fileList) validateTicketAttachment(file);
+        if (!cleanBody && !fileList.length) {
+          throw new Error('Escribí un comentario o adjuntá un archivo antes de enviarlo.');
+        }
+
+        if (cleanBody) {
+          const comment = await createTicketComment({ ticket_id: ticketId, body: cleanBody });
+          let uploadError = null;
+          if (fileList.length) {
+            try {
+              await uploadTicketAttachments(ticketId, fileList, { commentId: comment.id });
+            } catch (error) {
+              uploadError = error;
+            }
+          }
+          tickets = await listTickets();
+          render();
+          if (uploadError) {
+            showFeedback(`El comentario se publicó, pero falló la subida de adjuntos: ${localizeError(uploadError)}`, 'danger');
+            return;
+          }
+          showFeedback('Comentario publicado.', 'ok');
+          return;
+        }
+
+        await uploadTicketAttachments(ticketId, fileList);
         tickets = await listTickets();
-        openTicketThreadId = ticketId;
         render();
-        showFeedback('Comentario publicado.', 'ok');
+        showFeedback('Adjuntos subidos correctamente.', 'ok');
       },
-      onDeleteComment: async (commentId, ticketId) => {
+      onDeleteComment: async (commentId) => {
         await deleteTicketComment(commentId);
         tickets = await listTickets();
-        openTicketThreadId = ticketId;
         render();
         showFeedback('Comentario eliminado.', 'ok');
       },
-      onToggleThread: (ticketId) => {
-        openTicketThreadId = ticketId;
+      onUploadAttachments: async (ticketId, files) => {
+        const fileList = Array.from(files || []).filter(Boolean);
+        for (const file of fileList) validateTicketAttachment(file);
+        await uploadTicketAttachments(ticketId, fileList);
+        tickets = await listTickets();
+        render();
+        showFeedback('Adjuntos subidos correctamente.', 'ok');
+      },
+      onOpenAttachment: async (filePath) => {
+        const url = await getTicketAttachmentUrl(filePath);
+        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      },
+      onDownloadAttachment: async (filePath, fileName) => {
+        const url = await getTicketAttachmentUrl(filePath, { downloadName: fileName || 'archivo' });
+        if (!url) return;
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || 'archivo';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      },
+      onDeleteAttachment: async (attachment) => {
+        await deleteTicketAttachment(attachment);
+        if (attachment?.file_path) {
+          ticketAttachmentUrls.delete(attachment.file_path);
+          ticketAttachmentInFlight.delete(attachment.file_path);
+        }
+        tickets = await listTickets();
+        render();
+        showFeedback('Adjunto eliminado.', 'ok');
       },
       onFilterChange: (nextFilters) => {
         ticketFilters = { ...ticketFilters, ...nextFilters };
         render();
       },
+      onResolveAttachmentUrls: async (attachments = []) => {
+        const pending = (Array.isArray(attachments) ? attachments : []).filter((att) => (
+          att?.file_path
+          && isTicketImageAttachment(att)
+          && !ticketAttachmentUrls.has(att.file_path)
+          && !ticketAttachmentInFlight.has(att.file_path)
+        ));
+        if (!pending.length) return;
+        await Promise.all(pending.map(async (att) => {
+          const filePath = att.file_path;
+          ticketAttachmentInFlight.add(filePath);
+          let url = null;
+          try {
+            url = (await getTicketAttachmentUrl(filePath)) || null;
+          } catch {
+            url = null;
+          } finally {
+            ticketAttachmentInFlight.delete(filePath);
+          }
+          ticketAttachmentUrls.set(filePath, url);
+          document.querySelectorAll('img[data-attachment-preview-path]').forEach((img) => {
+            if (img.dataset.attachmentPreviewPath !== filePath) return;
+            if (url) {
+              img.src = url;
+              img.classList.remove('hidden');
+            } else {
+              img.removeAttribute('src');
+              img.classList.add('hidden');
+            }
+          });
+        }));
+      },
     });
   } else if (activeRoute === 'perfil') {
-    bindPerfil({
+    routeMod.bindPerfil({
       profile,
       onSignOut: handleSignOut,
       onOpenOnboarding: openOnboardingManual,
-      onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); },
-      onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); },
-      onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); },
-      onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); },
-      onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); },
+      onSave: async (changes) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, changes)) }; render(); showFeedback('Cambios guardados en tu perfil.', 'ok'); },
+      onSelectBackgroundColor: async (id) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { background_color_id: id })) }; render(); showFeedback('Color actualizado.', 'ok'); },
+      onUploadAvatar: async (file) => { const result = await uploadProfileAvatar(profile.id, file); profile = { ...profile, ...result.profile, avatar_url: result.avatar_url }; render(); showFeedback('Avatar actualizado.', 'ok'); },
+      onRemoveAvatar: async () => { profile = { ...profile, ...(await removeProfileAvatar(profile.id)) }; render(); showFeedback('Avatar quitado.', 'ok'); },
+      onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); render(); showFeedback('Correo agregado.', 'ok'); },
       onResendEmail: resendEmailVerification,
-      onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); },
+      onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); render(); showFeedback('Correo eliminado.', 'ok'); },
       onTestEod: async () => {
         const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
         if (error) throw new Error(localizeError(error));
@@ -891,29 +1127,32 @@ function render() {
       },
     });
   } else if (activeRoute === 'configuracion') {
-    bindConfiguracion({
+    routeMod.bindConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
       exchangeRate,
       onOpenOnboarding: openOnboardingManual,
-      renderInicioPreview: (draftLayout) => renderInicio({
-        selectedClient: effectiveInicioClient,
-        timer,
-        inicioLayout: draftLayout,
-        customKpis: userKpis,
-        kpiData,
-        previewMode: true,
-        currentUserId,
-        exchangeRate,
-        userTaskColorDots: workspace?.userTaskColorDots ?? {},
-      }),
-      onSaveInicioLayout: async (layoutJson) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: layoutJson })) }; render(); },
-      onResetInicioLayout: async () => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: null })) }; render(); },
+      renderInicioPreview: (draftLayout) => (routeModules.inicio?.renderInicio
+        ? routeModules.inicio.renderInicio({
+            selectedClient: effectiveInicioClient,
+            timer,
+            inicioLayout: draftLayout,
+            customKpis: userKpis,
+            kpiData,
+            previewMode: true,
+            currentUserId,
+            exchangeRate,
+            userTaskColorDots: workspace?.userTaskColorDots ?? {},
+          })
+        : '<div class="p-4 text-[12px] muted">Cargando vista previa…</div>'),
+      onSaveInicioLayout: async (layoutJson) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: layoutJson })) }; render(); showFeedback('Diseño de Inicio guardado.', 'ok'); },
+      onResetInicioLayout: async () => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: null })) }; render(); showFeedback('Diseño de Inicio restablecido.', 'ok'); },
       onSaveExchangeRate: async (rate) => {
         await setExchangeRate(rate);
         await refreshWorkspace();
         auditLogs = await listAuditLogs(auditFilters);
         render();
+        showFeedback('Cotización guardada.', 'ok');
       },
       data: {
         clients: workspace?.clients ?? [],
@@ -923,12 +1162,12 @@ function render() {
         users: workspace?.users ?? [],
         quotes,
       },
-      onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
-      onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
-      onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); },
-      onCreateKpi: async (input) => { await createUserKpi({ ...input, user_id: profile?.id, is_active: true }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); },
-      onDeleteKpi: async (id) => { await deleteUserKpi(id); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); },
-      onToggleKpi: async (id, is_active) => { await updateUserKpi(id, { is_active }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); },
+      onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Plantilla guardada.', 'ok'); },
+      onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Cambios guardados en la plantilla.', 'ok'); },
+      onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Plantilla eliminada.', 'ok'); },
+      onCreateKpi: async (input) => { await createUserKpi({ ...input, user_id: profile?.id, is_active: true }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI guardado.', 'ok'); },
+      onDeleteKpi: async (id) => { await deleteUserKpi(id); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI eliminado.', 'ok'); },
+      onToggleKpi: async (id, is_active) => { await updateUserKpi(id, { is_active }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI actualizado.', 'ok'); },
       onAuditFilter: async (filters) => {
         auditFilters = {
           table_name: filters?.table_name || '',
@@ -939,7 +1178,19 @@ function render() {
       },
     });
   } else {
-    bindInicio(inicioCallbacks);
+    routeMod.bindInicio(inicioCallbacks);
+  }
+
+  if (preserveTicketSearchFocus) {
+    const nextSearchInput = document.querySelector('#ticket-search-input');
+    if (nextSearchInput) {
+      nextSearchInput.focus({ preventScroll: true });
+      if (typeof searchSelectionStart === 'number' && typeof searchSelectionEnd === 'number') {
+        try {
+          nextSearchInput.setSelectionRange(searchSelectionStart, searchSelectionEnd);
+        } catch {}
+      }
+    }
   }
 }
 
@@ -1072,7 +1323,7 @@ async function startTrackedTime(entry) {
 async function persistStoppedEntry(entry) {
   try {
     const closed = await stopTimeEntry(entry.id, entry.ended_at);
-    addStoppedTimeEntry({ ...entry, ...closed });
+    routeModules['tiempo-dia']?.addStoppedTimeEntry?.({ ...entry, ...closed });
     await refreshWorkspace();
     render();
   } catch (error) {
@@ -1086,8 +1337,9 @@ async function refreshWorkspace() {
   if (route === 'presupuestos') quotes = await listQuotes();
   else if (route === 'ticketera') tickets = await listTickets();
   else if (route === 'facturacion-reportes') {
+    const mod = await ensureRouteModuleAsync('facturacion-reportes');
     billingDocuments = await listBillingDocuments();
-    billingProfitabilities = await loadFacturacionProfitabilities(workspace?.projects ?? []);
+    billingProfitabilities = await mod.loadFacturacionProfitabilities(workspace?.projects ?? []);
   }
 }
 
@@ -1097,6 +1349,10 @@ async function establishSession(nextSession) {
     try { await signOut(); } catch {}
     session = null; profile = null; workspace = null; clearRuntimeData();
     renderAuthError('Tu cuenta todavía no fue verificada. Revisá tu correo para activarla.');
+    return;
+  }
+  if (session?.user?.id === nextSession.user.id && profile && workspace) {
+    session = nextSession;
     return;
   }
   if (sessionLoadingFor === nextSession.user.id) return;
@@ -1114,12 +1370,14 @@ async function establishSession(nextSession) {
     auditLogs = await listAuditLogs(auditFilters);
     session = nextSession;
     workspace = await dataStore.initialize();
-    const [loadedQuotes, loadedTickets, loadedDocs, loadedProfits] = await Promise.all([
+    const initialRoute = getRoute();
+    const [loadedQuotes, loadedTickets] = await Promise.all([
       listQuotes(),
       listTickets().catch(() => []),
-      listBillingDocuments().catch(() => []),
-      loadFacturacionProfitabilities(workspace?.projects ?? []),
+      ensureRouteModuleAsync(initialRoute).catch(() => null),
     ]);
+    const loadedDocs = initialRoute === 'facturacion-reportes' ? billingDocuments : [];
+    const loadedProfits = initialRoute === 'facturacion-reportes' ? billingProfitabilities : {};
     quotes = loadedQuotes;
     tickets = loadedTickets;
     billingDocuments = loadedDocs;
@@ -1164,7 +1422,9 @@ async function handleSignOut() {
     if (timer.isRunning()) { timer.stop(); await pendingTimerStop; }
     if (isSupabaseConfigured()) await signOut();
     sessionStorage.removeItem('vune_demo_session');
-    session = null; profile = null; workspace = null; quotes = []; tickets = []; ticketFilters = { category: 'all', status: 'all' };
+    session = null; profile = null; workspace = null; quotes = []; tickets = []; ticketFilters = { ...INITIAL_TICKET_FILTERS };
+    ticketAttachmentUrls.clear();
+    ticketAttachmentInFlight.clear();
     projectsTab = 'active'; tiempoViewMode = 'day'; billingDocuments = []; billingProfitabilities = {};
     userKpis = []; profileEmails = []; auditLogs = []; recoveryMode = false;
     onboardingOpen = false; onboardingStep = -1; onboardingCard = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
@@ -1177,24 +1437,107 @@ async function handleSignOut() {
   } catch (error) { showFeedback(localizeError(error, 'No se pudo cerrar la sesión.')); }
 }
 
+function closeNotificationsPanel(panel) {
+  panel?.classList.add('hidden');
+  document.querySelector('.topbar-notifications')?.setAttribute('aria-expanded', 'false');
+}
+
+function syncTopbarUnreadIndicator() {
+  const unreadCount = workspace?.notifications?.filter((item) => !item.is_read).length ?? 0;
+  const bellBtn = document.querySelector('.topbar-notifications');
+  if (bellBtn) {
+    bellBtn.setAttribute('aria-label', `Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}`);
+    let dot = bellBtn.querySelector('span.rounded-full');
+    if (unreadCount > 0 && !dot) {
+      dot = document.createElement('span');
+      dot.className = 'absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--vune-burgundy)]';
+      bellBtn.appendChild(dot);
+    } else if (unreadCount === 0 && dot) {
+      dot.remove();
+    }
+  }
+  const panelCount = document.querySelector('#notifications-panel-unread-count');
+  if (panelCount) panelCount.textContent = `${unreadCount} sin leer`;
+}
+
 async function showNotifications(panel) {
   try {
     const notifications = await listNotifications({ unreadOnly: false });
-    panel.innerHTML = notifications.length
-      ? `<div class="mb-2 flex items-center justify-between px-1"><h2 class="text-[13px] font-semibold">Notificaciones</h2><span class="text-[10px] muted">${notifications.filter((item) => !item.is_read).length} sin leer</span></div><ul class="max-h-80 space-y-1 overflow-y-auto">${notifications.map((item) => `<li class="flex items-center"><button class="notification-read flex flex-1 items-start gap-2 rounded-lg p-2 text-left hover:bg-[var(--surface-hover)]" type="button" data-notification-id="${escapeHtml(item.id)}"><span class="mt-1 h-2 w-2 shrink-0 rounded-full ${item.is_read ? 'bg-transparent' : 'bg-[var(--vune-cyan)]'}"></span><span><strong class="block text-[12px]">${escapeHtml(item.title)}</strong><small class="muted">${escapeHtml(getNotificationTypeLabel(item.type))}</small></span></button>${item.dismissed_at ? '' : `<button class="notification-dismiss px-2 text-[11px] muted" data-notification-id="${escapeHtml(item.id)}" type="button" aria-label="Descartar">×</button>`}</li>`).join('')}</ul>`
-      : '<div class="p-3 text-[12px] muted">No hay notificaciones.</div>';
-    panel.querySelectorAll('.notification-read').forEach((button) => button.addEventListener('click', async () => {
-      try { await markNotificationRead(button.dataset.notificationId); await refreshWorkspace(); button.querySelector('span').classList.remove('bg-[var(--vune-cyan)]'); }
-      catch (error) { showFeedback(localizeError(error)); }
+    const liveAlerts = buildLiveWorkspaceAlerts({
+      workspace,
+      tickets,
+      timer,
+      currentUserId: profile?.id ?? null,
+    });
+    const unreadCount = notifications.filter((item) => !item.is_read).length;
+    const liveHtml = liveAlerts.length
+      ? `<div class="mb-2 rounded-lg border border-[var(--border-default)] bg-[var(--vune-cream)]/60 p-2"><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide muted">Resumen en vivo</p><ul class="space-y-1">${liveAlerts.map((alert) => `<li><a class="live-alert-link block rounded-md px-1.5 py-1 text-left hover:bg-white" href="${escapeHtml(alert.route)}"><strong class="block text-[11px] font-semibold">${escapeHtml(alert.title)}</strong>${alert.detail ? `<small class="block text-[10px] muted">${escapeHtml(alert.detail)}</small>` : ''}</a></li>`).join('')}</ul></div>`
+      : '';
+    const listHtml = notifications.length
+      ? `<ul class="max-h-72 space-y-1 overflow-y-auto">${notifications.map((item) => {
+          const summary = formatNotificationSummary(item);
+          const route = getNotificationRoute(item);
+          const innerHtml = `<span class="mt-1 h-2 w-2 shrink-0 rounded-full ${item.is_read ? 'bg-transparent' : 'bg-[var(--vune-cyan)]'}"></span><span><strong class="block text-[12px]">${escapeHtml(item.title)}</strong>${summary ? `<span class="block text-[11px] text-[var(--text-secondary)]">${escapeHtml(summary)}</span>` : ''}<small class="muted">${escapeHtml(getNotificationTypeLabel(item.type))}</small></span>`;
+          const triggerHtml = route
+            ? `<a class="notification-read flex flex-1 items-start gap-2 rounded-lg p-2 text-left text-inherit no-underline hover:bg-[var(--surface-hover)]" href="${escapeHtml(route)}" data-notification-id="${escapeHtml(item.id)}" data-notification-route="${escapeHtml(route)}">${innerHtml}</a>`
+            : `<button class="notification-read flex flex-1 items-start gap-2 rounded-lg p-2 text-left hover:bg-[var(--surface-hover)]" type="button" data-notification-id="${escapeHtml(item.id)}">${innerHtml}</button>`;
+          return `<li class="flex items-start">${triggerHtml}${item.dismissed_at ? '' : `<button class="notification-dismiss px-2 py-2 text-[11px] muted" data-notification-id="${escapeHtml(item.id)}" type="button" aria-label="Descartar">×</button>`}</li>`;
+        }).join('')}</ul>`
+      : '<div class="p-2 text-[12px] muted">No hay notificaciones registradas.</div>';
+
+    panel.innerHTML = `<div class="mb-2 flex items-center justify-between px-1"><h2 class="text-[13px] font-semibold">Notificaciones</h2><span id="notifications-panel-unread-count" class="text-[10px] muted">${unreadCount} sin leer</span></div>${liveHtml}${listHtml}`;
+    panel.querySelectorAll('.live-alert-link').forEach((link) => link.addEventListener('click', () => {
+      closeNotificationsPanel(panel);
+    }));
+    panel.querySelectorAll('.notification-read').forEach((el) => el.addEventListener('click', async (event) => {
+      const targetRoute = el.dataset.notificationRoute || '';
+      if (targetRoute) event.preventDefault();
+      try {
+        await markNotificationRead(el.dataset.notificationId);
+        await refreshWorkspace();
+        if (targetRoute) {
+          if (getRoute() !== 'ticketera') tickets = await listTickets();
+          closeNotificationsPanel(panel);
+          if (window.location.hash !== targetRoute) window.location.hash = targetRoute;
+          render();
+        } else {
+          el.querySelector('span')?.classList.remove('bg-[var(--vune-cyan)]');
+          syncTopbarUnreadIndicator();
+        }
+      } catch (error) { showFeedback(localizeError(error)); }
     }));
     panel.querySelectorAll('.notification-dismiss').forEach((button) => button.addEventListener('click', async () => {
-      try { await dismissNotification(button.dataset.notificationId); await refreshWorkspace(); await showNotifications(panel); }
-      catch (error) { showFeedback(localizeError(error)); }
+      try {
+        await dismissNotification(button.dataset.notificationId);
+        await refreshWorkspace();
+        syncTopbarUnreadIndicator();
+        await showNotifications(panel);
+      } catch (error) { showFeedback(localizeError(error)); }
     }));
   } catch (error) { panel.innerHTML = `<p class="p-3 text-[12px] text-[var(--status-danger-fg)]">${escapeHtml(localizeError(error, 'No se pudieron cargar las notificaciones.'))}</p>`; }
 }
 
-window.addEventListener('hashchange', render);
+async function handleHashChange() {
+  if (session && profile && window.location.hash === lastSyncedHash) return;
+  const previousRoute = lastRenderedRoute;
+  const { route, selectedTicketCode } = parseHashRoute();
+  render();
+  if (session && profile && route === 'ticketera') {
+    const enteringTicketera = previousRoute !== 'ticketera';
+    const missingSelectedTicket = Boolean(
+      selectedTicketCode
+      && !tickets.some((item) => String(item?.ticket_code || item?.code || '').trim().toUpperCase() === selectedTicketCode)
+    );
+    if (enteringTicketera || missingSelectedTicket) {
+      try {
+        tickets = await listTickets();
+        if (getRoute() === 'ticketera') render();
+      } catch {}
+    }
+  }
+}
+
+window.addEventListener('hashchange', handleHashChange);
 if (!window.location.hash) window.history.replaceState(null, '', isSupabaseConfigured() ? '#login' : '#inicio');
 
 if (window.location.hash.includes('type=invite') || window.location.hash.includes('type=recovery')) {
@@ -1211,7 +1554,9 @@ async function bootstrap() {
   authSubscription = onAuthStateChange((event, nextSession) => {
     window.setTimeout(() => {
       if (event === 'SIGNED_OUT') {
-        session = null; profile = null; workspace = null; quotes = []; tickets = []; billingDocuments = []; billingProfitabilities = {}; userKpis = []; profileEmails = []; auditLogs = [];
+        session = null; profile = null; workspace = null; quotes = []; tickets = []; ticketFilters = { ...INITIAL_TICKET_FILTERS };
+        ticketAttachmentUrls.clear(); ticketAttachmentInFlight.clear();
+        billingDocuments = []; billingProfitabilities = {}; userKpis = []; profileEmails = []; auditLogs = [];
         clearRuntimeData();
         if (timer.isRunning()) timer.stop();
         window.history.replaceState(null, '', '#login');
@@ -1220,7 +1565,15 @@ async function bootstrap() {
         session = nextSession; recoveryMode = true; invitationMode = false; renderAuthError('', true);
       } else if (event === 'SIGNED_IN' && nextSession && invitationMode) {
         session = nextSession; recoveryMode = true; invitationMode = false; renderAuthError('', true);
-      } else if (nextSession && ['SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) establishSession(nextSession);
+      } else if (event === 'TOKEN_REFRESHED' && nextSession) {
+        if (session?.user?.id === nextSession.user?.id && profile && workspace) {
+          session = nextSession;
+        } else {
+          establishSession(nextSession);
+        }
+      } else if (nextSession && ['SIGNED_IN', 'USER_UPDATED'].includes(event)) {
+        establishSession(nextSession);
+      }
     }, 0);
   });
   try {

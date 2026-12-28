@@ -6,6 +6,7 @@ import { renderInicio } from '../src/pages/Inicio.js';
 import { renderProyectos } from '../src/pages/Proyectos.js';
 import { renderTiempoDia } from '../src/pages/TiempoDia.js';
 import { renderTiquetera } from '../src/pages/Tiquetera.js';
+import { buildLiveWorkspaceAlerts, formatNotificationSummary } from '../src/services/notifications.js';
 
 test('Inicio no filtra puntos de color de clientes ajenos en asignaciones ni en calendario mini', () => {
   const today = new Date();
@@ -241,11 +242,131 @@ test('Ticketera usa el nombre Ticketera y renderiza conversación interna con co
       },
     ],
     currentUser: { id: 'u1', full_name: 'Román', role: 'designer', time_format: '24h' },
-    openThreadId: 'tk-1',
+    selectedTicketCode: 'TIQ-0001',
   });
   assert.match(html, /Ticketera interna/);
   assert.doesNotMatch(html, /Tiquetera interna/);
   assert.match(html, /Conversación \(1\)/);
   assert.match(html, /Primer comentario del hilo interno/);
   assert.match(html, /class="ticket-comment-form/);
+});
+
+test('Inicio muestra tag de cliente y selector rápido de estado por tarea (TIQ-0007, TIQ-0009)', () => {
+  try {
+    replaceRuntimeData({
+      clients: [
+        { id: 'c1', name: 'Norte Café', abbreviation: 'NCF', owner_id: 'u1' },
+      ],
+      projects: [
+        { id: 'p1', client_id: 'c1', name: 'digital', abbreviation: 'DIG', client: 'Norte Café', billing_type: 'hourly', hourly_rate: 100 },
+      ],
+      tasks: [
+        {
+          id: 't1',
+          project_id: 'p1',
+          clientId: 'c1',
+          title: 'Revisar piezas',
+          name: 'Revisar piezas',
+          status: 'in_progress',
+          tag: 'Diseño',
+          is_billable: true,
+        },
+      ],
+      timeEntries: [],
+      users: [{ id: 'u1', full_name: 'Román' }],
+    });
+
+    const html = renderInicio({
+      selectedClient: 'all',
+      timer: { getActiveEntry: () => null, isRunning: () => false },
+      currentUserId: 'u1',
+    });
+
+    assert.match(html, /DIG\.NCF/);
+    assert.match(html, /Norte Café/);
+    assert.match(html, /class="inicio-task-status/);
+    assert.match(html, /En curso/);
+  } finally {
+    clearRuntimeData();
+  }
+});
+
+test('Tiquetera incluye adjuntos en modal, vista de detalle y diálogo sin cierre por clic afuera (TIQ-0006)', () => {
+  const sampleTickets = [
+    {
+      id: 'tk-att',
+      ticket_code: 'TIQ-0099',
+      title: 'Con adjunto',
+      description: 'Captura adjunta',
+      category: 'bug',
+      priority: 'high',
+      status: 'open',
+      created_by: 'u1',
+      created_at: '2026-12-28T15:00:00.000Z',
+      comments: [],
+      attachments: [
+        {
+          id: 'att-1',
+          ticket_id: 'tk-att',
+          file_name: 'captura.png',
+          file_path: 'tickets/tk-att/captura.png',
+          mime_type: 'image/png',
+          file_size: 20480,
+          uploaded_by: 'u1',
+        },
+      ],
+    },
+  ];
+  const currentUser = { id: 'u1', full_name: 'Román', role: 'designer', time_format: '24h' };
+
+  const listHtml = renderTiquetera({ tickets: sampleTickets, currentUser });
+  assert.match(listHtml, /id="new-ticket-dialog"[^>]*closedby="closerequest"/);
+  assert.match(listHtml, /id="ticket-attachments-input"/);
+  assert.match(listHtml, /href="#ticketera\/TIQ-0099"/);
+
+  const detailHtml = renderTiquetera({
+    tickets: sampleTickets,
+    currentUser,
+    selectedTicketCode: 'TIQ-0099',
+  });
+  assert.match(detailHtml, /Ticketera interna/);
+  assert.match(detailHtml, /id="ticket-resolution-dialog"[^>]*closedby="closerequest"/);
+  assert.match(detailHtml, /class="ticket-detail-file-input/);
+  assert.match(detailHtml, /class="ticket-attachment-open/);
+  assert.match(detailHtml, /captura\.png/);
+  assert.match(detailHtml, /20\.0 KB/);
+});
+
+test('Notificaciones formatea payload_json y genera alertas en vivo del workspace (TIQ-0011)', () => {
+  const summary = formatNotificationSummary({
+    type: 'eod_report',
+    payload_json: {
+      hours_logged_today: 4.5,
+      upcoming_due: [{ name: 'Entrega A' }, { name: 'Entrega B' }],
+    },
+  });
+  assert.match(summary, /4,50 hs registradas/);
+  assert.match(summary, /2 vencen pronto/);
+
+  const alerts = buildLiveWorkspaceAlerts({
+    workspace: {
+      clients: [{ id: 'c1', name: 'Estudio Sur', monthly_hour_limit: 10, owner_id: 'u1' }],
+      projects: [{ id: 'p1', client_id: 'c1', name: 'Web', usage_factor: 1 }],
+      tasks: [{ id: 't1', project_id: 'p1', title: 'Entrega urgente', status: 'todo', due_date: '2020-01-01', assignee_id: 'u1' }],
+      timeEntries: [{
+        id: 'te1',
+        project_id: 'p1',
+        duration_seconds: 8 * 3600,
+        started_at: new Date(Date.now() - 8 * 3600 * 1000).toISOString(),
+        ended_at: new Date().toISOString(),
+      }],
+    },
+    tickets: [{ id: 'tk1', status: 'open' }],
+    timer: { isRunning: () => false },
+    currentUserId: 'u1',
+  });
+
+  assert.ok(alerts.some((a) => a.title.includes('80%')));
+  assert.ok(alerts.some((a) => a.title.includes('vencida')));
+  assert.ok(alerts.some((a) => a.title.includes('Ticketera')));
 });
