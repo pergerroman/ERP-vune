@@ -30,6 +30,8 @@
   --status-warn-fg: var(--vune-orange);
   --status-danger-bg: rgba(161, 49, 91, 0.14);
   --status-danger-fg: var(--vune-burgundy);
+  --status-info-bg: rgba(50, 200, 225, 0.16);
+  --status-info-fg: #0e6b7c;
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Averia Gruesa Libre', cursive;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -72,7 +74,7 @@
 .status-ok { color: var(--status-ok-fg); background: var(--status-ok-bg); }
 .status-warn { color: var(--status-warn-fg); background: var(--status-warn-bg); }
 .status-danger { color: var(--status-danger-fg); background: var(--status-danger-bg); }
-.status-info { color: #0e6b7c; background: rgba(50, 200, 225, .16); }
+.status-info { color: var(--status-info-fg); background: var(--status-info-bg); }
 .timer-running { color: #0e6b7c; background: var(--vune-cyan); }
 .calendar-day { display: grid; min-height: 36px; place-items: center; border-radius: 9px; }
 .calendar-day--today { color: var(--action-primary-fg); background: var(--action-primary-bg); }

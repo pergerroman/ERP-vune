@@ -305,7 +305,7 @@ function showFeedback(message, type = 'danger') {
   const toneClass = type === 'danger'
     ? 'border-[var(--status-danger-fg)]/25 text-[var(--status-danger-fg)]'
     : 'border-[var(--status-ok-fg)]/25 text-[var(--status-ok-fg)]';
-  feedback.className = `fixed bottom-5 right-5 z-[220] m-0 max-w-sm rounded-xl border bg-white px-4 py-3 text-[12px] font-medium shadow-md ${toneClass}`;
+  feedback.className = `fixed inset-auto bottom-5 right-5 z-[220] m-0 max-w-sm rounded-xl border bg-white px-4 py-3 text-[12px] font-medium shadow-md ${toneClass}`;
   try {
     if (typeof feedback.showPopover === 'function' && !feedback.matches(':popover-open')) {
       feedback.showPopover();
@@ -528,7 +528,7 @@ function render() {
     avatarColor,
     unreadCount,
     currentUserId,
-  })}${onboardingHtml}<div id="app-feedback" popover="manual" class="hidden" role="status" aria-live="polite"></div>`;
+  })}${onboardingHtml}<div id="app-feedback" popover="manual" class="hidden inset-auto" role="status" aria-live="polite"></div>`;
 
   taskModalDirty = false;
   projectDetailDirty = false;
@@ -943,8 +943,10 @@ function render() {
       onStateChange: (changes) => { facturacionState = { ...facturacionState, ...changes }; render(); },
       onRefresh: async () => {
         await refreshWorkspace();
-        billingDocuments = await listBillingDocuments();
-        billingProfitabilities = await loadFacturacionProfitabilities(workspace?.projects ?? []);
+        if (getRoute() !== 'facturacion-reportes') {
+          billingDocuments = await listBillingDocuments();
+          billingProfitabilities = await routeMod.loadFacturacionProfitabilities(workspace?.projects ?? []);
+        }
         render();
       },
       onError: (message) => showFeedback(message),

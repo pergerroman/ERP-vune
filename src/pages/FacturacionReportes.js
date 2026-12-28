@@ -233,9 +233,12 @@ function docRow(doc, clients, projects, quotes) {
   const client = clients.find((item) => item.id === doc.client_id);
   const project = projects.find((item) => item.id === doc.project_id);
   const quote = quotes.find((item) => item.id === doc.quote_id);
+  const docTitle = doc.title || doc.file_name || 'Archivo';
+  const docPath = doc.file_url || doc.file_path || doc.storage_path || '';
+  const downloadName = doc.title || doc.file_name || 'documento';
   return `<li class="document-row flex items-center justify-between gap-3 px-5 py-4" data-document-row data-type="${safe(doc.doc_type)}" data-client="${safe(doc.client_id || '')}">
-    <div class="min-w-0"><strong class="block truncate text-[12px] font-medium" title="${safe(doc.file_name)}">${safe(doc.file_name || doc.title || 'Archivo')}</strong><div class="mt-1 flex flex-wrap items-center gap-2"><span class="${TYPE_STYLES[doc.doc_type] || ''} rounded-full px-2 py-0.5 text-[10px]">${safe(TYPES[doc.doc_type] || 'Otro')}</span><span class="text-[11px] muted">${safe(client?.name || 'Sin cliente')}</span>${project ? `<span class="text-[11px] muted">${safe(projectName(project))}</span>` : ''}${quote ? `<span class="text-[11px] muted">${safe(quote.quote_number || 'Presupuesto')}</span>` : ''}<time class="tabular-nums text-[10px] muted">${dateLabel(doc.created_at)}</time></div></div>
-    <div class="shrink-0"><button type="button" class="document-open rounded-full border border-[var(--border-default)] px-3 py-1.5 text-[10px] hover:bg-[var(--surface-hover)]" data-path="${safe(doc.file_path || doc.storage_path || '')}" data-name="${safe(doc.file_name || 'documento')}">Ver / Descargar</button></div>
+    <div class="min-w-0"><strong class="block truncate text-[12px] font-medium" title="${safe(docTitle)}">${safe(docTitle)}</strong><div class="mt-1 flex flex-wrap items-center gap-2"><span class="${TYPE_STYLES[doc.doc_type] || ''} rounded-full px-2 py-0.5 text-[10px]">${safe(TYPES[doc.doc_type] || 'Otro')}</span><span class="text-[11px] muted">${safe(client?.name || 'Sin cliente')}</span>${project ? `<span class="text-[11px] muted">${safe(projectName(project))}</span>` : ''}${quote ? `<span class="text-[11px] muted">${safe(quote.quote_number || 'Presupuesto')}</span>` : ''}<time class="tabular-nums text-[10px] muted">${dateLabel(doc.created_at)}</time></div></div>
+    <div class="shrink-0"><button type="button" class="document-open rounded-full border border-[var(--border-default)] px-3 py-1.5 text-[10px] hover:bg-[var(--surface-hover)]" data-path="${safe(docPath)}" data-name="${safe(downloadName)}">Ver / Descargar</button></div>
   </li>`;
 }
 
@@ -466,14 +469,12 @@ export function bindFacturacionReportes({
       const path = `${documentId}/${safeName}`;
       await uploadDocument(file, path);
       await createDocument({
+        title: file.name,
+        file_url: path,
+        doc_type: data.get('doc_type'),
         client_id: data.get('client_id') || null,
         project_id: data.get('project_id') || null,
         quote_id: data.get('quote_id') || null,
-        doc_type: data.get('doc_type'),
-        file_name: file.name,
-        file_path: path,
-        mime_type: file.type || null,
-        file_size: file.size,
       });
       form.reset();
       dialog?.close();
@@ -486,9 +487,14 @@ export function bindFacturacionReportes({
   });
 
   document.querySelectorAll('.document-open').forEach((button) => button.addEventListener('click', async () => {
+    const filePath = String(button.dataset.path || '').trim();
+    if (!filePath) {
+      onError('El documento no tiene una ruta de archivo válida.');
+      return;
+    }
     try {
       let url;
-      if (isSupabaseConfigured()) url = await createDocumentSignedUrl(button.dataset.path);
+      if (isSupabaseConfigured()) url = await createDocumentSignedUrl(filePath);
       else {
         onError('La descarga de archivos está disponible cuando se conecta Supabase.');
         return;

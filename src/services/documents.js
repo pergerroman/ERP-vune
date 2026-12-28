@@ -1,6 +1,35 @@
 import { requireSupabase } from '../lib/supabase.js';
 
 const BUCKET = 'erp-documents';
+const VALID_DOC_TYPES = ['invoice', 'receipt', 'contract', 'quote_pdf', 'brief', 'other'];
+
+function normalizeOptionalId(value) {
+  const clean = String(value ?? '').trim();
+  return clean || null;
+}
+
+export function buildCreateDocumentPayload(input = {}) {
+  const source = input && typeof input === 'object' ? input : {};
+  const title = String(source.title ?? '').trim() || String(source.file_name ?? '').trim();
+  if (!title) throw new Error('Falta el título del documento.');
+
+  const file_url = String(source.file_url ?? '').trim() || String(source.file_path ?? '').trim();
+  if (!file_url) throw new Error('Falta la ruta del archivo del documento.');
+
+  const doc_type = String(source.doc_type ?? '').trim();
+  if (!VALID_DOC_TYPES.includes(doc_type)) throw new Error('Tipo de documento inválido.');
+
+  const uploadedBy = normalizeOptionalId(source.uploaded_by);
+  return {
+    title,
+    file_url,
+    doc_type,
+    client_id: normalizeOptionalId(source.client_id),
+    project_id: normalizeOptionalId(source.project_id),
+    quote_id: normalizeOptionalId(source.quote_id),
+    ...(uploadedBy ? { uploaded_by: uploadedBy } : {}),
+  };
+}
 
 export async function listDocuments(filters = {}) {
   const supabase = requireSupabase();
@@ -12,8 +41,9 @@ export async function listDocuments(filters = {}) {
 }
 
 export async function createDocument(input) {
+  const payload = buildCreateDocumentPayload(input);
   const supabase = requireSupabase();
-  const { data, error } = await supabase.from('documents').insert(input).select().single();
+  const { data, error } = await supabase.from('documents').insert(payload).select().single();
   if (error) throw error;
   return data;
 }
@@ -39,8 +69,10 @@ export async function uploadDocument(file, path) {
 }
 
 export async function createDocumentSignedUrl(path, expiresIn = 3600) {
+  const cleanPath = String(path || '').trim();
+  if (!cleanPath) throw new Error('El documento no tiene una ruta de archivo válida.');
   const supabase = requireSupabase();
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, expiresIn);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(cleanPath, expiresIn);
   if (error) throw error;
   return data.signedUrl;
 }
