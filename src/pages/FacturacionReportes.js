@@ -1,7 +1,7 @@
 import { localizeError } from '../utils/errors.js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
-import { listDocuments, createDocument, uploadDocument, createDocumentSignedUrl } from '../services/documents.js';
-import { formatMoney, toArs } from '../utils/formatters.js';
+import { listDocuments, createDocument, uploadDocument, createDocumentSignedUrl, validateDocumentFile } from '../services/documents.js';
+import { formatMoney, sanitizeCsvCell, toArs } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 
 const TYPES = { invoice: 'Factura', receipt: 'Recibo', contract: 'Contrato', quote_pdf: 'Presupuesto', brief: 'Brief', other: 'Otro' };
@@ -464,8 +464,9 @@ export function bindFacturacionReportes({
       const data = new FormData(form);
       const file = data.get('file');
       if (!file?.size) throw new Error('Seleccioná un archivo válido.');
+      validateDocumentFile(file);
       const documentId = crypto.randomUUID();
-      const safeName = file.name.replace(/[^\p{L}\p{N}._-]+/gu, '-');
+      const safeName = String(file.name || '').trim().replace(/[^\p{L}\p{N}._-]+/gu, '-');
       const path = `${documentId}/${safeName}`;
       await uploadDocument(file, path);
       await createDocument({
@@ -548,7 +549,7 @@ export function bindFacturacionReportes({
         ];
       }),
     ];
-    const csv = `\uFEFF${values.map((line) => line.map((cell) => `"${String(cell ?? '').replaceAll('"', '""')}"`).join(';')).join('\r\n')}`;
+    const csv = `\uFEFF${values.map((line) => line.map((cell) => `"${sanitizeCsvCell(cell).replaceAll('"', '""')}"`).join(';')).join('\r\n')}`;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');

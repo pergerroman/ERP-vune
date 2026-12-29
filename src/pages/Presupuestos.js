@@ -172,6 +172,7 @@ export function renderPresupuestos({ quotes = [], clients = [], prospects = [], 
     const isProspect = !q.client_id && q.prospect_id;
     const prospect = prospects.find((p) => p.id === q.prospect_id);
     const locked = q.status === 'approved' && role !== 'admin';
+    const pdfDisabled = q.status === 'approved' && role !== 'admin' && !q.pdf_url;
     const currency = normalizeCurrency(q.currency);
     const isUsd = currency === 'USD';
     const arsEquivalent = isUsd ? toArs(q.total_amount, currency, exchangeRate) : null;
@@ -192,11 +193,11 @@ export function renderPresupuestos({ quotes = [], clients = [], prospects = [], 
       <td class="px-4 py-4">${locked ? '<span class="status-ok rounded-full px-2.5 py-1 text-[11px]">Aprobado · bloqueado (solo admin)</span>' : badge(q.status)}</td>
       <td class="px-4 py-4">
         <div class="flex flex-wrap justify-end gap-1">
-          <button class="quote-pdf rounded-full px-3 py-1 text-[11px] hover:bg-[var(--surface-hover)]" data-id="${safe(q.id)}" type="button">${q.pdf_url ? 'Ver PDF' : 'Generar PDF'}</button>
+          <button class="quote-pdf rounded-full px-3 py-1 text-[11px] hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-45" data-id="${safe(q.id)}" type="button" ${pdfDisabled ? 'disabled title="Solo un administrador puede generar el PDF de un presupuesto aprobado"' : ''}>${q.pdf_url ? 'Ver PDF' : 'Generar PDF'}</button>
           <select aria-label="Cambiar estado ${safe(q.quote_number)}" class="form-control quote-status !min-h-8 !py-1 !text-[11px]" data-id="${safe(q.id)}" ${locked ? 'disabled' : ''}>
             <option value="draft" ${q.status === 'draft' ? 'selected' : ''}>Borrador</option>
             <option value="sent" ${q.status === 'sent' ? 'selected' : ''}>Enviado</option>
-            <option value="approved" ${q.status === 'approved' ? 'selected' : ''}>Aprobado</option>
+            <option value="approved" ${q.status === 'approved' ? 'selected' : ''} ${role !== 'admin' && q.status !== 'approved' ? 'disabled' : ''}>Aprobado</option>
             <option value="rejected" ${q.status === 'rejected' ? 'selected' : ''}>Rechazado</option>
           </select>
           ${isProspect && !prospect?.converted_client_id ? `<button class="quote-convert rounded-full px-2 py-1 text-[11px] status-info" data-id="${safe(q.id)}" data-prospect="${safe(q.prospect_id)}" type="button">Convertir</button>` : ''}
@@ -482,11 +483,12 @@ export function bindPresupuestos({
       const quote = quotes.find((item) => item.id === button.dataset.id);
       const result = await onPdf(quote);
       if (result?.signed_url) {
-        window.open(result.signed_url, '_blank', 'noopener');
+        window.open(result.signed_url, '_blank', 'noopener,noreferrer');
       } else {
         const html = result?.html || printableQuote(quote, recipientName(quote, clients, prospects), exchangeRate);
         const win = window.open('', '_blank');
         if (win) {
+          win.opener = null;
           win.document.write(html);
           win.document.close();
           win.focus();

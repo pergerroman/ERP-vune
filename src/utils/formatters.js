@@ -127,3 +127,11 @@ export function normalizeSafeHttpUrl(raw) {
     return null;
   }
 }
+
+export function sanitizeCsvCell(value) {
+  const str = String(value ?? '');
+  if (/^[\s]*[=+\-@\t\r]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}

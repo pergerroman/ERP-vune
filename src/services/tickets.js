@@ -1,5 +1,6 @@
 import { requireSupabase } from '../lib/supabase.js';
 import { localizeError } from '../utils/errors.js';
+import { extractAvatarPath, resolveAvatarUrls } from './auth.js';
 import { createDocumentSignedUrl, uploadDocument } from './documents.js';
 
 export const TICKET_CATEGORIES = ['bug', 'idea', 'suggestion', 'omission'];
@@ -9,8 +10,11 @@ export const TICKET_PRIORITIES = ['low', 'medium', 'high', 'critical'];
 export const TICKET_CLOSE_REASONS = ['resolved', 'wont_do', 'duplicate', 'other'];
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const ALLOWED_ATTACHMENT_MIME_PREFIXES = ['image/'];
 const ALLOWED_ATTACHMENT_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
   'application/pdf',
   'text/plain',
   'text/csv',
@@ -61,6 +65,54 @@ export function sortTicketRelations(ticket) {
   const activities = Array.isArray(ticket.activities) ? [...ticket.activities].sort(byCreatedAsc) : [];
   const participant_ids = normalizeUuidArray(ticket.participant_ids);
   return { ...ticket, participant_ids, comments, attachments, activities };
+}
+
+function applyAvatarUrl(person, urlMap) {
+  if (!person || !person.avatar_url) return person;
+  const path = extractAvatarPath(person.avatar_url);
+  if (!path) return person;
+  const resolved = urlMap.has(person.avatar_url)
+    ? urlMap.get(person.avatar_url)
+    : (urlMap.has(path) ? urlMap.get(path) : null);
+  return { ...person, avatar_url: resolved ?? null };
+}
+
+export async function hydrateTicketAvatars(tickets) {
+  if (!tickets) return tickets;
+  const isSingle = !Array.isArray(tickets);
+  const list = (isSingle ? [tickets] : tickets).filter(Boolean);
+  if (!list.length) return tickets;
+
+  const rawUrls = [];
+  for (const ticket of list) {
+    if (ticket.creator?.avatar_url) rawUrls.push(ticket.creator.avatar_url);
+    if (ticket.assignee?.avatar_url) rawUrls.push(ticket.assignee.avatar_url);
+    if (Array.isArray(ticket.comments)) {
+      for (const comment of ticket.comments) {
+        if (comment?.author?.avatar_url) rawUrls.push(comment.author.avatar_url);
+      }
+    }
+    if (Array.isArray(ticket.activities)) {
+      for (const activity of ticket.activities) {
+        if (activity?.actor?.avatar_url) rawUrls.push(activity.actor.avatar_url);
+      }
+    }
+  }
+
+  const urlMap = await resolveAvatarUrls(rawUrls);
+  const hydrated = list.map((ticket) => ({
+    ...ticket,
+    creator: applyAvatarUrl(ticket.creator, urlMap),
+    assignee: applyAvatarUrl(ticket.assignee, urlMap),
+    comments: Array.isArray(ticket.comments)
+      ? ticket.comments.map((comment) => (comment ? { ...comment, author: applyAvatarUrl(comment.author, urlMap) } : comment))
+      : ticket.comments,
+    activities: Array.isArray(ticket.activities)
+      ? ticket.activities.map((activity) => (activity ? { ...activity, actor: applyAvatarUrl(activity.actor, urlMap) } : activity))
+      : ticket.activities,
+  }));
+
+  return isSingle ? hydrated[0] : hydrated;
 }
 
 export function buildCreateTicketPayload(input = {}) {
@@ -167,16 +219,21 @@ export function buildUpdateTicketPayload(changes = {}) {
 }
 
 export function validateTicketAttachment(file) {
-  if (!file) throw new Error('Seleccioná un archivo válido.');
-  if (file.size > MAX_ATTACHMENT_BYTES) {
+  const size = Number(file?.size);
+  if (!file || !Number.isFinite(size) || size <= 0) {
+    throw new Error('Seleccioná un archivo válido.');
+  }
+  if (size > MAX_ATTACHMENT_BYTES) {
     throw new Error(`"${file.name}" supera el límite de 10 MB por archivo.`);
   }
-  const mime = String(file.type || '').toLowerCase();
-  const ext = String(file.name || '').split('.').pop()?.toLowerCase() || '';
-  const mimeOk = ALLOWED_ATTACHMENT_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix)) || ALLOWED_ATTACHMENT_MIMES.has(mime);
+  const mime = String(file.type || '').trim().toLowerCase();
+  const cleanName = String(file.name || '').trim();
+  const dotIdx = cleanName.lastIndexOf('.');
+  const ext = dotIdx > 0 ? cleanName.slice(dotIdx + 1).toLowerCase() : '';
+  const mimeOk = ALLOWED_ATTACHMENT_MIMES.has(mime);
   const extOk = ALLOWED_ATTACHMENT_EXTS.has(ext);
-  if (!mimeOk && !extOk) {
-    throw new Error(`"${file.name}" tiene un formato no admitido. Usá imágenes, PDF, Word, Excel, CSV o TXT.`);
+  if (!mimeOk || !extOk) {
+    throw new Error(`"${file.name}" tiene un formato no admitido. Usá imágenes (PNG, JPG, WebP o GIF), PDF, Word, Excel, CSV o TXT.`);
   }
   return true;
 }
@@ -191,7 +248,7 @@ export async function listTickets({ status, category } = {}) {
   if (category && category !== 'all') query = query.eq('category', category);
   const { data, error } = await query;
   if (error) throw new Error(localizeError(error));
-  return (data ?? []).map(sortTicketRelations);
+  return hydrateTicketAvatars((data ?? []).map(sortTicketRelations));
 }
 
 export async function createTicket(input = {}) {
@@ -203,7 +260,7 @@ export async function createTicket(input = {}) {
     .select(TICKET_SELECT)
     .single();
   if (error) throw new Error(localizeError(error));
-  return sortTicketRelations(data);
+  return hydrateTicketAvatars(sortTicketRelations(data));
 }
 
 export async function updateTicket(id, changes = {}) {
@@ -217,7 +274,7 @@ export async function updateTicket(id, changes = {}) {
     .select(TICKET_SELECT)
     .single();
   if (error) throw new Error(localizeError(error));
-  return sortTicketRelations(data);
+  return hydrateTicketAvatars(sortTicketRelations(data));
 }
 
 export async function deleteTicket(id) {
@@ -238,6 +295,10 @@ export async function createTicketComment({ ticket_id, body } = {}) {
     .select(COMMENT_SELECT)
     .single();
   if (error) throw new Error(localizeError(error));
+  if (data?.author?.avatar_url) {
+    const urlMap = await resolveAvatarUrls([data.author.avatar_url]);
+    return { ...data, author: applyAvatarUrl(data.author, urlMap) };
+  }
   return data;
 }
 
@@ -258,7 +319,7 @@ export async function uploadTicketAttachments(ticketId, files = [], { commentId 
   const supabase = requireSupabase();
   const uploaded = [];
   for (const file of list) {
-    const cleanName = String(file.name || 'captura.png').replace(/[^a-zA-Z0-9._-]+/g, '-');
+    const cleanName = String(file.name || 'captura.png').trim().replace(/[^a-zA-Z0-9._-]+/g, '-');
     const path = `tickets/${ticketId}/${crypto.randomUUID()}-${cleanName}`;
     await uploadDocument(file, path);
     const { data, error } = await supabase

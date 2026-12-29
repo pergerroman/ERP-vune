@@ -1,0 +1,10 @@
+project_id = "ukzgeocagnanjlwzkger"
+
+[functions.daily-workday-alerts]
+verify_jwt = false
+
+[functions.generate-quote-pdf]
+verify_jwt = true
+
+[functions.manage-user-emails]
+verify_jwt = false

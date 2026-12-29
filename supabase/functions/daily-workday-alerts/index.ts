@@ -1,11 +1,50 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function normalizeOrigin(value: string | null | undefined): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function getAppOrigin(): string {
+  return normalizeOrigin(Deno.env.get("ERP_APP_URL")) ?? "https://erp-vune.vercel.app";
+}
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const appOrigin = getAppOrigin();
+  const allowedOrigins = new Set<string>([
+    appOrigin,
+    "https://sistema.estudiovune.com",
+    "https://erp-vune.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+  ]);
+  const extraOrigins = (Deno.env.get("ERP_ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((origin) => normalizeOrigin(origin))
+    .filter((origin): origin is string => Boolean(origin));
+  for (const origin of extraOrigins) {
+    allowedOrigins.add(origin);
+  }
+
+  const requestOrigin = normalizeOrigin(req.headers.get("Origin"));
+  const allowOrigin = requestOrigin && allowedOrigins.has(requestOrigin) ? requestOrigin : appOrigin;
+
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 interface AlertPayload {
   mode?: "morning_todo" | "eod_report" | "eod_email_only";
@@ -34,6 +73,7 @@ function escapeHtml(text: string): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -45,7 +85,7 @@ Deno.serve(async (req: Request) => {
     const cronSecret = Deno.env.get("CRON_SHARED_SECRET") ?? "";
     const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const resendFrom = Deno.env.get("RESEND_FROM_EMAIL") ?? "Estudio Vuné ERP <no_reply@estudiovune.com>";
-    const appOrigin = Deno.env.get("ERP_APP_URL") ?? "https://erp-vune.vercel.app";
+    const appOrigin = getAppOrigin();
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
@@ -259,7 +299,8 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), {
+    console.error("[daily-workday-alerts]", err);
+    return new Response(JSON.stringify({ ok: false, error: "No se pudieron procesar las alertas de jornada." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

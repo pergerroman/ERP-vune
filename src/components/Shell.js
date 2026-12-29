@@ -38,6 +38,8 @@ export function renderShell(
     avatarColor = null,
     unreadCount = 0,
     currentUserId = null,
+    effectiveRole = undefined,
+    realRole = undefined,
   } = {}
 ) {
   const now = new Date();
@@ -66,6 +68,13 @@ export function renderShell(
   const avatarBg = avatarColor?.hex_color || '#1E1E1E';
   const avatarFg = avatarColor?.text_color || '#F6F3EC';
   const timeFormat = profile?.time_format === '12h' ? '12h' : '24h';
+  const resolvedRealRole = realRole ?? profile?.role ?? 'designer';
+  const resolvedEffectiveRole = effectiveRole ?? resolvedRealRole;
+  const roleLabel = resolvedEffectiveRole === 'admin'
+    ? 'Administrador'
+    : resolvedEffectiveRole === 'designer'
+      ? (resolvedRealRole === 'admin' ? 'Diseño (vista)' : 'Diseño')
+      : resolvedEffectiveRole;
 
   return `
     <header class="topbar fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border-default)] bg-white px-6">
@@ -111,13 +120,14 @@ export function renderShell(
         <nav aria-label="Soporte y mejoras" class="space-y-1">${supportNavigation.map((item) => renderNavLink(item, route)).join('')}</nav>
         <div class="space-y-2 border-t border-[var(--border-default)] pt-3">
           <nav aria-label="Cuenta" class="space-y-1">
-            ${accountNavigation.map((item) => renderNavLink(item, route)).join('')}
-            <a href="#perfil" data-route="perfil" class="sidebar-avatar-card ${route === 'perfil' ? 'active-nav' : ''}" ${route === 'perfil' ? 'aria-current="page"' : ''} title="${escapeHtml(displayName)}" aria-label="Perfil de ${escapeHtml(displayName)}">
+            <a href="#perfil" data-route="perfil" class="sidebar-avatar-card ${route === 'perfil' ? 'active-nav' : ''}" ${route === 'perfil' ? 'aria-current="page"' : ''} title="${escapeHtml(displayName)} · ${escapeHtml(roleLabel)}" aria-label="Perfil de ${escapeHtml(displayName)} (${escapeHtml(roleLabel)})">
               <span class="sidebar-avatar" data-user-avatar style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}">${profile?.avatar_url ? `<img src="${escapeHtml(profile.avatar_url)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</span>
               <span class="sidebar-avatar-meta min-w-0">
                 <span class="block truncate text-[13px] font-semibold leading-tight">${escapeHtml(displayName)}</span>
+                <span class="block truncate text-[11px] leading-tight muted">${escapeHtml(roleLabel)}</span>
               </span>
             </a>
+            ${accountNavigation.map((item) => renderNavLink(item, route)).join('')}
           </nav>
           <button title="Cerrar sesión" class="sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] muted transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--status-danger-fg)]" id="sidebar-sign-out" type="button">${icon('logout')}<span class="sidebar-label whitespace-nowrap">Cerrar sesión</span></button>
         </div>

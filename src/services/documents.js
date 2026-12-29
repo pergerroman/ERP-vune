@@ -2,6 +2,41 @@ import { requireSupabase } from '../lib/supabase.js';
 
 const BUCKET = 'erp-documents';
 const VALID_DOC_TYPES = ['invoice', 'receipt', 'contract', 'quote_pdf', 'brief', 'other'];
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const ALLOWED_DOCUMENT_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'text/plain',
+  'text/csv',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+const ALLOWED_DOCUMENT_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt']);
+
+export function validateDocumentFile(file) {
+  const size = Number(file?.size);
+  if (!file || !Number.isFinite(size) || size <= 0) {
+    throw new Error('Seleccioná un archivo válido.');
+  }
+  if (size > MAX_DOCUMENT_BYTES) {
+    throw new Error(`"${file.name}" supera el límite de 10 MB por archivo.`);
+  }
+  const mime = String(file.type || '').trim().toLowerCase();
+  const cleanName = String(file.name || '').trim();
+  const dotIdx = cleanName.lastIndexOf('.');
+  const ext = dotIdx > 0 ? cleanName.slice(dotIdx + 1).toLowerCase() : '';
+  const mimeOk = ALLOWED_DOCUMENT_MIMES.has(mime);
+  const extOk = ALLOWED_DOCUMENT_EXTS.has(ext);
+  if (!mimeOk || !extOk) {
+    throw new Error(`"${file.name}" tiene un formato no admitido. Usá imágenes (PNG, JPG, WebP o GIF), PDF, Word, Excel, CSV o TXT.`);
+  }
+  return true;
+}
 
 function normalizeOptionalId(value) {
   const clean = String(value ?? '').trim();

@@ -70,6 +70,9 @@ Reglas operativas permanentes para todo agente, subagente o herramienta que trab
   1. **Higiene de código:** revisión con `code-reviewer` + reglas de `.agents/rules/ponytail.md` + skill `erp-quality-review` *(opcional futuro en Codex/CLI cuando el usuario los instale: `/ponytail-review` y `ocr`)*.
   2. **Validación visual y funcional:** ejecutar `npm run build` (con `/usr/local/bin` en `PATH`) + pruebas responsive (`360px` a desktop) con **Playwright** ante cualquier cambio de UI.
   3. **Semántica, accesibilidad y seguridad:** validar con `erp-design-system` + skills globales `a11y-debugging` / `modern-web-guidance` + verificación de RLS, `email_confirmed_at IS NOT NULL`, permisos de `anon` y storage cuando se toque Supabase *(referencia externa opcional de criterios: checklist de `claude-seo`)*.
+- **Changelog de producto (`src/data/changelog.js`):**
+  - El historial del ERP vive en `src/data/changelog.js` y se sirve en `/changelog` como página standalone `noindex` (sin enlaces desde la interfaz del ERP ni consumo de créditos de LLM en runtime).
+  - Al cerrar un hito con cambios visibles para el usuario, todo agente (Antigravity o Codex) debe agregar o actualizar la entrada correspondiente (`novedades`, `mejoras`, `arreglos`) en lenguaje claro orientado al equipo (sin exponer secretos ni nombres de infraestructura interna), describiendo únicamente cambios reales verificados y manteniendo el orden cronológico descendente.
 
 ## 6. Referencias operativas
 

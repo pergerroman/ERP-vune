@@ -1,11 +1,50 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function normalizeOrigin(value: string | null | undefined): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function getAppOrigin(): string {
+  return normalizeOrigin(Deno.env.get("ERP_APP_URL")) ?? "https://erp-vune.vercel.app";
+}
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const appOrigin = getAppOrigin();
+  const allowedOrigins = new Set<string>([
+    appOrigin,
+    "https://sistema.estudiovune.com",
+    "https://erp-vune.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+  ]);
+  const extraOrigins = (Deno.env.get("ERP_ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((origin) => normalizeOrigin(origin))
+    .filter((origin): origin is string => Boolean(origin));
+  for (const origin of extraOrigins) {
+    allowedOrigins.add(origin);
+  }
+
+  const requestOrigin = normalizeOrigin(req.headers.get("Origin"));
+  const allowOrigin = requestOrigin && allowedOrigins.has(requestOrigin) ? requestOrigin : appOrigin;
+
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -41,6 +80,7 @@ async function resolvePrimaryEmailForVerifiedAddress(
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -51,7 +91,7 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
     const resendFrom = Deno.env.get("RESEND_FROM_EMAIL") ?? "Estudio Vuné ERP <no_reply@estudiovune.com>";
-    const appOrigin = Deno.env.get("ERP_APP_URL") ?? "https://erp-vune.vercel.app";
+    const appOrigin = getAppOrigin();
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
@@ -86,6 +126,13 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      if (!signInData.user?.email_confirmed_at) {
+        return new Response(JSON.stringify({ ok: false, error: "Tu correo electrónico todavía no está verificado." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       return new Response(
         JSON.stringify({
           ok: true,
@@ -100,7 +147,6 @@ Deno.serve(async (req: Request) => {
 
     if (action === "reset_password") {
       const normalizedEmail = String(body.email ?? "").trim().toLowerCase();
-      const redirectTo = String(body.redirectTo ?? appOrigin);
       if (!normalizedEmail) {
         return new Response(JSON.stringify({ ok: false, error: "Ingresá tu correo electrónico." }), {
           status: 400,
@@ -112,7 +158,7 @@ Deno.serve(async (req: Request) => {
       const anonClient = createClient(supabaseUrl, anonKey, {
         auth: { persistSession: false },
       });
-      await anonClient.auth.resetPasswordForEmail(authEmail, { redirectTo });
+      await anonClient.auth.resetPasswordForEmail(authEmail, { redirectTo: appOrigin });
 
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -187,6 +233,13 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (!userData.user.email_confirmed_at) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Tu correo electrónico todavía no está verificado." }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const userId = userData.user.id;
     const { data: profile } = await adminClient
       .from("profiles")
@@ -244,7 +297,7 @@ Deno.serve(async (req: Request) => {
         if (insertErr) {
           const msg = insertErr.message.includes("uq_user_emails_email_lower")
             ? "Ese correo ya está registrado en el sistema."
-            : insertErr.message;
+            : "No se pudo registrar el correo alternativo.";
           return new Response(JSON.stringify({ ok: false, error: msg }), {
             status: 400,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -320,7 +373,8 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Ocurrió un error inesperado al procesar la solicitud." }), {
+    console.error("[manage-user-emails]", err);
+    return new Response(JSON.stringify({ ok: false, error: "Ocurrió un error inesperado al procesar la solicitud." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

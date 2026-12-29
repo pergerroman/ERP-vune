@@ -2,11 +2,11 @@ import './styles/vune-tokens.css';
 import { bindShell, renderShell } from './components/Shell.js';
 import { bindNewTaskModal } from './components/TaskModal.js';
 import { bindOnboardingGuide, clampOnboardingPosition, clearOnboardingHighlights, getOnboardingCard, renderOnboardingGuide } from './components/OnboardingGuide.js';
-import { listDocuments as listBillingDocuments } from './services/documents.js';
+import { createDocumentSignedUrl, listDocuments as listBillingDocuments } from './services/documents.js';
 import { bindLogin, renderLogin } from './pages/Login.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { clearRuntimeData } from './data/mock-data.js';
-import { getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
+import { clearAvatarUrlCache, getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
 import { convertProspectToClient, createClient, createProspect, deleteClient, updateClient } from './services/clients.js';
 import { createProject, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getHourlyRateSuggestions, getProjectProfitability, hardDeleteTrashedProject, listProjectStages, listUserKpis, purgeExpiredProjects, restoreProject, softDeleteProject, updateProject, updateProjectTemplate, updateUserKpi } from './services/projects.js';
 import { createTask, deleteTask, updateTask, updateTaskStatus } from './services/tasks.js';
@@ -156,6 +156,37 @@ let taskModalDirty = false;
 let projectDetailDirty = false;
 
 const onboardingStepKey = (userId) => `vune_onboarding_step_${userId}`;
+const uiRoleModeKey = (userId) => `vune_ui_role_mode_${userId}`;
+
+function getEffectiveRole(currentProfile) {
+  const realRole = currentProfile?.role || 'designer';
+  if (!currentProfile?.id) return realRole;
+  const key = uiRoleModeKey(currentProfile.id);
+  if (realRole !== 'admin') {
+    try { localStorage.removeItem(key); } catch {}
+    return realRole;
+  }
+  try {
+    return localStorage.getItem(key) === 'designer' ? 'designer' : 'admin';
+  } catch {
+    return 'admin';
+  }
+}
+
+function setUiRoleMode(currentProfile, mode) {
+  if (!currentProfile?.id || currentProfile.role !== 'admin') return 'designer';
+  const nextMode = mode === 'designer' ? 'designer' : 'admin';
+  try { localStorage.setItem(uiRoleModeKey(currentProfile.id), nextMode); } catch {}
+  return nextMode;
+}
+
+function canQueryAuditLogs(currentProfile) {
+  return currentProfile?.role === 'admin' && getEffectiveRole(currentProfile) === 'admin';
+}
+
+async function refreshAuditLogsIfAdmin() {
+  auditLogs = canQueryAuditLogs(profile) ? await listAuditLogs(auditFilters) : [];
+}
 
 function readSavedOnboardingPosition(userId) {
   if (!userId) return { step: -1, card: 0, hasProgress: false };
@@ -367,6 +398,9 @@ function render() {
     : `${routeTitles[activeRoute] || 'Inicio'} — Estudio Vuné ERP`;
 
   const currentUserId = profile?.id ?? null;
+  const realRole = profile?.role || 'designer';
+  const effectiveRole = getEffectiveRole(profile);
+  const effectiveCurrentUser = profile ? { ...profile, role: effectiveRole } : profile;
   const timeFormat = profile?.time_format === '12h' ? '12h' : '24h';
   const exchangeRate = workspace?.exchangeRate ?? null;
   const activeProjects = (workspace?.projects ?? []).filter((project) => !project.deleted_at);
@@ -404,7 +438,7 @@ function render() {
       selectedClient,
       templates: workspace?.projectTemplates ?? [],
       activeTab: projectsTab,
-      userRole: profile?.role || 'designer',
+      userRole: effectiveRole,
       exchangeRate,
     });
   } else if (activeRoute === 'clientes') {
@@ -435,7 +469,7 @@ function render() {
       quotes,
       clients: workspace?.clients ?? [],
       prospects: workspace?.prospects ?? [],
-      role: profile?.role,
+      role: effectiveRole,
       exchangeRate,
     });
   } else if (activeRoute === 'facturacion-reportes') {
@@ -453,7 +487,7 @@ function render() {
     content = routeMod.renderTiquetera({
       tickets,
       users: workspace?.users ?? [],
-      currentUser: profile,
+      currentUser: effectiveCurrentUser,
       filters: ticketFilters,
       selectedTicketCode,
       attachmentUrls: ticketAttachmentUrls,
@@ -469,7 +503,7 @@ function render() {
     content = routeMod.renderConfiguracion({
       templates: workspace?.projectTemplates ?? [],
       kpis: userKpis,
-      auditLogs,
+      auditLogs: effectiveRole === 'admin' ? auditLogs : [],
       auditTable: auditFilters.table_name,
       auditAction: auditFilters.action,
       data: {
@@ -484,6 +518,8 @@ function render() {
       exchangeRate,
       timeFormat: profile?.time_format || '24h',
       profile,
+      realRole,
+      effectiveRole,
       renderInicioPreview: (draftLayout) => (routeModules.inicio?.renderInicio
         ? routeModules.inicio.renderInicio({
             selectedClient: effectiveInicioClient,
@@ -528,6 +564,8 @@ function render() {
     avatarColor,
     unreadCount,
     currentUserId,
+    effectiveRole,
+    realRole,
   })}${onboardingHtml}<div id="app-feedback" popover="manual" class="hidden inset-auto" role="status" aria-live="polite"></div>`;
 
   taskModalDirty = false;
@@ -722,7 +760,7 @@ function render() {
       templates: workspace?.projectTemplates ?? [],
       selectedClient,
       activeTab: projectsTab,
-      userRole: profile?.role || 'designer',
+      userRole: effectiveRole,
       exchangeRate,
       onTabChange: (nextTab) => { projectsTab = nextTab; render(); },
       onClientChange: (clientId) => { selectedClient = clientId; render(); },
@@ -928,7 +966,16 @@ function render() {
         await updateQuote(id, { client_id: client.id, prospect_id: prospectId });
         showFeedback('Prospecto convertido a cliente.', 'ok');
       },
-      onPdf: (quote) => generateQuotePdf(quote.id),
+      onPdf: async (quote) => {
+        if (quote?.status === 'approved' && getEffectiveRole(profile) !== 'admin') {
+          if (!quote.pdf_url) {
+            throw new Error('Solo un administrador puede generar el PDF de un presupuesto aprobado.');
+          }
+          const signed_url = await createDocumentSignedUrl(quote.pdf_url);
+          return { signed_url };
+        }
+        return generateQuotePdf(quote.id);
+      },
       onRefresh: async () => { await refreshWorkspace(); quotes = await listQuotes(); render(); },
     });
   } else if (activeRoute === 'facturacion-reportes') {
@@ -955,7 +1002,7 @@ function render() {
     routeMod.bindTiquetera({
       tickets,
       users: workspace?.users ?? [],
-      currentUser: profile,
+      currentUser: effectiveCurrentUser,
       selectedTicketCode,
       onCreate: async (input) => {
         const { files = [], ...ticketInput } = input;
@@ -1133,6 +1180,9 @@ function render() {
       templates: workspace?.projectTemplates ?? [],
       inicioLayout: profile?.inicio_layout_json ?? null,
       exchangeRate,
+      profile,
+      realRole,
+      effectiveRole,
       onOpenOnboarding: openOnboardingManual,
       renderInicioPreview: (draftLayout) => (routeModules.inicio?.renderInicio
         ? routeModules.inicio.renderInicio({
@@ -1149,10 +1199,26 @@ function render() {
         : '<div class="p-4 text-[12px] muted">Cargando vista previa…</div>'),
       onSaveInicioLayout: async (layoutJson) => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: layoutJson })) }; render(); showFeedback('Diseño de Inicio guardado.', 'ok'); },
       onResetInicioLayout: async () => { profile = { ...profile, ...(await updateInternalProfile(profile.id, { inicio_layout_json: null })) }; render(); showFeedback('Diseño de Inicio restablecido.', 'ok'); },
+      onRoleModeChange: async (nextMode) => {
+        if (profile?.role !== 'admin') return;
+        const resolved = setUiRoleMode(profile, nextMode);
+        if (resolved === 'admin') {
+          await refreshAuditLogsIfAdmin();
+        } else {
+          auditLogs = [];
+        }
+        render();
+        showFeedback(
+          resolved === 'designer'
+            ? 'Vista cambiada a Diseñador (simulación de interfaz).'
+            : 'Vista restaurada a Administrador.',
+          'ok'
+        );
+      },
       onSaveExchangeRate: async (rate) => {
         await setExchangeRate(rate);
         await refreshWorkspace();
-        auditLogs = await listAuditLogs(auditFilters);
+        await refreshAuditLogsIfAdmin();
         render();
         showFeedback('Cotización guardada.', 'ok');
       },
@@ -1164,18 +1230,19 @@ function render() {
         users: workspace?.users ?? [],
         quotes,
       },
-      onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Plantilla guardada.', 'ok'); },
-      onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Cambios guardados en la plantilla.', 'ok'); },
-      onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('Plantilla eliminada.', 'ok'); },
-      onCreateKpi: async (input) => { await createUserKpi({ ...input, user_id: profile?.id, is_active: true }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI guardado.', 'ok'); },
-      onDeleteKpi: async (id) => { await deleteUserKpi(id); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI eliminado.', 'ok'); },
-      onToggleKpi: async (id, is_active) => { await updateUserKpi(id, { is_active }); userKpis = await listUserKpis(); auditLogs = await listAuditLogs(auditFilters); render(); showFeedback('KPI actualizado.', 'ok'); },
+      onCreateTemplate: async (input) => { await createProjectTemplate(input); await refreshWorkspace(); await refreshAuditLogsIfAdmin(); render(); showFeedback('Plantilla guardada.', 'ok'); },
+      onUpdateTemplate: async (id, changes) => { await updateProjectTemplate(id, changes); await refreshWorkspace(); await refreshAuditLogsIfAdmin(); render(); showFeedback('Cambios guardados en la plantilla.', 'ok'); },
+      onDeleteTemplate: async (id) => { await deleteProjectTemplate(id); await refreshWorkspace(); await refreshAuditLogsIfAdmin(); render(); showFeedback('Plantilla eliminada.', 'ok'); },
+      onCreateKpi: async (input) => { await createUserKpi({ ...input, user_id: profile?.id, is_active: true }); userKpis = await listUserKpis(); await refreshAuditLogsIfAdmin(); render(); showFeedback('KPI guardado.', 'ok'); },
+      onDeleteKpi: async (id) => { await deleteUserKpi(id); userKpis = await listUserKpis(); await refreshAuditLogsIfAdmin(); render(); showFeedback('KPI eliminado.', 'ok'); },
+      onToggleKpi: async (id, is_active) => { await updateUserKpi(id, { is_active }); userKpis = await listUserKpis(); await refreshAuditLogsIfAdmin(); render(); showFeedback('KPI actualizado.', 'ok'); },
       onAuditFilter: async (filters) => {
+        if (!canQueryAuditLogs(profile)) return;
         auditFilters = {
           table_name: filters?.table_name || '',
           action: filters?.action || '',
         };
-        auditLogs = await listAuditLogs(auditFilters);
+        await refreshAuditLogsIfAdmin();
         render();
       },
     });
@@ -1369,7 +1436,7 @@ async function establishSession(nextSession) {
     if (!profile.timezone) profile.timezone = 'America/Argentina/Buenos_Aires';
     if (!profile.time_format) profile.time_format = '24h';
     userKpis = await listUserKpis();
-    auditLogs = await listAuditLogs(auditFilters);
+    await refreshAuditLogsIfAdmin();
     session = nextSession;
     workspace = await dataStore.initialize();
     const initialRoute = getRoute();
@@ -1432,6 +1499,7 @@ async function handleSignOut() {
     onboardingOpen = false; onboardingStep = -1; onboardingCard = 0; onboardingManual = false; onboardingResumed = false; onboardingDismissedThisVisit = false; lastRenderedRoute = null;
     lastSyncedHash = '';
     clearOnboardingHighlights();
+    clearAvatarUrlCache();
     clearRuntimeData();
     document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
     window.history.replaceState(null, '', '#login');
@@ -1559,6 +1627,7 @@ async function bootstrap() {
         session = null; profile = null; workspace = null; quotes = []; tickets = []; ticketFilters = { ...INITIAL_TICKET_FILTERS };
         ticketAttachmentUrls.clear(); ticketAttachmentInFlight.clear();
         billingDocuments = []; billingProfitabilities = {}; userKpis = []; profileEmails = []; auditLogs = [];
+        clearAvatarUrlCache();
         clearRuntimeData();
         if (timer.isRunning()) timer.stop();
         window.history.replaceState(null, '', '#login');

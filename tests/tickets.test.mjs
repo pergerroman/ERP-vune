@@ -223,7 +223,7 @@ test('buildUpdateTicketPayload normaliza vacíos a null, limpia bug_* si cambia 
 test('validateTicketAttachment valida tamaño máximo y tipos permitidos', () => {
   assert.equal(validateTicketAttachment({ name: 'captura.png', type: 'image/png', size: 1024 }), true);
   assert.equal(validateTicketAttachment({ name: 'spec.pdf', type: 'application/pdf', size: 500000 }), true);
-  assert.equal(validateTicketAttachment({ name: 'tabla.csv', type: '', size: 512 }), true);
+  assert.equal(validateTicketAttachment({ name: 'tabla.csv', type: 'text/csv', size: 512 }), true);
 
   assert.throws(() => validateTicketAttachment(null), /archivo válido/i);
   assert.throws(
@@ -232,6 +232,34 @@ test('validateTicketAttachment valida tamaño máximo y tipos permitidos', () =>
   );
   assert.throws(
     () => validateTicketAttachment({ name: 'script.exe', type: 'application/x-msdownload', size: 1024 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'tabla.csv', type: '', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'vector.svg', type: 'image/svg+xml', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'vector.png', type: 'image/svg+xml', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'png', type: 'image/png', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: '.png', type: 'image/png', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'malware.exe', type: 'image/png', size: 512 }),
+    /formato no admitido/
+  );
+  assert.throws(
+    () => validateTicketAttachment({ name: 'captura.png', type: 'application/x-msdownload', size: 512 }),
     /formato no admitido/
   );
 });

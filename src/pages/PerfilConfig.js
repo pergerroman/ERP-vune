@@ -302,8 +302,15 @@ export function renderConfiguracion({
   exchangeRate = null,
   timeFormat = undefined,
   profile = null,
+  realRole = undefined,
+  effectiveRole = undefined,
   renderInicioPreview = () => '',
 } = {}) {
+  const resolvedRealRole = realRole || profile?.role || 'designer';
+  const resolvedEffectiveRole = resolvedRealRole === 'admin'
+    ? (effectiveRole === 'designer' ? 'designer' : 'admin')
+    : resolvedRealRole;
+  const isAdminView = resolvedEffectiveRole === 'admin';
   const effectiveTimeFormat = (timeFormat ?? profile?.time_format) === '12h' ? '12h' : '24h';
   const safeData = { clients: data.clients || [], projects: data.projects || [], tasks: data.tasks || [], timeEntries: data.timeEntries || [], users: data.users || [], quotes: data.quotes || [] };
   const normalizedTemplates = templates.map((t) => ({ ...t, default_stages: normalizeTemplateStages(t.default_stages) }));
@@ -355,17 +362,34 @@ export function renderConfiguracion({
   const canvas = `<section id="inicio-canvas-section" class="panel space-y-4"><div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="text-[16px] font-semibold">Pizarra de Inicio</h2><p class="mt-1 max-w-2xl text-[12px] muted">Ordená los bloques y mirá cómo ocupan el espacio antes de guardar.</p></div><div class="flex flex-wrap items-center gap-2"><div class="flex rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] p-1"><button id="canvas-edit-mode" class="rounded-full bg-white px-3 py-1.5 text-[11px] font-medium" type="button" aria-pressed="true">Editar pizarra</button><button id="canvas-preview-mode" class="rounded-full px-3 py-1.5 text-[11px]" type="button" aria-pressed="false">Vista previa en vivo</button></div><button id="canvas-save" class="rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[12px] font-medium text-[var(--action-primary-fg)]" type="button">Guardar pizarra</button><button id="canvas-reset" class="rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="button">Restaurar por defecto</button><a href="#inicio" class="rounded-full px-3 py-2 text-[12px] underline">Ver en Inicio</a></div></div><div id="canvas-edit"><div class="mb-1 grid grid-cols-[1fr_auto] items-center gap-3"><span class="text-[12px] font-semibold">Zona 1 — Franja superior</span><span class="text-[10px] muted">12 columnas</span></div>${ruler}<div id="inicio-top-canvas" class="inicio-grid-12 rounded-2xl p-4" style="background-color:var(--bg-app);background-image:radial-gradient(rgba(91,51,33,0.16) 1px,transparent 1px);background-size:12px 12px">${topBlocks}</div><div class="mb-1 mt-5 flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-[12px] font-semibold">Zona 2 — Columnas del tablero</h3><p id="column-sum" class="text-[10px] muted"></p></div><button id="column-add" class="rounded-full border border-[var(--border-default)] px-3 py-1.5 text-[11px]" type="button">+ Agregar columna</button></div>${ruler}<div id="inicio-columns-canvas" class="inicio-grid-12 rounded-2xl p-4" style="background-color:var(--bg-app);background-image:radial-gradient(rgba(91,51,33,0.16) 1px,transparent 1px);background-size:12px 12px">${columns}</div><div class="mt-4"><h3 class="mb-2 text-[12px] font-semibold">Bloques ocultos</h3><div id="canvas-hidden" class="flex flex-wrap gap-2">${hiddenBlocks}</div></div></div><div id="canvas-live-preview" class="hidden rounded-2xl border border-[var(--border-default)] bg-white p-4"><p class="mb-4 text-[11px] muted">Vista previa en vivo · Así se ve tu Inicio con las columnas asignadas</p>${ruler}<div id="canvas-preview-content">${previewHtml}</div></div><p id="canvas-message" class="min-h-4 text-[11px] muted" role="status" aria-live="polite"></p></section>`;
   const auditRows = auditLogs.map((row) => { const role = ({ designer: 'Diseño', admin: 'Administrador' })[row.actor_role] || row.actor_role || 'Diseño'; const action = ({ INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación' })[row.action] || row.action; return `<tr class="border-t border-[var(--border-default)]"><td class="tabular-nums whitespace-nowrap px-3 py-2">${escapeHtml(row.created_at ? new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'medium',hour12:effectiveTimeFormat === '12h'}).format(new Date(row.created_at)) : '')}</td><td class="px-3 py-2">${escapeHtml(row.actor_name || row.profile?.full_name || 'Usuario')} · ${escapeHtml(role)}</td><td class="px-3 py-2">${escapeHtml(row.table_name)}</td><td class="tabular-nums px-3 py-2">${escapeHtml(row.record_code || row.record_id || '—')}</td><td class="px-3 py-2">${escapeHtml(action)}</td><td class="px-3 py-2">${escapeHtml((row.changed_fields || []).join(', ') || '—')}</td></tr>`; }).join('') || '<tr><td class="px-3 py-4 muted" colspan="6">No hay cambios para estos filtros.</td></tr>';
 
+  const roleModeCard = resolvedRealRole === 'admin'
+    ? card(
+        'Modo de vista en interfaz',
+        `<p class="text-[12px] muted">Alterná la vista del ERP para revisar cómo ve la interfaz el rol Diseño. Los permisos reales en base de datos no cambian.</p>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Modo de vista en interfaz">
+          <button type="button" class="ui-role-mode-btn rounded-full border px-4 py-2 text-[12px] font-medium transition-colors ${isAdminView ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]' : 'border-[var(--border-default)] bg-white hover:bg-[var(--surface-hover)]'}" data-role-mode="admin" aria-pressed="${isAdminView}">Administrador</button>
+          <button type="button" class="ui-role-mode-btn rounded-full border px-4 py-2 text-[12px] font-medium transition-colors ${!isAdminView ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]' : 'border-[var(--border-default)] bg-white hover:bg-[var(--surface-hover)]'}" data-role-mode="designer" aria-pressed="${!isAdminView}">Diseñador</button>
+        </div>`
+      )
+    : '';
+
   const exchangeRateCard = card(
     'Tipo de cambio U$D → ARS',
-    `<p class="text-[12px] muted">Cotización compartida del estudio para convertir montos en dólares (U$D) a pesos argentinos ($ ARS) en Inicio, Tiempo del día, Clientes, Presupuestos y Facturación.</p>
-    <form id="exchange-rate-form" class="flex flex-wrap items-end gap-3">
-      <label class="grid gap-1.5 text-[12px] font-medium" for="exchange-rate-input">
-        1 U$D equivale a ($ ARS)
-        <input id="exchange-rate-input" name="exchange_rate" type="number" min="0.01" step="0.01" value="${exchangeRate ? escapeHtml(String(exchangeRate)) : ''}" placeholder="Ej. 1200.00" class="form-control tabular-nums w-48" required />
-      </label>
-      <button type="submit" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2.5 text-[12px] font-medium text-[var(--action-primary-fg)]">Guardar cotización</button>
-      <p id="exchange-rate-message" class="min-h-4 text-[12px] muted" role="status" aria-live="polite">${exchangeRate ? `Cotización actual: 1 U$D = ${escapeHtml(formatMoney(exchangeRate, 'ARS'))}` : 'Sin tipo de cambio configurado todavía.'}</p>
-    </form>`
+    isAdminView
+      ? `<p class="text-[12px] muted">Cotización compartida del estudio para convertir montos en dólares (U$D) a pesos argentinos ($ ARS) en Inicio, Tiempo del día, Clientes, Presupuestos y Facturación.</p>
+        <form id="exchange-rate-form" class="flex flex-wrap items-end gap-3">
+          <label class="grid gap-1.5 text-[12px] font-medium" for="exchange-rate-input">
+            1 U$D equivale a ($ ARS)
+            <input id="exchange-rate-input" name="exchange_rate" type="number" min="0.01" step="0.01" value="${exchangeRate ? escapeHtml(String(exchangeRate)) : ''}" placeholder="Ej. 1200.00" class="form-control tabular-nums w-48" required />
+          </label>
+          <button type="submit" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2.5 text-[12px] font-medium text-[var(--action-primary-fg)]">Guardar cotización</button>
+          <p id="exchange-rate-message" class="min-h-4 text-[12px] muted" role="status" aria-live="polite">${exchangeRate ? `Cotización actual: 1 U$D = ${escapeHtml(formatMoney(exchangeRate, 'ARS'))}` : 'Sin tipo de cambio configurado todavía.'}</p>
+        </form>`
+      : `<p class="text-[12px] muted">Cotización compartida del estudio para convertir montos en dólares (U$D) a pesos argentinos ($ ARS) en Inicio, Tiempo del día, Clientes, Presupuestos y Facturación.</p>
+        <div class="rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4">
+          <p class="tabular-nums text-[15px] font-semibold">${exchangeRate ? `1 U$D = ${escapeHtml(formatMoney(exchangeRate, 'ARS'))}` : 'Sin tipo de cambio configurado todavía.'}</p>
+          <p class="mt-1 text-[12px] muted">Solo un administrador puede modificar la cotización.</p>
+        </div>`
   );
 
   const templateBuilder = card(
@@ -428,12 +452,17 @@ export function renderConfiguracion({
     </div>`
   );
 
+  const auditCard = isAdminView
+    ? card('Historial de cambios (Auditoría)', `<form id="audit-filter-form" class="flex flex-wrap gap-3"><label class="grid gap-1 text-[11px]">Tabla<select class="form-control" name="table_name"><option value="">Todas las tablas</option>${tableOptions}</select></label><label class="grid gap-1 text-[11px]">Acción<select class="form-control" name="action"><option value="">Todas</option>${[['INSERT','Creación'],['UPDATE','Edición'],['DELETE','Eliminación']].map(([action,label]) => `<option value="${action}" ${auditAction === action ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="self-end rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="submit">Filtrar</button></form><div class="overflow-x-auto"><table class="w-full text-left text-[11px]"><thead><tr><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Usuario + rol</th><th class="px-3 py-2">Tabla</th><th class="px-3 py-2">Código rastreable</th><th class="px-3 py-2">Acción</th><th class="px-3 py-2">Campos modificados</th></tr></thead><tbody>${auditRows}</tbody></table></div>`)
+    : '';
+
   return `<div class="space-y-6"><header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-[11px] uppercase tracking-[.16em] muted">Cuenta</p><h1 class="page-title mt-1 text-[32px]">Configuración</h1><p class="mt-2 max-w-2xl text-[13px] muted">Armá recorridos de trabajo, tipo de cambio e indicadores a tu manera.</p></div><button id="open-onboarding-config" type="button" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Ver tutorial de primeros pasos</button></header>
+    ${roleModeCard}
     ${exchangeRateCard}
     ${canvas}
     ${templateBuilder}
     ${card('Indicadores personalizados', `<form id="kpi-form" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"><div class="space-y-5"><section><p class="text-[11px] uppercase tracking-wide muted">Paso 1</p><h3 class="mb-3 mt-1 text-[14px] font-semibold">¿Qué querés medir?</h3><div class="grid grid-cols-2 gap-2 md:grid-cols-4">${metrics}</div><input id="kpi-metric" name="metric" type="hidden" /></section><section><p class="text-[11px] uppercase tracking-wide muted">Paso 2</p><h3 class="mb-3 mt-1 text-[14px] font-semibold">¿Sobre qué datos?</h3><div class="grid gap-3 sm:grid-cols-2">${selects}</div></section><section><p class="text-[11px] uppercase tracking-wide muted">Paso 3</p><h3 class="mb-3 mt-1 text-[14px] font-semibold">Título del indicador</h3>${field('kpi-name','Nombre que vas a ver','')}</section></div><aside class="flex flex-col gap-3"><div class="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-subtle)] p-4"><p class="text-[10px] uppercase tracking-wide muted">Vista previa</p><p id="kpi-preview-name" class="mt-3 text-[12px] font-medium">Tu indicador</p><p id="kpi-preview-value" class="tabular-nums mt-2 text-[30px] font-medium">—</p><p id="kpi-preview-filters" class="mt-2 text-[10px] muted">Elegí una métrica para empezar</p></div><button id="kpi-save" class="rounded-full bg-[var(--action-primary-bg)] px-5 py-2.5 text-[12px] font-medium text-[var(--action-primary-fg)]" type="submit">Guardar indicador</button><p class="text-[10px] muted">El valor se actualiza con la actividad del espacio de trabajo.</p></aside></form><div class="border-t border-[var(--border-default)] pt-4"><h3 class="mb-3 text-[12px] font-semibold">Tus indicadores</h3><div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">${kpiCards}</div></div>`)}
-    ${card('Historial de cambios (Auditoría)', `<form id="audit-filter-form" class="flex flex-wrap gap-3"><label class="grid gap-1 text-[11px]">Tabla<select class="form-control" name="table_name"><option value="">Todas las tablas</option>${tableOptions}</select></label><label class="grid gap-1 text-[11px]">Acción<select class="form-control" name="action"><option value="">Todas</option>${[['INSERT','Creación'],['UPDATE','Edición'],['DELETE','Eliminación']].map(([action,label]) => `<option value="${action}" ${auditAction === action ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="self-end rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="submit">Filtrar</button></form><div class="overflow-x-auto"><table class="w-full text-left text-[11px]"><thead><tr><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Usuario + rol</th><th class="px-3 py-2">Tabla</th><th class="px-3 py-2">Código rastreable</th><th class="px-3 py-2">Acción</th><th class="px-3 py-2">Campos modificados</th></tr></thead><tbody>${auditRows}</tbody></table></div>`)}
+    ${auditCard}
     </div>`;
 }
 
@@ -442,10 +471,14 @@ export function bindConfiguracion({
   data = {},
   inicioLayout = null,
   exchangeRate = null,
+  profile = null,
+  realRole = undefined,
+  effectiveRole = undefined,
   renderInicioPreview = () => '',
   onSaveInicioLayout = async () => {},
   onResetInicioLayout = async () => {},
   onSaveExchangeRate = async () => {},
+  onRoleModeChange = async () => {},
   onCreateTemplate = async () => {},
   onUpdateTemplate = async () => {},
   onDeleteTemplate = async () => {},
@@ -456,10 +489,21 @@ export function bindConfiguracion({
   onOpenOnboarding = () => {},
 } = {}) {
   document.querySelector('#open-onboarding-config')?.addEventListener('click', onOpenOnboarding);
+  const resolvedRealRole = realRole || profile?.role || 'designer';
+  const resolvedEffectiveRole = resolvedRealRole === 'admin'
+    ? (effectiveRole === 'designer' ? 'designer' : 'admin')
+    : resolvedRealRole;
+  const isAdminView = resolvedEffectiveRole === 'admin';
+  if (resolvedRealRole === 'admin') {
+    document.querySelectorAll('.ui-role-mode-btn').forEach((button) => button.addEventListener('click', async () => {
+      const nextMode = button.dataset.roleMode === 'designer' ? 'designer' : 'admin';
+      await onRoleModeChange(nextMode);
+    }));
+  }
   const safeData = { clients: data.clients || [], projects: data.projects || [], tasks: data.tasks || [], timeEntries: data.timeEntries || [], users: data.users || [], quotes: data.quotes || [] };
 
   // Tipo de cambio U$D -> ARS
-  document.querySelector('#exchange-rate-form')?.addEventListener('submit', async (event) => {
+  if (isAdminView) document.querySelector('#exchange-rate-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = document.querySelector('#exchange-rate-input');
     const message = document.querySelector('#exchange-rate-message');
@@ -842,7 +886,7 @@ export function bindConfiguracion({
   });
   document.querySelectorAll('.delete-kpi').forEach((button) => button.addEventListener('click', () => onDeleteKpi(button.dataset.id)));
   document.querySelectorAll('.kpi-active').forEach((input) => input.addEventListener('change', () => onToggleKpi(input.dataset.id, input.checked)));
-  document.querySelector('#audit-filter-form')?.addEventListener('submit', (event) => {
+  if (isAdminView) document.querySelector('#audit-filter-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     onAuditFilter({ table_name: form.get('table_name'), action: form.get('action') });
