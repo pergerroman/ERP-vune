@@ -579,16 +579,19 @@ export function bindFacturacionReportes({
 export async function loadFacturacionProfitabilities(projects) {
   if (!isSupabaseConfigured()) return {};
   const activeProjects = filterActiveProjects(projects);
-  const results = await Promise.all(activeProjects.map(async (project) => {
-    try {
-      const { data, error } = await supabase.rpc('get_project_profitability', { p_project_id: project.id });
-      if (error) return [project.id, null];
-      return [project.id, data?.[0] ?? null];
-    } catch {
-      return [project.id, null];
-    }
-  }));
-  return Object.fromEntries(results);
+  if (activeProjects.length === 0) return {};
+  const activeIds = new Set(activeProjects.map((project) => project.id));
+  try {
+    const { data, error } = await supabase.rpc('get_project_profitability', { p_project_id: null });
+    if (error || !Array.isArray(data)) return {};
+    return Object.fromEntries(
+      data
+        .filter((row) => row?.project_id && activeIds.has(row.project_id))
+        .map((row) => [row.project_id, row])
+    );
+  } catch {
+    return {};
+  }
 }
 
 export { listDocuments };

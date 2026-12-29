@@ -13,6 +13,13 @@ export default defineConfig({
         main: resolve(rootDir, 'index.html'),
         changelog: resolve(rootDir, 'changelog.html'),
       },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@supabase/')) {
+            return 'vendor-supabase';
+          }
+        },
+      },
     },
   },
 });

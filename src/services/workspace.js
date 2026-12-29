@@ -528,8 +528,23 @@ export function recomputeWorkspaceState(workspace, { now = new Date(), timezone 
   return target;
 }
 
-export async function loadWorkspaceData() {
+export function getDefaultTimeEntriesWindowStart(now = new Date()) {
+  const refDate = now instanceof Date ? new Date(now.getTime()) : new Date(now);
+  const safeRef = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+  const ninetyDaysAgoMs = safeRef.getTime() - 90 * 86400000;
+  const prevMonthMinusOneDayMs = Date.UTC(safeRef.getUTCFullYear(), safeRef.getUTCMonth() - 1, 1) - 86400000;
+  return new Date(Math.min(ninetyDaysAgoMs, prevMonthMinusOneDayMs)).toISOString();
+}
+
+function parseIsoMs(iso) {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export async function loadWorkspaceData({ includeTrashedProjects = true, timeEntriesFrom = null } = {}) {
   requireSupabase();
+  const normalizedFrom = timeEntriesFrom ? String(timeEntriesFrom) : null;
   const [
     rawClients,
     rawProjects,
@@ -545,9 +560,9 @@ export async function loadWorkspaceData() {
   ] = await Promise.all([
     listClients({ activeOnly: false }),
     listProjects(),
-    listTrashedProjects(),
+    includeTrashedProjects ? listTrashedProjects() : Promise.resolve([]),
     listTasks(),
-    listTimeEntries(),
+    listTimeEntries(normalizedFrom ? { from: normalizedFrom } : {}),
     listInternalProfiles(),
     listNotifications(),
     listProspects(),
@@ -565,6 +580,12 @@ export async function loadWorkspaceData() {
       stages: rawStages,
       entries: rawEntries,
     },
+    _timeEntriesFrom: normalizedFrom,
+    _allTimeEntriesLoaded: !normalizedFrom,
+    _trashedProjectsLoaded: Boolean(includeTrashedProjects),
+    _trashedProjectsPromise: null,
+    _timeEntriesPromise: null,
+    _timeEntriesTargetFrom: null,
     users: profiles.map(mapUser),
     notifications,
     prospects,
@@ -573,6 +594,139 @@ export async function loadWorkspaceData() {
   };
 
   return recomputeWorkspaceState(workspace);
+}
+
+export async function ensureTrashedProjectsLoaded(workspace, { force = false } = {}) {
+  if (!workspace) return false;
+
+  while (workspace._trashedProjectsPromise) {
+    if (!force) return workspace._trashedProjectsPromise;
+    try {
+      await workspace._trashedProjectsPromise;
+    } catch {
+      break;
+    }
+  }
+
+  if (workspace._trashedProjectsLoaded && !force) return false;
+
+  const loadPromise = (async () => {
+    const trashed = await listTrashedProjects();
+    const raw = ensureWorkspaceRaw(workspace);
+    const fetchedList = Array.isArray(trashed) ? trashed : [];
+
+    if (force) {
+      raw.trashedProjects = [...fetchedList];
+    } else {
+      const byId = new Map();
+      for (const item of raw.trashedProjects ?? []) {
+        if (item?.id) byId.set(item.id, item);
+      }
+      for (const item of fetchedList) {
+        if (item?.id) byId.set(item.id, item);
+      }
+      raw.trashedProjects = Array.from(byId.values());
+    }
+
+    raw.trashedProjects.sort((a, b) => new Date(b?.deleted_at || 0) - new Date(a?.deleted_at || 0));
+    workspace._trashedProjectsLoaded = true;
+    recomputeWorkspaceState(workspace);
+    emitWorkspaceChange('projects', 'hydrate', null, null, 'lazy');
+    return true;
+  })();
+
+  workspace._trashedProjectsPromise = loadPromise;
+  try {
+    return await loadPromise;
+  } finally {
+    if (workspace._trashedProjectsPromise === loadPromise) {
+      workspace._trashedProjectsPromise = null;
+    }
+  }
+}
+
+export async function ensureTimeEntriesLoaded(workspace, { requiredFromIso = null, full = false } = {}) {
+  if (!workspace) return false;
+
+  const effectiveFull = Boolean(full || !requiredFromIso);
+  const reqMs = effectiveFull ? null : parseIsoMs(requiredFromIso);
+  const normalizedReqIso = reqMs !== null
+    ? new Date(reqMs).toISOString()
+    : (effectiveFull ? null : String(requiredFromIso));
+
+  while (workspace._timeEntriesPromise) {
+    const inFlightTarget = workspace._timeEntriesTargetFrom;
+    const inFlightMs = parseIsoMs(inFlightTarget);
+    const covers = inFlightTarget === null
+      || (!effectiveFull && inFlightTarget !== undefined && (
+        reqMs !== null && inFlightMs !== null
+          ? inFlightMs <= reqMs
+          : String(inFlightTarget) <= String(normalizedReqIso)
+      ));
+    if (covers) return workspace._timeEntriesPromise;
+    try {
+      await workspace._timeEntriesPromise;
+    } catch {
+      break;
+    }
+  }
+
+  if (workspace._allTimeEntriesLoaded) return false;
+
+  const currentFrom = workspace._timeEntriesFrom ?? null;
+  if (!effectiveFull && currentFrom) {
+    const currentMs = parseIsoMs(currentFrom);
+    const covered = reqMs !== null && currentMs !== null
+      ? reqMs >= currentMs
+      : String(normalizedReqIso) >= String(currentFrom);
+    if (covered) return false;
+  }
+
+  const targetFrom = effectiveFull ? null : normalizedReqIso;
+  workspace._timeEntriesTargetFrom = targetFrom;
+
+  const loadPromise = (async () => {
+    const fetched = await listTimeEntries({
+      from: targetFrom,
+      to: currentFrom,
+    });
+    const raw = ensureWorkspaceRaw(workspace);
+    const existingIds = new Set((raw.entries ?? []).map((item) => item?.id).filter(Boolean));
+    let changed = false;
+
+    for (const row of Array.isArray(fetched) ? fetched : []) {
+      if (!row?.id || existingIds.has(row.id)) continue;
+      raw.entries.push(row);
+      existingIds.add(row.id);
+      changed = true;
+    }
+
+    if (effectiveFull) {
+      workspace._timeEntriesFrom = null;
+      workspace._allTimeEntriesLoaded = true;
+    } else {
+      workspace._timeEntriesFrom = targetFrom;
+      workspace._allTimeEntriesLoaded = false;
+    }
+
+    if (changed) {
+      raw.entries.sort((a, b) => new Date(b?.started_at || 0) - new Date(a?.started_at || 0));
+      recomputeWorkspaceState(workspace);
+      emitWorkspaceChange('timeEntries', 'hydrate', null, null, 'lazy');
+    }
+
+    return changed;
+  })();
+
+  workspace._timeEntriesPromise = loadPromise;
+  try {
+    return await loadPromise;
+  } finally {
+    if (workspace._timeEntriesPromise === loadPromise) {
+      workspace._timeEntriesPromise = null;
+      workspace._timeEntriesTargetFrom = null;
+    }
+  }
 }
 
 export const refreshWorkspace = loadWorkspaceData;

@@ -1050,7 +1050,13 @@ test('vune-tokens.css, TiempoDia, PerfilConfig, Facturacion, Presupuestos, Proye
   assert.match(mainSrc, /function upsertBillingDocumentInState\(/);
 
   // Changelog Fase 3 en orden descendente
-  assert.equal(changelog[0].date, '2026-12-29');
-  assert.equal(changelog[0].id, 'tiempo-real-ux-movil-ticketera-fase3-2026-12-29');
-  assert.ok(changelog[0].changes.novedades.length >= 3);
+  const fase3Entry = changelog.find((entry) => entry.id === 'tiempo-real-ux-movil-ticketera-fase3-2026-12-29');
+  assert.ok(fase3Entry, 'Debe existir la entrada de Fase 3 en changelog');
+  assert.equal(fase3Entry.date, '2026-12-29');
+  assert.ok(fase3Entry.changes.novedades.length >= 3);
+  assert.equal(
+    changelog.every((entry, idx) => idx === 0 || changelog[idx - 1].date >= entry.date),
+    true,
+    'Las entradas del changelog deben mantener orden cronológico descendente'
+  );
 });

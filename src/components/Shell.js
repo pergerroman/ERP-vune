@@ -200,6 +200,18 @@ export function renderShell(
     </main>${renderNewTaskModal({ projects, profiles: users, tasks, timeEntries, timeFormat, timezone: resolvedTimezone })}`;
 }
 
+function findRouteLink(target) {
+  const el = target?.nodeType === 3 ? target.parentElement : target;
+  if (!el) return null;
+  if (typeof el.closest === 'function') return el.closest('a[data-route]');
+  let cur = el;
+  while (cur) {
+    if (cur.dataset?.route && (cur.tagName === 'A' || cur.matches?.('a[data-route]'))) return cur;
+    cur = cur.parentElement ?? null;
+  }
+  return null;
+}
+
 export function bindShell({
   timer,
   onClientChange = () => {},
@@ -210,6 +222,7 @@ export function bindShell({
   onNewTask = () => {},
   onSignOut = () => {},
   onNotifications = () => {},
+  onRouteIntent = () => {},
 } = {}) {
   const toggle = document.querySelector('#timer-toggle');
   const timerPill = document.querySelector('#topbar-timer-pill');
@@ -245,6 +258,18 @@ export function bindShell({
   sidebar?.querySelectorAll('[data-route], #sidebar-sign-out, #sidebar-new-task, #sidebar-notifications').forEach((item) => {
     item.addEventListener('click', () => setSidebarOpen(false));
   });
+
+  let lastIntentRoute = null;
+  const handleRouteIntent = (event) => {
+    const link = findRouteLink(event?.target);
+    const route = link?.dataset?.route;
+    if (!route || route === lastIntentRoute) return;
+    lastIntentRoute = route;
+    onRouteIntent(route);
+  };
+  sidebar?.addEventListener('mouseover', handleRouteIntent);
+  sidebar?.addEventListener('focusin', handleRouteIntent);
+  sidebar?.addEventListener('touchstart', handleRouteIntent, { passive: true });
 
   document.querySelector('#client-filter')?.addEventListener('change', (event) => onClientChange(event.target.value));
   document.querySelector('#topbar-new-task')?.addEventListener('click', onNewTask);

@@ -5,15 +5,18 @@ const ENTRY_COLUMNS = 'id, task_id, project_id, user_id, description, tag, start
 
 export async function listTimeEntries({ from = null, to = null, includeDeletedProjects = false } = {}) {
   const supabase = requireSupabase();
+  const selectClause = includeDeletedProjects
+    ? ENTRY_COLUMNS
+    : `${ENTRY_COLUMNS}, project:projects!inner(deleted_at)`;
   let query = supabase.from('time_entries')
-    .select(`${ENTRY_COLUMNS}, task:tasks(id, name, tag, parent_task_id, is_stage, color_hex), project:projects!inner(id, name, abbreviation, client_id, billing_type, hourly_rate, fixed_amount, currency, usage_factor, default_billable, color_hex, deleted_at, client:clients(id, name, abbreviation, owner_id, color_hex)), profile:profiles(id, full_name, avatar_initials)`)
+    .select(selectClause)
     .order('started_at', { ascending: false });
   if (!includeDeletedProjects) query = query.is('project.deleted_at', null);
   if (from) query = query.gte('started_at', from);
   if (to) query = query.lt('started_at', to);
   const { data, error } = await query;
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(({ project: _project, ...row }) => row);
 }
 
 export async function getActiveTimeEntry(userId = null) {

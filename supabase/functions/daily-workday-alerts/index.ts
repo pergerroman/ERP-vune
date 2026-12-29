@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { localDateISO, localDayUtcBounds } from "./timezone.js";
 
 function normalizeOrigin(value: string | null | undefined): string | null {
   const raw = String(value ?? "").trim();
@@ -49,19 +50,6 @@ function buildCorsHeaders(req: Request): Record<string, string> {
 interface AlertPayload {
   mode?: "morning_todo" | "eod_report" | "eod_email_only";
   send_email?: boolean;
-}
-
-function localDateISO(timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone || "America/Argentina/Buenos_Aires",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
-  const m = parts.find((p) => p.type === "month")?.value ?? "01";
-  const d = parts.find((p) => p.type === "day")?.value ?? "01";
-  return `${y}-${m}-${d}`;
 }
 
 function escapeHtml(text: string): string {
@@ -188,11 +176,13 @@ Deno.serve(async (req: Request) => {
           blocked_tasks: blockedTasks,
         };
       } else {
+        const { startUtcIso, endUtcIso } = localDayUtcBounds(today, tz);
         const { data: entries } = await adminClient
           .from("time_entries")
           .select("id, task_id, project_id, description, started_at, ended_at, is_billable, project:projects!inner(deleted_at)")
           .eq("user_id", profile.id)
-          .gte("started_at", `${today}T00:00:00Z`)
+          .gte("started_at", startUtcIso)
+          .lt("started_at", endUtcIso)
           .is("project.deleted_at", null);
 
         const todayEntries = entries ?? [];

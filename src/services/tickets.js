@@ -480,30 +480,57 @@ export async function uploadTicketAttachments(ticketId, files = [], { commentId 
   for (const file of list) validateTicketAttachment(file);
 
   const supabase = requireSupabase();
-  const uploaded = [];
-  for (const file of list) {
+  const prepared = list.map((file) => {
     const cleanName = String(file.name || 'captura.png').trim().replace(/[^a-zA-Z0-9._-]+/g, '-');
     const path = `tickets/${ticketId}/${crypto.randomUUID()}-${cleanName}`;
-    await uploadDocument(file, path);
-    const { data, error } = await supabase
-      .from('ticket_attachments')
-      .insert({
-        ticket_id: ticketId,
-        comment_id: commentId,
-        file_name: file.name || cleanName,
-        file_path: path,
-        mime_type: file.type || 'application/octet-stream',
-        file_size: Number(file.size) || 0,
-      })
-      .select()
-      .single();
-    if (error) {
-      await supabase.storage.from('erp-documents').remove([path]).catch(() => {});
-      throw new Error(localizeError(error));
+    return { file, cleanName, path };
+  });
+
+  const uploadResults = await Promise.allSettled(
+    prepared.map(async (item) => {
+      await uploadDocument(item.file, item.path);
+      return item;
+    })
+  );
+
+  const uploadedPaths = uploadResults
+    .filter((result) => result.status === 'fulfilled')
+    .map((result) => result.value.path);
+
+  const cleanupUploaded = async () => {
+    if (!uploadedPaths.length) return;
+    try {
+      await supabase.storage.from('erp-documents').remove(uploadedPaths);
+    } catch {
+      // Ignorar fallo de limpieza para preservar el error original
     }
-    uploaded.push(data);
+  };
+
+  const failedUpload = uploadResults.find((result) => result.status === 'rejected');
+  if (failedUpload) {
+    await cleanupUploaded();
+    throw failedUpload.reason;
   }
-  return uploaded;
+
+  const rows = prepared.map(({ file, cleanName, path }) => ({
+    ticket_id: ticketId,
+    comment_id: commentId,
+    file_name: file.name || cleanName,
+    file_path: path,
+    mime_type: file.type || 'application/octet-stream',
+    file_size: Number(file.size) || 0,
+  }));
+
+  const { data, error } = await supabase
+    .from('ticket_attachments')
+    .insert(rows)
+    .select();
+  if (error) {
+    await cleanupUploaded();
+    throw new Error(localizeError(error));
+  }
+
+  return data ?? [];
 }
 
 export async function getTicketAttachmentUrl(filePath, { downloadName = null } = {}) {

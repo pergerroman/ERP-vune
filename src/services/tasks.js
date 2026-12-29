@@ -1,7 +1,7 @@
 import { requireSupabase } from '../lib/supabase.js';
 import { normalizeHex } from '../utils/colors.js';
 
-const TASK_SELECT = 'id, task_code, project_id, stage_id, parent_task_id, is_stage, sort_order, color_hex, assignee_id, name, start_date, due_date, is_billable, tag, status, dependency_type, dependency_note, links, description, created_at, project:projects!inner(id, project_code, name, abbreviation, client_id, default_billable, color_hex, deleted_at, client:clients(id, client_code, name, abbreviation, owner_id, color_hex))';
+const TASK_BASE_SELECT = 'id, task_code, project_id, stage_id, parent_task_id, is_stage, sort_order, color_hex, assignee_id, name, start_date, due_date, is_billable, tag, status, dependency_type, dependency_note, links, description, created_at';
 
 function sanitizeTaskFields(input, { isUpdate = false, taskId = null } = {}) {
   const payload = {};
@@ -80,14 +80,17 @@ function sanitizeTaskFields(input, { isUpdate = false, taskId = null } = {}) {
 
 export async function listTasks({ includeDeletedProjects = false } = {}) {
   const supabase = requireSupabase();
+  const selectClause = includeDeletedProjects
+    ? TASK_BASE_SELECT
+    : `${TASK_BASE_SELECT}, project:projects!inner(deleted_at)`;
   let query = supabase.from('tasks')
-    .select(TASK_SELECT)
+    .select(selectClause)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false });
   if (!includeDeletedProjects) query = query.is('project.deleted_at', null);
   const { data, error } = await query;
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(({ project: _project, ...row }) => row);
 }
 
 export async function createTask(input) {
@@ -96,6 +99,16 @@ export async function createTask(input) {
   const { data, error } = await supabase.from('tasks').insert(payload).select().single();
   if (error) throw error;
   return data;
+}
+
+export async function createTasksBatch(inputs = []) {
+  const list = Array.isArray(inputs) ? inputs : [];
+  if (!list.length) return [];
+  const payloads = list.map((item) => sanitizeTaskFields(item, { isUpdate: false }));
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.from('tasks').insert(payloads).select();
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function updateTaskStatus(taskId, status) {

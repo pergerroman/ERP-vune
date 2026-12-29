@@ -2,8 +2,8 @@ import { requireSupabase } from '../lib/supabase.js';
 import { normalizeHex } from '../utils/colors.js';
 import { localizeError } from '../utils/errors.js';
 
-const PROJECT_SELECT = 'id, project_code, client_id, quote_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, default_billable, usage_factor, usage_factor_label, color_hex, owner_id, deleted_at, deleted_by, purge_after, created_at, client:clients(id, client_code, name, abbreviation, owner_id, color_hex), tasks(id, task_code, parent_task_id, is_stage, sort_order, color_hex, name, status, is_billable, tag, start_date, due_date, assignee_id)';
 const PROJECT_BASE_SELECT = 'id, project_code, client_id, quote_id, name, abbreviation, billing_type, hourly_rate, fixed_amount, currency, time_limit_hours, status, default_billable, usage_factor, usage_factor_label, color_hex, owner_id, deleted_at, deleted_by, purge_after, created_at';
+const PROJECT_TRASH_SELECT = `${PROJECT_BASE_SELECT}, tasks(id, status, is_stage)`;
 
 function mapStageStatus(status) {
   if (status === 'completed' || status === 'done') return 'done';
@@ -189,7 +189,7 @@ function sanitizeTemplateFields(input, { isUpdate = false } = {}) {
 export async function listProjects({ clientId = null, includeDeleted = false } = {}) {
   const supabase = requireSupabase();
   let query = supabase.from('projects')
-    .select(PROJECT_SELECT)
+    .select(PROJECT_BASE_SELECT)
     .order('created_at', { ascending: false });
   if (!includeDeleted) query = query.is('deleted_at', null);
   if (clientId) query = query.eq('client_id', clientId);
@@ -201,7 +201,7 @@ export async function listProjects({ clientId = null, includeDeleted = false } =
 export async function listTrashedProjects() {
   const supabase = requireSupabase();
   const { data, error } = await supabase.from('projects')
-    .select(PROJECT_SELECT)
+    .select(PROJECT_TRASH_SELECT)
     .not('deleted_at', 'is', null)
     .order('deleted_at', { ascending: false });
   if (error) throw error;

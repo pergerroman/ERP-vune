@@ -6,10 +6,10 @@ import { createDocumentSignedUrl, listDocuments as listBillingDocuments } from '
 import { bindLogin, renderLogin } from './pages/Login.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { clearRuntimeData } from './data/mock-data.js';
-import { clearAvatarUrlCache, getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
+import { clearAvatarUrlCache, DEFAULT_BACKGROUND_COLORS, getInternalProfile, getSession, listBackgroundColors, onAuthStateChange, removeProfileAvatar, resetPassword, signIn, signOut, updateInternalProfile, updatePassword, uploadProfileAvatar } from './services/auth.js';
 import { convertProspectToClient, createClient, createProspect, deleteClient, updateClient } from './services/clients.js';
 import { createProject, createProjectTemplate, createUserKpi, deleteProjectTemplate, deleteUserKpi, getHourlyRateSuggestions, getProjectProfitability, hardDeleteTrashedProject, listProjectStages, listUserKpis, purgeExpiredProjects, restoreProject, softDeleteProject, updateProject, updateProjectTemplate, updateUserKpi } from './services/projects.js';
-import { createTask, deleteTask, updateTask, updateTaskStatus } from './services/tasks.js';
+import { createTask, createTasksBatch, deleteTask, updateTask, updateTaskStatus } from './services/tasks.js';
 import { createTimeEntry, deleteTimeEntry, getActiveTimeEntry, startTimeEntry, stopTimeEntry, updateTimeEntry } from './services/timeEntries.js';
 import { createTicket, createTicketComment, deleteTicket, deleteTicketAttachment, deleteTicketComment, getTicketAttachmentUrl, getTicketById, listTickets, sortTicketRelations, updateTicket, uploadTicketAttachments, validateTicketAttachment } from './services/tickets.js';
 import { setExchangeRate } from './services/settings.js';
@@ -17,7 +17,11 @@ import { buildLiveWorkspaceAlerts, dismissNotification, formatNotificationSummar
 import { workspaceEvents } from './services/events.js';
 import { subscribeWorkspaceRealtime, syncRealtimeAuth } from './services/realtime.js';
 import {
+  ensureTimeEntriesLoaded,
+  ensureTrashedProjectsLoaded,
+  getDefaultTimeEntriesWindowStart,
   hydrateRestoredProjectChildren,
+  loadWorkspaceData,
   removeClientInWorkspace,
   removeNotificationInWorkspace,
   removeProjectInWorkspace,
@@ -58,19 +62,11 @@ function ensureRouteModuleAsync(route) {
   if (routeModules[key]) return Promise.resolve(routeModules[key]);
   if (pendingRouteLoads.has(key)) return pendingRouteLoads.get(key);
   const promise = routeModuleLoaders[key]()
-    .then(async (mod) => {
+    .then((mod) => {
       routeModules[key] = mod;
       if (key === 'perfil' || key === 'configuracion') {
         routeModules.perfil = mod;
         routeModules.configuracion = mod;
-      }
-      if (key === 'facturacion-reportes' && session && workspace) {
-        const [docs, profits] = await Promise.all([
-          listBillingDocuments().catch(() => []),
-          mod.loadFacturacionProfitabilities(workspace?.projects ?? []).catch(() => ({})),
-        ]);
-        billingDocuments = docs;
-        billingProfitabilities = profits;
       }
       return mod;
     })
@@ -90,7 +86,6 @@ function ensureRouteModule(route) {
   return null;
 }
 import { createQuote, duplicateQuote, generateQuotePdf, listQuotes, updateQuote } from './services/quotes.js';
-import { dataStore } from './services/dataStore.js';
 import { listAuditLogs } from './services/auditLogs.js';
 import { addSecondaryEmail, listUserEmails, removeSecondaryEmail, resendEmailVerification, verifySecondaryEmailToken } from './services/userEmails.js';
 import { escapeHtml } from './utils/html.js';
@@ -160,6 +155,7 @@ let workspace = null;
 let profile = null;
 let session = null;
 let sessionLoadingFor = null;
+let sessionLoadingEpoch = 0;
 let pendingTimerStop = Promise.resolve();
 let authSubscription = null;
 let recoveryMode = false;
@@ -192,6 +188,20 @@ let activeRealtimeUserId = null;
 let wasRealtimeDisconnected = false;
 let suppressTimerStop = false;
 let pendingFacturacionProfitRefresh = false;
+let sessionEpoch = 0;
+let quotesLoaded = false;
+let quotesInFlight = null;
+let ticketsLoaded = false;
+let ticketsInFlight = null;
+let auditLogsLoaded = false;
+let auditLogsInFlight = null;
+let auditLogsKey = '';
+let facturacionDataLoaded = false;
+let facturacionDataInFlight = null;
+let profileEmailsLoaded = false;
+let profileEmailsInFlight = null;
+let idlePrefetchHandle = null;
+let idlePrefetchMode = null;
 
 const onboardingStepKey = (userId) => `vune_onboarding_step_${userId}`;
 const uiRoleModeKey = (userId) => `vune_ui_role_mode_${userId}`;
@@ -222,8 +232,181 @@ function canQueryAuditLogs(currentProfile) {
   return currentProfile?.role === 'admin' && getEffectiveRole(currentProfile) === 'admin';
 }
 
+function cancelIdlePrefetch() {
+  if (idlePrefetchHandle == null) return;
+  if (idlePrefetchMode === 'idle' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(idlePrefetchHandle);
+  } else {
+    window.clearTimeout(idlePrefetchHandle);
+  }
+  idlePrefetchHandle = null;
+  idlePrefetchMode = null;
+}
+
+function resetDeferredDomainState() {
+  quotesLoaded = false;
+  quotesInFlight = null;
+  ticketsLoaded = false;
+  ticketsInFlight = null;
+  auditLogsLoaded = false;
+  auditLogsInFlight = null;
+  auditLogsKey = '';
+  facturacionDataLoaded = false;
+  facturacionDataInFlight = null;
+  profileEmailsLoaded = false;
+  profileEmailsInFlight = null;
+}
+
+function ensureQuotesLoaded({ force = false } = {}) {
+  if (quotesLoaded && !force) return Promise.resolve(quotes);
+  if (quotesInFlight && !force) return quotesInFlight;
+  const epoch = sessionEpoch;
+  const previousInFlight = quotesInFlight;
+  const run = async () => {
+    if (previousInFlight && force) {
+      try { await previousInFlight; } catch {}
+    }
+    if (epoch !== sessionEpoch) return quotes;
+    const rows = await listQuotes();
+    if (epoch !== sessionEpoch) return quotes;
+    quotes = rows;
+    quotesLoaded = true;
+    if (workspace) workspace.quotes = quotes;
+    return quotes;
+  };
+  const promise = run().finally(() => {
+    if (quotesInFlight === promise) quotesInFlight = null;
+  });
+  quotesInFlight = promise;
+  return promise;
+}
+
+function ensureTicketsLoaded({ force = false } = {}) {
+  if (ticketsLoaded && !force) return Promise.resolve(tickets);
+  if (ticketsInFlight && !force) return ticketsInFlight;
+  const epoch = sessionEpoch;
+  const previousInFlight = ticketsInFlight;
+  const run = async () => {
+    if (previousInFlight && force) {
+      try { await previousInFlight; } catch {}
+    }
+    if (epoch !== sessionEpoch) return tickets;
+    const rows = await listTickets();
+    if (epoch !== sessionEpoch) return tickets;
+    tickets = rows;
+    ticketsLoaded = true;
+    return tickets;
+  };
+  const promise = run().finally(() => {
+    if (ticketsInFlight === promise) ticketsInFlight = null;
+  });
+  ticketsInFlight = promise;
+  return promise;
+}
+
+function ensureAuditLogsLoaded({ force = false, filters = auditFilters } = {}) {
+  if (!canQueryAuditLogs(profile)) {
+    auditLogs = [];
+    auditLogsLoaded = false;
+    auditLogsKey = '';
+    return Promise.resolve([]);
+  }
+  const nextKey = `${filters?.table_name || ''}\0${filters?.action || ''}`;
+  if (auditLogsLoaded && !force && auditLogsKey === nextKey) return Promise.resolve(auditLogs);
+  if (auditLogsInFlight && !force && auditLogsKey === nextKey) return auditLogsInFlight;
+  const epoch = sessionEpoch;
+  const previousInFlight = auditLogsInFlight;
+  auditLogsKey = nextKey;
+  const run = async () => {
+    if (previousInFlight && force) {
+      try { await previousInFlight; } catch {}
+    }
+    if (epoch !== sessionEpoch || !canQueryAuditLogs(profile)) return [];
+    const rows = await listAuditLogs(filters);
+    if (epoch !== sessionEpoch || !canQueryAuditLogs(profile)) return [];
+    auditLogs = rows;
+    auditLogsLoaded = true;
+    return auditLogs;
+  };
+  const promise = run().finally(() => {
+    if (auditLogsInFlight === promise) auditLogsInFlight = null;
+  });
+  auditLogsInFlight = promise;
+  return promise;
+}
+
+function ensureFacturacionDataLoaded({ force = false, projectsPromise = null } = {}) {
+  if (facturacionDataLoaded && !force) {
+    return Promise.resolve({ documents: billingDocuments, profitabilities: billingProfitabilities });
+  }
+  if (facturacionDataInFlight && !force) return facturacionDataInFlight;
+  const epoch = sessionEpoch;
+  const previousInFlight = facturacionDataInFlight;
+  const run = async () => {
+    if (previousInFlight && force) {
+      try { await previousInFlight; } catch {}
+    }
+    if (epoch !== sessionEpoch) {
+      return { documents: billingDocuments, profitabilities: billingProfitabilities };
+    }
+    const mod = await ensureRouteModuleAsync('facturacion-reportes');
+    const docsPromise = listBillingDocuments();
+    const resolvedProjects = projectsPromise ? await projectsPromise : (workspace?.projects ?? []);
+    if (epoch !== sessionEpoch) {
+      return { documents: billingDocuments, profitabilities: billingProfitabilities };
+    }
+    const [docs, profits] = await Promise.all([
+      docsPromise,
+      mod.loadFacturacionProfitabilities(resolvedProjects ?? []),
+    ]);
+    if (epoch !== sessionEpoch) {
+      return { documents: billingDocuments, profitabilities: billingProfitabilities };
+    }
+    billingDocuments = docs;
+    billingProfitabilities = profits;
+    facturacionDataLoaded = true;
+    return { documents: billingDocuments, profitabilities: billingProfitabilities };
+  };
+  const promise = run().finally(() => {
+    if (facturacionDataInFlight === promise) facturacionDataInFlight = null;
+  });
+  facturacionDataInFlight = promise;
+  return promise;
+}
+
+function ensureProfileEmailsLoaded({ force = false } = {}) {
+  const userId = profile?.id;
+  if (!userId) return Promise.resolve([]);
+  if (profileEmailsLoaded && !force) return Promise.resolve(profileEmails);
+  if (profileEmailsInFlight && !force) return profileEmailsInFlight;
+  const epoch = sessionEpoch;
+  const previousInFlight = profileEmailsInFlight;
+  const run = async () => {
+    if (previousInFlight && force) {
+      try { await previousInFlight; } catch {}
+    }
+    if (epoch !== sessionEpoch || profile?.id !== userId) return profileEmails;
+    const rows = await listUserEmails(userId);
+    if (epoch !== sessionEpoch || profile?.id !== userId) return profileEmails;
+    profileEmails = rows;
+    profileEmailsLoaded = true;
+    return profileEmails;
+  };
+  const promise = run().finally(() => {
+    if (profileEmailsInFlight === promise) profileEmailsInFlight = null;
+  });
+  profileEmailsInFlight = promise;
+  return promise;
+}
+
 async function refreshAuditLogsIfAdmin() {
-  auditLogs = canQueryAuditLogs(profile) ? await listAuditLogs(auditFilters) : [];
+  if (!canQueryAuditLogs(profile)) {
+    auditLogs = [];
+    auditLogsLoaded = false;
+    auditLogsKey = '';
+    return [];
+  }
+  return ensureAuditLogsLoaded({ force: true });
 }
 
 function readSavedOnboardingPosition(userId) {
@@ -321,6 +504,9 @@ function navigateOnboardingTo(nextStep, nextCard = 0) {
     window.history.replaceState(null, '', `#${targetRoute}`);
   }
   render({ reason: 'onboarding' });
+  if (targetRoute && session && profile) {
+    ensureRouteData(getRoute());
+  }
 }
 
 function openOnboardingManual() {
@@ -434,6 +620,11 @@ function stopRealtimeSubscription() {
 }
 
 function resetShellSession() {
+  sessionEpoch += 1;
+  sessionLoadingFor = null;
+  sessionLoadingEpoch = 0;
+  cancelIdlePrefetch();
+  resetDeferredDomainState();
   shellMounted = false;
   taskModalController = null;
   pendingPageRender = false;
@@ -495,6 +686,20 @@ function renderAuthError(error = '', recovery = recoveryMode, disabled = false) 
   });
 }
 
+function openTaskModal(options = {}) {
+  taskModalController?.open(options);
+  if (options?.mode === 'edit' && workspace && !workspace._allTimeEntriesLoaded) {
+    const epoch = sessionEpoch;
+    ensureTimeEntriesLoaded(workspace, { full: true })
+      .then((changed) => {
+        if (!changed || epoch !== sessionEpoch) return;
+        syncTaskModalData();
+        schedulePageUpdate({ reason: 'background' });
+      })
+      .catch(() => {});
+  }
+}
+
 function getInicioCallbacks() {
   return {
     timer,
@@ -511,7 +716,7 @@ function getInicioCallbacks() {
       const eff = getEffectiveInicioClient();
       taskModalController?.open({ mode: 'create', clientId: eff === 'all' ? undefined : eff });
     },
-    onOpenTask: (task) => taskModalController?.open({ mode: 'edit', task }),
+    onOpenTask: (task) => openTaskModal({ mode: 'edit', task }),
   };
 }
 
@@ -853,6 +1058,7 @@ function mountShellIfNeeded() {
     onNewTask: () => taskModalController?.open({ mode: 'create', clientId: currentModalClientId() }),
     onSignOut: handleSignOut,
     onNotifications: showNotifications,
+    onRouteIntent: (route) => prefetchRoute(route),
   });
 
   shellMounted = true;
@@ -1130,7 +1336,11 @@ function renderPage({ reason = 'navigation' } = {}) {
       viewMode: tiempoViewMode,
       timeFormat,
       timezone,
-      onViewModeChange: (nextMode) => { tiempoViewMode = nextMode; renderPage({ reason: 'navigation' }); },
+      onViewModeChange: (nextMode) => {
+        tiempoViewMode = nextMode;
+        renderPage({ reason: 'navigation' });
+        ensureHistoricalTimeEntriesForRoute('tiempo-dia');
+      },
       onRefresh: () => { renderPage({ reason: 'mutation' }); },
       onDateChange: (offset, reset) => {
         if (reset) selectedDate = localDateKey(new Date(), timezone);
@@ -1142,11 +1352,13 @@ function renderPage({ reason = 'navigation' } = {}) {
           }
         }
         renderPage({ reason: 'navigation' });
+        ensureHistoricalTimeEntriesForRoute('tiempo-dia');
       },
       onDateSelect: (isoDate) => {
         if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
           selectedDate = isoDate;
           renderPage({ reason: 'navigation' });
+          ensureHistoricalTimeEntriesForRoute('tiempo-dia');
         }
       },
       onQuickStart: startTrackedTime,
@@ -1167,7 +1379,7 @@ function renderPage({ reason = 'navigation' } = {}) {
         if (workspace) removeTimeEntryInWorkspace(workspace, id, { source: 'local' });
         showFeedback('Registro eliminado.', 'ok');
       },
-      onOpenTask: (task) => taskModalController?.open({ mode: 'edit', task }),
+      onOpenTask: (task) => openTaskModal({ mode: 'edit', task }),
       onNewTask: () => taskModalController?.open({ mode: 'create', clientId: currentModalClientId() }),
     });
   } else if (activeRoute === 'proyectos') {
@@ -1207,14 +1419,16 @@ function renderPage({ reason = 'navigation' } = {}) {
           d.setDate(d.getDate() + Number(offset));
           return localDateKey(d, timezone);
         };
+        const motherInputs = [];
+        const stageEntriesBySortOrder = new Map();
         for (const [stageIdx, stage] of stages.entries()) {
-          const stageName = typeof stage === 'string' ? stage : stage.name;
+          const stageName = String(typeof stage === 'string' ? stage : (stage?.name ?? '')).trim();
           if (!stageName) continue;
           const stageStart = addDaysIso(stage.start_offset_days);
           const stageDue = stage.duration_days != null && stage.start_offset_days != null
             ? addDaysIso(Number(stage.start_offset_days) + Math.max(0, Number(stage.duration_days) - 1))
             : null;
-          const mother = await createTask({
+          motherInputs.push({
             project_id: project.id,
             name: stageName,
             is_stage: true,
@@ -1227,32 +1441,47 @@ function renderPage({ reason = 'navigation' } = {}) {
             due_date: stageDue,
             assignee_id: project.owner_id || null,
           });
+          stageEntriesBySortOrder.set(stageIdx, stage);
+        }
+
+        const createdMothers = motherInputs.length ? await createTasksBatch(motherInputs) : [];
+        const motherBySortOrder = new Map();
+        for (const mother of createdMothers) {
           if (workspace) upsertTaskInWorkspace(workspace, mother, { source: 'local' });
-          if (Array.isArray(stage.subtasks) && stage.subtasks.length) {
-            for (const [subIdx, sub] of stage.subtasks.entries()) {
-              const subTitle = typeof sub === 'string' ? sub : (sub.title ?? sub.name);
-              if (!subTitle) continue;
-              const subStart = addDaysIso(sub.start_offset_days);
-              const subDue = sub.duration_days != null && sub.start_offset_days != null
-                ? addDaysIso(Number(sub.start_offset_days) + Math.max(0, Number(sub.duration_days) - 1))
-                : null;
-              const createdSub = await createTask({
-                project_id: project.id,
-                parent_task_id: mother.id,
-                is_stage: false,
-                sort_order: subIdx,
-                name: subTitle,
-                color_hex: sub.color_hex || mother.color_hex || project.color_hex || null,
-                status: 'todo',
-                is_billable: project.default_billable !== false,
-                start_date: subStart,
-                due_date: subDue,
-                assignee_id: project.owner_id || null,
-              });
-              if (workspace) upsertTaskInWorkspace(workspace, createdSub, { source: 'local' });
-            }
+          motherBySortOrder.set(Number(mother.sort_order), mother);
+        }
+
+        const subtaskInputs = [];
+        for (const [sortOrder, stage] of stageEntriesBySortOrder.entries()) {
+          const mother = motherBySortOrder.get(sortOrder);
+          if (!mother || !Array.isArray(stage?.subtasks) || !stage.subtasks.length) continue;
+          for (const [subIdx, sub] of stage.subtasks.entries()) {
+            const subTitle = String(typeof sub === 'string' ? sub : (sub?.title ?? sub?.name ?? '')).trim();
+            if (!subTitle) continue;
+            const subStart = addDaysIso(sub.start_offset_days);
+            const subDue = sub.duration_days != null && sub.start_offset_days != null
+              ? addDaysIso(Number(sub.start_offset_days) + Math.max(0, Number(sub.duration_days) - 1))
+              : null;
+            subtaskInputs.push({
+              project_id: project.id,
+              parent_task_id: mother.id,
+              is_stage: false,
+              sort_order: subIdx,
+              name: subTitle,
+              color_hex: sub.color_hex || mother.color_hex || project.color_hex || null,
+              status: 'todo',
+              is_billable: project.default_billable !== false,
+              start_date: subStart,
+              due_date: subDue,
+              assignee_id: project.owner_id || null,
+            });
           }
         }
+        const createdSubtasks = subtaskInputs.length ? await createTasksBatch(subtaskInputs) : [];
+        for (const createdSub of createdSubtasks) {
+          if (workspace) upsertTaskInWorkspace(workspace, createdSub, { source: 'local' });
+        }
+
         renderPage({ reason: 'mutation' });
         showFeedback('Proyecto creado.', 'ok');
       },
@@ -1305,7 +1534,7 @@ function renderPage({ reason = 'navigation' } = {}) {
         stages: await listProjectStages(projectId),
         profitability: await getProjectProfitability(projectId),
       }),
-      onOpenTask: (task) => taskModalController?.open({ mode: 'edit', task }),
+      onOpenTask: (task) => openTaskModal({ mode: 'edit', task }),
       onCreateStageOrSubtask: async (input) => {
         const created = await createTask(input);
         if (workspace) upsertTaskInWorkspace(workspace, created, { source: 'local' });
@@ -1370,7 +1599,12 @@ function renderPage({ reason = 'navigation' } = {}) {
       date: calendarDate,
       selectedDate: calendarSelectedDate,
       timezone,
-      onDateChange: (date, selected) => { calendarDate = date; calendarSelectedDate = selected; renderPage({ reason: 'navigation' }); },
+      onDateChange: (date, selected) => {
+        calendarDate = date;
+        calendarSelectedDate = selected;
+        renderPage({ reason: 'navigation' });
+        ensureHistoricalTimeEntriesForRoute('calendario');
+      },
       onFilterChange: (changes) => { calendarFilters = { ...calendarFilters, ...changes }; renderPage({ reason: 'navigation' }); },
       onNewTask: (payload) => {
         const pickedDate = typeof payload === 'string' ? payload : payload?.selectedDate;
@@ -1380,7 +1614,7 @@ function renderPage({ reason = 'navigation' } = {}) {
           selectedDate: pickedDate || calendarSelectedDate,
         });
       },
-      onOpenTask: (task) => taskModalController?.open({ mode: 'edit', task }),
+      onOpenTask: (task) => openTaskModal({ mode: 'edit', task }),
     });
   } else if (activeRoute === 'presupuestos') {
     routeMod.bindPresupuestos({
@@ -1473,12 +1707,24 @@ function renderPage({ reason = 'navigation' } = {}) {
       profitabilities: billingProfitabilities,
       exchangeRate,
       timezone,
-      onStateChange: (changes) => { facturacionState = { ...facturacionState, ...changes }; renderPage({ reason: 'navigation' }); },
+      onStateChange: (changes) => {
+        facturacionState = { ...facturacionState, ...changes };
+        renderPage({ reason: 'navigation' });
+        if ('month' in changes) ensureHistoricalTimeEntriesForRoute('facturacion-reportes');
+      },
       onRefresh: async () => {
         await refreshWorkspace();
         if (getRoute() !== 'facturacion-reportes') {
-          billingDocuments = await listBillingDocuments();
-          billingProfitabilities = await routeMod.loadFacturacionProfitabilities(workspace?.projects ?? []);
+          const epoch = sessionEpoch;
+          const [docs, profits] = await Promise.all([
+            listBillingDocuments(),
+            routeMod.loadFacturacionProfitabilities(workspace?.projects ?? []),
+          ]);
+          if (epoch === sessionEpoch) {
+            billingDocuments = docs;
+            billingProfitabilities = profits;
+            facturacionDataLoaded = true;
+          }
         }
         render();
       },
@@ -1702,9 +1948,9 @@ function renderPage({ reason = 'navigation' } = {}) {
         renderPage({ reason: 'mutation' });
         showFeedback('Avatar quitado.', 'ok');
       },
-      onAddEmail: async (email) => { await addSecondaryEmail(email); profileEmails = await listUserEmails(profile?.id); renderPage({ reason: 'mutation' }); showFeedback('Correo agregado.', 'ok'); },
+      onAddEmail: async (email) => { await addSecondaryEmail(email); await ensureProfileEmailsLoaded({ force: true }); renderPage({ reason: 'mutation' }); showFeedback('Correo agregado.', 'ok'); },
       onResendEmail: resendEmailVerification,
-      onRemoveEmail: async (id) => { await removeSecondaryEmail(id); profileEmails = await listUserEmails(profile?.id); renderPage({ reason: 'mutation' }); showFeedback('Correo eliminado.', 'ok'); },
+      onRemoveEmail: async (id) => { await removeSecondaryEmail(id); await ensureProfileEmailsLoaded({ force: true }); renderPage({ reason: 'mutation' }); showFeedback('Correo eliminado.', 'ok'); },
       onTestEod: async () => {
         const { data, error } = await supabase.functions.invoke('daily-workday-alerts', { body: { mode: 'eod_report', send_email: true } });
         if (error) throw new Error(localizeError(error));
@@ -1744,6 +1990,8 @@ function renderPage({ reason = 'navigation' } = {}) {
           await refreshAuditLogsIfAdmin();
         } else {
           auditLogs = [];
+          auditLogsLoaded = false;
+          auditLogsKey = '';
         }
         renderPage({ reason: 'navigation' });
         showFeedback(
@@ -2050,8 +2298,10 @@ function upsertTicketChildInState(relationKey, row) {
   if (!row?.id || !row?.ticket_id) return false;
   const idx = tickets.findIndex((item) => item?.id === row.ticket_id);
   if (idx < 0) {
+    const epoch = sessionEpoch;
     getTicketById(row.ticket_id)
       .then((fresh) => {
+        if (epoch !== sessionEpoch || !ticketsLoaded) return;
         if (upsertTicketInState(fresh)) schedulePageUpdate({ reason: 'realtime' });
       })
       .catch(() => {});
@@ -2089,8 +2339,10 @@ function reconcileRealtimeTicketRow(row) {
   if (!row?.id) return false;
   const existing = tickets.find((item) => item?.id === row.id);
   if (!existing) {
+    const epoch = sessionEpoch;
     getTicketById(row.id)
       .then((fresh) => {
+        if (epoch !== sessionEpoch || !ticketsLoaded) return;
         if (upsertTicketInState(fresh)) schedulePageUpdate({ reason: 'realtime' });
       })
       .catch(() => {});
@@ -2134,8 +2386,10 @@ function reconcileRealtimeTicketRow(row) {
   const task = resolveTaskRef(row.task_id, existing.task);
 
   if ([creator, assignee, client, project, task].some((ref) => ref === undefined)) {
+    const epoch = sessionEpoch;
     getTicketById(row.id)
       .then((fresh) => {
+        if (epoch !== sessionEpoch || !ticketsLoaded) return;
         if (upsertTicketInState(fresh)) schedulePageUpdate({ reason: 'realtime' });
       })
       .catch(() => {});
@@ -2154,20 +2408,25 @@ function reconcileRealtimeTicketRow(row) {
 }
 
 function schedulePageUpdate({ reason = 'realtime', delay = 120 } = {}) {
+  const epoch = sessionEpoch;
   const flush = async () => {
     pageRenderDebounceTimer = null;
-    if (!session || !profile) return;
+    if (epoch !== sessionEpoch || !session || !profile) return;
     if (pendingFacturacionProfitRefresh && getRoute() === 'facturacion-reportes') {
       pendingFacturacionProfitRefresh = false;
       try {
         const mod = await ensureRouteModuleAsync('facturacion-reportes');
-        billingProfitabilities = await mod.loadFacturacionProfitabilities(workspace?.projects ?? []);
+        const profits = await mod.loadFacturacionProfitabilities(workspace?.projects ?? []);
+        if (epoch !== sessionEpoch) return;
+        billingProfitabilities = profits;
       } catch {}
     }
     if (getRoute() === 'facturacion-reportes' || pendingFacturacionProfitRefresh) {
       pendingFacturacionProfitRefresh = false;
     }
-    render({ reason });
+    if (epoch === sessionEpoch && session && profile) {
+      render({ reason });
+    }
   };
 
   if (pageRenderDebounceTimer) {
@@ -2233,8 +2492,10 @@ function handleRealtimeTableChange(change) {
       const wasTrashed = workspace?._raw?.trashedProjects?.some((p) => p.id === nextRow?.id);
       changed = upsertProjectInWorkspace(workspace, nextRow, { source: 'realtime' }).changed;
       if (wasTrashed && nextRow && !nextRow.deleted_at) {
+        const epoch = sessionEpoch;
         hydrateRestoredProjectChildren(workspace, nextRow.id, { source: 'realtime' })
           .then((res) => {
+            if (epoch !== sessionEpoch) return;
             if (res?.changed) {
               if (getRoute() === 'facturacion-reportes') pendingFacturacionProfitRefresh = true;
               schedulePageUpdate({ reason: 'realtime' });
@@ -2259,34 +2520,46 @@ function handleRealtimeTableChange(change) {
     syncTimerFromRealtimeEntry(eventType, nextRow, oldRow);
     if (changed && getRoute() === 'facturacion-reportes') pendingFacturacionProfitRefresh = true;
   } else if (table === 'quotes') {
-    changed = eventType === 'DELETE'
-      ? removeQuoteInState(oldRow?.id)
-      : upsertQuoteInState(nextRow);
+    if (quotesLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeQuoteInState(oldRow?.id)
+        : upsertQuoteInState(nextRow);
+    }
   } else if (table === 'documents') {
-    changed = eventType === 'DELETE'
-      ? removeBillingDocumentInState(oldRow?.id)
-      : upsertBillingDocumentInState(nextRow);
+    if (facturacionDataLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeBillingDocumentInState(oldRow?.id)
+        : upsertBillingDocumentInState(nextRow);
+    }
   } else if (table === 'notifications') {
     changed = eventType === 'DELETE'
       ? removeNotificationInWorkspace(workspace, oldRow?.id, { source: 'realtime' }).changed
       : upsertNotificationInWorkspace(workspace, nextRow, { source: 'realtime' }).changed;
     if (changed) syncTopbarUnreadIndicator();
   } else if (table === 'tickets') {
-    changed = eventType === 'DELETE'
-      ? removeTicketInState(oldRow?.id)
-      : reconcileRealtimeTicketRow(nextRow);
+    if (ticketsLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeTicketInState(oldRow?.id)
+        : reconcileRealtimeTicketRow(nextRow);
+    }
   } else if (table === 'ticket_comments') {
-    changed = eventType === 'DELETE'
-      ? removeTicketChildById('comments', oldRow?.id)
-      : upsertTicketChildInState('comments', nextRow);
+    if (ticketsLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeTicketChildById('comments', oldRow?.id)
+        : upsertTicketChildInState('comments', nextRow);
+    }
   } else if (table === 'ticket_attachments') {
-    changed = eventType === 'DELETE'
-      ? removeTicketChildById('attachments', oldRow?.id)
-      : upsertTicketChildInState('attachments', nextRow);
+    if (ticketsLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeTicketChildById('attachments', oldRow?.id)
+        : upsertTicketChildInState('attachments', nextRow);
+    }
   } else if (table === 'ticket_activities') {
-    changed = eventType === 'DELETE'
-      ? removeTicketChildById('activities', oldRow?.id)
-      : upsertTicketChildInState('activities', nextRow);
+    if (ticketsLoaded) {
+      changed = eventType === 'DELETE'
+        ? removeTicketChildById('activities', oldRow?.id)
+        : upsertTicketChildInState('activities', nextRow);
+    }
   }
 
   if (changed) {
@@ -2312,13 +2585,24 @@ function ensureRealtimeSubscription(userId, accessToken) {
         wasRealtimeDisconnected = true;
       } else if (status === 'SUBSCRIBED' && wasRealtimeDisconnected) {
         wasRealtimeDisconnected = false;
-        Promise.all([
-          refreshWorkspace(),
-          listQuotes().then((rows) => { quotes = rows; }).catch(() => {}),
-          listTickets().then((rows) => { tickets = rows; }).catch(() => {}),
-        ])
+        const epoch = sessionEpoch;
+        const workspaceRefreshPromise = refreshWorkspace({ refreshRouteDomain: false });
+        const reconnectTasks = [workspaceRefreshPromise];
+        if (quotesLoaded) reconnectTasks.push(ensureQuotesLoaded({ force: true }).catch(() => {}));
+        if (ticketsLoaded) reconnectTasks.push(ensureTicketsLoaded({ force: true }).catch(() => {}));
+        if (facturacionDataLoaded) {
+          reconnectTasks.push(
+            ensureFacturacionDataLoaded({
+              force: true,
+              projectsPromise: workspaceRefreshPromise.then(() => workspace?.projects ?? []),
+            }).catch(() => {})
+          );
+        }
+        Promise.all(reconnectTasks)
           .then(() => {
-            if (session && profile) schedulePageUpdate({ reason: 'realtime', delay: 0 });
+            if (epoch === sessionEpoch && session && profile) {
+              schedulePageUpdate({ reason: 'realtime', delay: 0 });
+            }
           })
           .catch(() => {});
       }
@@ -2347,15 +2631,240 @@ async function persistStoppedEntry(entry) {
   }
 }
 
-async function refreshWorkspace() {
-  workspace = await dataStore.refresh();
-  const route = getRoute();
-  if (route === 'presupuestos') quotes = await listQuotes();
-  else if (route === 'ticketera') tickets = await listTickets();
-  else if (route === 'facturacion-reportes') {
-    const mod = await ensureRouteModuleAsync('facturacion-reportes');
-    billingDocuments = await listBillingDocuments();
-    billingProfitabilities = await mod.loadFacturacionProfitabilities(workspace?.projects ?? []);
+async function refreshWorkspace({ refreshRouteDomain = true } = {}) {
+  const epoch = sessionEpoch;
+  const includeTrashedProjects = Boolean(workspace?._trashedProjectsLoaded);
+  const timeEntriesFrom = workspace?._allTimeEntriesLoaded
+    ? null
+    : (workspace?._timeEntriesFrom ?? getDefaultTimeEntriesWindowStart());
+  const nextWorkspace = await loadWorkspaceData({
+    includeTrashedProjects,
+    timeEntriesFrom,
+  });
+  if (epoch !== sessionEpoch) return workspace;
+  workspace = nextWorkspace;
+  if (quotesLoaded) workspace.quotes = quotes;
+  if (refreshRouteDomain) {
+    const route = getRoute();
+    if (route === 'presupuestos') await ensureQuotesLoaded({ force: true });
+    else if (route === 'ticketera') await ensureTicketsLoaded({ force: true });
+    else if (route === 'facturacion-reportes') await ensureFacturacionDataLoaded({ force: true });
+  }
+  return workspace;
+}
+
+function getRequiredTimeEntriesParams(route) {
+  if (!workspace) return null;
+  if (['proyectos', 'clientes', 'configuracion'].includes(route)) {
+    return { full: true };
+  }
+  if (route === 'tiempo-dia') {
+    if (tiempoViewMode === 'tasks') return { full: true };
+    const parsed = parseLocalDate(selectedDate);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const monday = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate() - ((parsed.getDay() + 6) % 7), 12, 0, 0);
+    const firstOfMonth = new Date(parsed.getFullYear(), parsed.getMonth(), 1, 12, 0, 0);
+    const earliest = monday < firstOfMonth ? monday : firstOfMonth;
+    const requiredFromIso = new Date(Date.UTC(earliest.getFullYear(), earliest.getMonth(), earliest.getDate()) - 86400000).toISOString();
+    return { requiredFromIso };
+  }
+  if (route === 'calendario') {
+    const d = calendarDate instanceof Date && !Number.isNaN(calendarDate.getTime()) ? calendarDate : new Date();
+    const requiredFromIso = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1) - 7 * 86400000).toISOString();
+    return { requiredFromIso };
+  }
+  if (route === 'facturacion-reportes') {
+    const [year, month] = String(facturacionState.month || '').split('-').map(Number);
+    if (!year || !month) return null;
+    const requiredFromIso = new Date(Date.UTC(year, month - 1, 1) - 86400000).toISOString();
+    return { requiredFromIso };
+  }
+  return null;
+}
+
+function ensureHistoricalTimeEntriesForRoute(route) {
+  if (!session || !profile || !workspace) return Promise.resolve(false);
+  const params = getRequiredTimeEntriesParams(route);
+  if (!params) return Promise.resolve(false);
+  const epoch = sessionEpoch;
+  return ensureTimeEntriesLoaded(workspace, params)
+    .then((changed) => {
+      if (changed && epoch === sessionEpoch && getRoute() === route) {
+        schedulePageUpdate({ reason: 'background', delay: 0 });
+      }
+      return changed;
+    })
+    .catch(() => false);
+}
+
+function ensureRouteData(route) {
+  if (!session || !profile || !workspace) return Promise.resolve();
+  const epoch = sessionEpoch;
+  const tasks = [];
+
+  if (route === 'proyectos') {
+    if (!workspace._trashedProjectsLoaded) {
+      tasks.push(
+        ensureTrashedProjectsLoaded(workspace)
+          .then((changed) => {
+            if (changed && epoch === sessionEpoch && getRoute() === 'proyectos') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    tasks.push(ensureHistoricalTimeEntriesForRoute('proyectos'));
+  } else if (route === 'clientes') {
+    tasks.push(ensureHistoricalTimeEntriesForRoute('clientes'));
+  } else if (route === 'tiempo-dia' || route === 'calendario') {
+    tasks.push(ensureHistoricalTimeEntriesForRoute(route));
+  } else if (route === 'presupuestos') {
+    if (!quotesLoaded) {
+      tasks.push(
+        ensureQuotesLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'presupuestos') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+  } else if (route === 'facturacion-reportes') {
+    if (!quotesLoaded) {
+      tasks.push(
+        ensureQuotesLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'facturacion-reportes') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    if (!facturacionDataLoaded) {
+      tasks.push(
+        ensureFacturacionDataLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'facturacion-reportes') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    tasks.push(ensureHistoricalTimeEntriesForRoute('facturacion-reportes'));
+  } else if (route === 'ticketera') {
+    const selectedTicketCode = getSelectedTicketCode();
+    const missingSelectedTicket = Boolean(
+      selectedTicketCode
+      && !tickets.some((item) => String(item?.ticket_code || item?.code || '').trim().toUpperCase() === selectedTicketCode)
+    );
+    if (!ticketsLoaded || missingSelectedTicket) {
+      tasks.push(
+        ensureTicketsLoaded({ force: missingSelectedTicket && ticketsLoaded })
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'ticketera') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+  } else if (route === 'perfil') {
+    if (!profileEmailsLoaded) {
+      tasks.push(
+        ensureProfileEmailsLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'perfil') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+  } else if (route === 'configuracion') {
+    if (!quotesLoaded) {
+      tasks.push(
+        ensureQuotesLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'configuracion') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    if (canQueryAuditLogs(profile) && !auditLogsLoaded) {
+      tasks.push(
+        ensureAuditLogsLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'configuracion') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    tasks.push(ensureHistoricalTimeEntriesForRoute('configuracion'));
+  }
+
+  return Promise.all(tasks);
+}
+
+function prefetchRoute(route) {
+  if (!session || !profile || !workspace) return;
+  const targetRoute = VALID_ROUTES.includes(route) ? route : 'inicio';
+  ensureRouteModuleAsync(targetRoute).catch(() => {});
+
+  if (targetRoute === 'proyectos') {
+    ensureTrashedProjectsLoaded(workspace).catch(() => {});
+    ensureTimeEntriesLoaded(workspace, { full: true }).catch(() => {});
+  } else if (targetRoute === 'clientes') {
+    ensureTimeEntriesLoaded(workspace, { full: true }).catch(() => {});
+  } else if (targetRoute === 'presupuestos') {
+    ensureQuotesLoaded().catch(() => {});
+  } else if (targetRoute === 'facturacion-reportes') {
+    ensureQuotesLoaded().catch(() => {});
+    ensureFacturacionDataLoaded().catch(() => {});
+  } else if (targetRoute === 'ticketera') {
+    ensureTicketsLoaded().catch(() => {});
+  } else if (targetRoute === 'perfil') {
+    ensureProfileEmailsLoaded().catch(() => {});
+  } else if (targetRoute === 'configuracion') {
+    ensureQuotesLoaded().catch(() => {});
+    ensureTimeEntriesLoaded(workspace, { full: true }).catch(() => {});
+    if (canQueryAuditLogs(profile)) {
+      ensureAuditLogsLoaded().catch(() => {});
+    }
+  }
+}
+
+function scheduleIdlePrefetch() {
+  cancelIdlePrefetch();
+  if (!session || !profile || !workspace || getRoute() !== 'inicio') return;
+  const epoch = sessionEpoch;
+  const runPrefetch = () => {
+    idlePrefetchHandle = null;
+    idlePrefetchMode = null;
+    if (epoch !== sessionEpoch || !session || !profile || !workspace) return;
+
+    for (const modRoute of ['tiempo-dia', 'proyectos', 'clientes', 'ticketera']) {
+      ensureRouteModuleAsync(modRoute).catch(() => {});
+    }
+    ensureTrashedProjectsLoaded(workspace).catch(() => {});
+    ensureTicketsLoaded().catch(() => {});
+    ensureQuotesLoaded().catch(() => {});
+    ensureProfileEmailsLoaded().catch(() => {});
+  };
+
+  if (typeof window.requestIdleCallback === 'function') {
+    idlePrefetchMode = 'idle';
+    idlePrefetchHandle = window.requestIdleCallback(runPrefetch, { timeout: 2500 });
+  } else {
+    idlePrefetchMode = 'timeout';
+    idlePrefetchHandle = window.setTimeout(runPrefetch, 1200);
   }
 }
 
@@ -2380,13 +2889,20 @@ async function establishSession(nextSession) {
     ensureRealtimeSubscription(nextSession.user.id, nextSession.access_token);
     return;
   }
-  if (sessionLoadingFor === nextSession.user.id) return;
+  if (sessionLoadingFor === nextSession.user.id && sessionLoadingEpoch === sessionEpoch) return;
+  sessionEpoch += 1;
+  const epoch = sessionEpoch;
   sessionLoadingFor = nextSession.user.id;
+  sessionLoadingEpoch = epoch;
+  cancelIdlePrefetch();
+  resetDeferredDomainState();
   try {
-    profile = await getInternalProfile(nextSession.user.id);
-    backgroundColors = await listBackgroundColors();
+    // Oleada 1: validación mínima de perfil interno + defaults inmediatos
+    const loadedProfile = await getInternalProfile(nextSession.user.id);
+    if (epoch !== sessionEpoch) return;
+    profile = loadedProfile;
+    backgroundColors = [...DEFAULT_BACKGROUND_COLORS];
     document.documentElement.style.setProperty('--bg-app', '#F6F3EC');
-    profileEmails = await listUserEmails(nextSession.user.id);
     if (!profile.workday_start_time) profile.workday_start_time = '09:00';
     if (!profile.workday_end_time) profile.workday_end_time = '18:30';
     if (!profile.timezone) profile.timezone = DEFAULT_TIMEZONE;
@@ -2394,35 +2910,73 @@ async function establishSession(nextSession) {
     selectedDate = localDateKey(new Date(), profile.timezone);
     calendarSelectedDate = localDateKey(new Date(), profile.timezone);
     facturacionState.month = localMonth(new Date(), profile.timezone);
-    userKpis = await listUserKpis();
-    await refreshAuditLogsIfAdmin();
-    session = nextSession;
-    workspace = await dataStore.initialize();
-    const initialRoute = getRoute();
-    const [loadedQuotes, loadedTickets] = await Promise.all([
-      listQuotes(),
-      listTickets().catch(() => []),
-      ensureRouteModuleAsync(initialRoute).catch(() => null),
-    ]);
-    const loadedDocs = initialRoute === 'facturacion-reportes' ? billingDocuments : [];
-    const loadedProfits = initialRoute === 'facturacion-reportes' ? billingProfitabilities : {};
-    quotes = loadedQuotes;
-    tickets = loadedTickets;
-    billingDocuments = loadedDocs;
-    billingProfitabilities = loadedProfits;
-    if (workspace) workspace.quotes = quotes;
+    quotes = [];
+    tickets = [];
+    billingDocuments = [];
+    billingProfitabilities = {};
+    profileEmails = [];
+    auditLogs = [];
 
-    const active = await getActiveTimeEntry(nextSession.user.id);
-    if (active && !timer.isRunning()) {
-      const task = workspace.tasks.find((item) => item.id === active.task_id);
-      const project = workspace.projects.find((item) => item.id === active.project_id);
-      timer.start({
-        ...active,
-        tag: active.tag ?? task?.tag ?? 'General',
-        description: active.description || task?.title || 'Trabajo general',
-        project: project?.title ?? '',
-        status: 'running',
-      });
+    // Oleada 2: carga crítica paralela en 1 sola oleada + datos de ruta inicial únicamente si aplica
+    const initialRoute = getRoute();
+    const fullHistoryOnInit = ['proyectos', 'clientes', 'configuracion'].includes(initialRoute);
+    const workspacePromise = loadWorkspaceData({
+      includeTrashedProjects: initialRoute === 'proyectos',
+      timeEntriesFrom: fullHistoryOnInit ? null : getDefaultTimeEntriesWindowStart(),
+    });
+
+    const routeSpecificPromise = initialRoute === 'presupuestos'
+      ? ensureQuotesLoaded()
+      : initialRoute === 'facturacion-reportes'
+        ? Promise.all([
+            ensureQuotesLoaded(),
+            ensureFacturacionDataLoaded({
+              projectsPromise: workspacePromise.then((ws) => ws?.projects ?? []),
+            }),
+          ])
+        : initialRoute === 'ticketera'
+          ? ensureTicketsLoaded().catch(() => [])
+          : initialRoute === 'configuracion'
+            ? Promise.all([
+                ensureQuotesLoaded(),
+                canQueryAuditLogs(profile) ? ensureAuditLogsLoaded() : Promise.resolve([]),
+                ensureRouteModuleAsync('inicio').catch(() => null),
+              ])
+            : initialRoute === 'perfil'
+              ? ensureProfileEmailsLoaded()
+              : Promise.resolve();
+
+    const [loadedWorkspace, loadedColors, loadedKpis, active] = await Promise.all([
+      workspacePromise,
+      listBackgroundColors().catch(() => DEFAULT_BACKGROUND_COLORS),
+      listUserKpis(),
+      getActiveTimeEntry(nextSession.user.id),
+      ensureRouteModuleAsync(initialRoute).catch(() => null),
+      routeSpecificPromise,
+    ]);
+    if (epoch !== sessionEpoch) return;
+
+    session = nextSession;
+    workspace = loadedWorkspace;
+    backgroundColors = loadedColors?.length ? loadedColors : [...DEFAULT_BACKGROUND_COLORS];
+    userKpis = loadedKpis;
+    if (quotesLoaded && workspace) workspace.quotes = quotes;
+
+    if (active) {
+      if (!workspace?._raw?.entries?.some((item) => item.id === active.id)) {
+        upsertTimeEntryInWorkspace(workspace, active, { source: 'local' });
+      }
+      if (!timer.isRunning()) {
+        const task = workspace.tasks.find((item) => item.id === active.task_id);
+        const project = workspace.projects.find((item) => item.id === active.project_id);
+        timer.start({
+          ...active,
+          tag: active.tag ?? task?.tag ?? 'General',
+          description: active.description || task?.title || 'Trabajo general',
+          project: project?.title ?? '',
+          status: 'running',
+        });
+      }
     }
     if (!window.location.hash || window.location.hash === '#login') window.history.replaceState(null, '', '#inicio');
     if (!profile.onboarding_completed_at) {
@@ -2441,11 +2995,48 @@ async function establishSession(nextSession) {
     lastSyncedHash = '';
     ensureRealtimeSubscription(nextSession.user.id, nextSession.access_token);
     render({ reason: 'navigation' });
+
+    const renderedRoute = getRoute();
+    if (renderedRoute === 'inicio') {
+      const activeKpis = userKpis.filter((item) => item.is_active);
+      if (activeKpis.some((kpi) => kpi.metric_key === 'quotes_conversion')) {
+        ensureQuotesLoaded()
+          .then(() => {
+            if (epoch === sessionEpoch && getRoute() === 'inicio') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {});
+      }
+      const needsFullHistoryForKpi = activeKpis.some((kpi) => (
+        ['hours_total', 'hours_billable', 'billable_amount', 'effective_hourly_rate'].includes(kpi.metric_key)
+        && (!kpi.filters_json?.period || kpi.filters_json.period === 'all')
+      ));
+      if (needsFullHistoryForKpi && workspace && !workspace._allTimeEntriesLoaded) {
+        ensureTimeEntriesLoaded(workspace, { full: true })
+          .then((changed) => {
+            if (changed && epoch === sessionEpoch && getRoute() === 'inicio') {
+              schedulePageUpdate({ reason: 'background', delay: 0 });
+            }
+          })
+          .catch(() => {});
+      }
+      scheduleIdlePrefetch();
+    } else {
+      ensureHistoricalTimeEntriesForRoute(renderedRoute);
+    }
   } catch (error) {
-    resetShellSession();
-    session = null; profile = null; workspace = null; clearRuntimeData();
-    renderAuthError(localizeError(error, 'No se pudo validar tu perfil interno. Revisá tu cuenta o contactá al administrador.'));
-  } finally { sessionLoadingFor = null; }
+    if (epoch === sessionEpoch) {
+      resetShellSession();
+      session = null; profile = null; workspace = null; clearRuntimeData();
+      renderAuthError(localizeError(error, 'No se pudo validar tu perfil interno. Revisá tu cuenta o contactá al administrador.'));
+    }
+  } finally {
+    if (sessionLoadingEpoch === epoch) {
+      sessionLoadingFor = null;
+      sessionLoadingEpoch = 0;
+    }
+  }
 }
 
 async function handleSignOut() {
@@ -2484,8 +3075,13 @@ function syncTopbarUnreadIndicator() {
 }
 
 async function showNotifications(panel) {
+  const epoch = sessionEpoch;
   try {
-    const notifications = await listNotifications({ unreadOnly: false });
+    const [notifications] = await Promise.all([
+      listNotifications({ unreadOnly: false }),
+      ensureTicketsLoaded().catch(() => tickets),
+    ]);
+    if (epoch !== sessionEpoch) return;
     if (workspace) {
       workspace.notifications = notifications;
       syncTopbarUnreadIndicator();
@@ -2526,6 +3122,7 @@ async function showNotifications(panel) {
           closeNotificationsPanel(panel);
           if (window.location.hash !== targetRoute) window.location.hash = targetRoute;
           render({ reason: 'navigation' });
+          await ensureRouteData(getRoute());
         } else {
           el.querySelector('span')?.classList.remove('bg-[var(--vune-cyan)]');
           syncTopbarUnreadIndicator();
@@ -2545,32 +3142,10 @@ async function showNotifications(panel) {
 
 async function handleHashChange() {
   if (session && profile && window.location.hash === lastSyncedHash) return;
-  const previousRoute = lastRenderedRoute;
-  const { route, selectedTicketCode } = parseHashRoute();
+  const { route } = parseHashRoute();
   render({ reason: 'navigation' });
-  if (session && profile && route === 'ticketera') {
-    const enteringTicketera = previousRoute !== 'ticketera';
-    const missingSelectedTicket = Boolean(
-      selectedTicketCode
-      && !tickets.some((item) => String(item?.ticket_code || item?.code || '').trim().toUpperCase() === selectedTicketCode)
-    );
-    if (enteringTicketera || missingSelectedTicket) {
-      try {
-        tickets = await listTickets();
-        if (getRoute() === 'ticketera') renderPage({ reason: 'background' });
-      } catch {}
-    }
-  } else if (session && profile && route === 'facturacion-reportes' && previousRoute !== 'facturacion-reportes' && routeModules['facturacion-reportes']) {
-    try {
-      const mod = routeModules['facturacion-reportes'];
-      const [docs, profits] = await Promise.all([
-        listBillingDocuments().catch(() => billingDocuments),
-        mod.loadFacturacionProfitabilities(workspace?.projects ?? []).catch(() => billingProfitabilities),
-      ]);
-      billingDocuments = docs;
-      billingProfitabilities = profits;
-      if (getRoute() === 'facturacion-reportes') renderPage({ reason: 'background' });
-    } catch {}
+  if (session && profile) {
+    await ensureRouteData(route);
   }
 }
 

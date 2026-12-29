@@ -178,7 +178,15 @@ export function buildLiveWorkspaceAlerts({ workspace = null, tickets = [], timer
   return alerts;
 }
 
-export async function listNotifications({ unreadOnly = true, userId = null, limit = 20 } = {}) {
+export async function listNotifications({
+  unreadOnly = true,
+  userId = null,
+  type = null,
+  types = null,
+  notDismissed = false,
+  displayModes = null,
+  limit = 20,
+} = {}) {
   const supabase = requireSupabase();
   let query = supabase.from('notifications')
     .select('id, user_id, type, title, payload_json, display_mode, is_read, dismissed_at, dedupe_key, created_at')
@@ -186,19 +194,30 @@ export async function listNotifications({ unreadOnly = true, userId = null, limi
     .limit(limit);
   if (unreadOnly) query = query.eq('is_read', false);
   if (userId) query = query.eq('user_id', userId);
+  if (type) query = query.eq('type', type);
+  if (Array.isArray(types) && types.length) query = query.in('type', types);
+  if (notDismissed) query = query.is('dismissed_at', null);
+  if (Array.isArray(displayModes) && displayModes.length) query = query.in('display_mode', displayModes);
   const { data, error } = await query;
   if (error) throw error;
   return data ?? [];
 }
 
 export async function listEndOfDayPopups() {
-  const rows = await listNotifications({ unreadOnly: false });
-  return rows.filter((n) => n.type === 'eod_report' && ['popup', 'both'].includes(n.display_mode) && !n.dismissed_at);
+  return listNotifications({
+    unreadOnly: false,
+    type: 'eod_report',
+    displayModes: ['popup', 'both'],
+    notDismissed: true,
+  });
 }
 
 export async function listClientLimitAlerts({ unreadOnly = true } = {}) {
-  const rows = await listNotifications({ unreadOnly });
-  return rows.filter((n) => ['client_limit_50', 'client_limit_75'].includes(n.type) && !n.dismissed_at);
+  return listNotifications({
+    unreadOnly,
+    types: ['client_limit_50', 'client_limit_75'],
+    notDismissed: true,
+  });
 }
 
 export async function markNotificationRead(id) {

@@ -6,6 +6,25 @@ export const CHANGELOG_CATEGORIES = Object.freeze({
 
 export const changelog = [
   {
+    id: 'optimizacion-carga-precarga-corte-horario-fase4-2026-12-29',
+    date: '2026-12-29',
+    title: 'Carga más rápida, precarga inteligente y corte horario en alertas',
+    summary: 'Inicio más liviano con carga progresiva por vista, precarga al recorrer el menú lateral, caché optimizada de fuentes e íconos, mayor agilidad en Facturación y Ticketera, y ajuste horario para las alertas de cierre de jornada.',
+    author: 'Equipo Vuné · IA',
+    changes: {
+      mejoras: [
+        'Carga inicial más liviana y progresiva: el sistema abre directo en el tablero principal y difiere el resto de los módulos hasta que los necesitás.',
+        'Precarga inteligente al pasar el cursor o enfocar las secciones del menú lateral para acelerar la navegación entre pantallas.',
+        'Optimización de fuentes tipográficas, íconos acotados y caché de recursos para reducir el peso de descarga inicial y mejorar las visitas siguientes.',
+        'Cálculo de rentabilidad consolidado en una sola consulta en Facturación y Reportes, junto con una ventana inicial de historial en tiempos que amplía automáticamente los meses anteriores al navegar.',
+        'Creación en bloque de etapas y subtareas en proyectos nuevos, subida paralela de adjuntos en Ticketera y filtrado directo de alertas y notificaciones.',
+      ],
+      arreglos: [
+        'Ajuste del corte horario diario según la zona horaria del usuario (por ejemplo, UTC-3 en Argentina) en las alertas de cierre de jornada, evitando desfasajes en las horas registradas del día.',
+      ],
+    },
+  },
+  {
     id: 'tiempo-real-ux-movil-ticketera-fase3-2026-12-29',
     date: '2026-12-29',
     title: 'Actualizaciones en vivo, mejoras móviles y Ticketera conectada',
