@@ -73,7 +73,7 @@ test('vercel.json define headers de seguridad obligatorios y CSP sin relajacione
 test('supabase/config.toml define project_id y verify_jwt por función', async () => {
   const toml = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 
-  assert.match(toml, /project_id\s*=\s*"ukzgeocagnanjlwzkger"/);
+  assert.match(toml, /project_id\s*=\s*"xdqaupivnwqifdhrppeu"/);
   assert.match(toml, /\[functions\.daily-workday-alerts\][\s\S]*?verify_jwt\s*=\s*false/);
   assert.match(toml, /\[functions\.generate-quote-pdf\][\s\S]*?verify_jwt\s*=\s*true/);
   assert.match(toml, /\[functions\.manage-user-emails\][\s\S]*?verify_jwt\s*=\s*false/);
@@ -318,11 +318,11 @@ test('extractAvatarPath extrae storage paths relativos/URLs Supabase y resetPass
   assert.equal(extractAvatarPath('   '), null);
   assert.equal(extractAvatarPath('uid-1/avatar-123.png'), 'uid-1/avatar-123.png');
   assert.equal(
-    extractAvatarPath('https://ukzgeocagnanjlwzkger.supabase.co/storage/v1/object/public/user-avatars/uid-1/avatar-123.png'),
+    extractAvatarPath('https://xdqaupivnwqifdhrppeu.supabase.co/storage/v1/object/public/user-avatars/uid-1/avatar-123.png'),
     'uid-1/avatar-123.png'
   );
   assert.equal(
-    extractAvatarPath('https://ukzgeocagnanjlwzkger.supabase.co/storage/v1/object/sign/user-avatars/uid-1/avatar-123.png?token=abc'),
+    extractAvatarPath('https://xdqaupivnwqifdhrppeu.supabase.co/storage/v1/object/sign/user-avatars/uid-1/avatar-123.png?token=abc'),
     'uid-1/avatar-123.png'
   );
   assert.equal(extractAvatarPath('https://cdn.example.com/external/avatar.png'), null);
@@ -604,5 +604,54 @@ test('src/main.js pasa realRole y effectiveRole en bindConfiguracion, y Storage 
   assert.match(
     ticketsSrc,
     /const\s+cleanName\s*=\s*String\(file\.name\s*\|\|\s*'captura\.png'\)\.trim\(\)\.replace\(/
+  );
+});
+
+// ============================================================================
+// 10. Migración 027_decouple_eod_cron_url.sql — Desacoplamiento de URL cron EOD
+// ============================================================================
+
+test('027_decouple_eod_cron_url.sql crea private.runtime_config, desacopla URL y endurece trigger EOD', async () => {
+  const sql = await readFile(
+    new URL('../supabase/migrations/027_decouple_eod_cron_url.sql', import.meta.url),
+    'utf8'
+  );
+
+  // Tabla private.runtime_config sin acceso para public, anon, authenticated
+  assert.match(sql, /create schema if not exists private/i);
+  assert.match(sql, /create table if not exists private\.runtime_config\s*\(/i);
+  assert.match(sql, /revoke all on table private\.runtime_config from public,\s*anon,\s*authenticated/i);
+
+  // Sin referencia hardcodeada al proyecto origen
+  assert.doesNotMatch(
+    sql,
+    /ukzgeocagnanjlwzkger/i,
+    '027_decouple_eod_cron_url.sql no debe hardcodear ukzgeocagnanjlwzkger'
+  );
+
+  // Definición segura de private.trigger_eod_email_edge_function()
+  const fnMatch = sql.match(
+    /create or replace function private\.trigger_eod_email_edge_function\(\)[\s\S]*?\$\$;/i
+  );
+  assert.ok(fnMatch, 'Debe redefinirse private.trigger_eod_email_edge_function()');
+  const fnBody = fnMatch[0];
+
+  assert.match(fnBody, /security definer/i);
+  assert.match(fnBody, /set search_path\s*=\s*public,\s*private,\s*extensions,\s*vault/i);
+
+  // Early return cuando v_secret o v_base_url faltan o están vacíos
+  assert.match(
+    fnBody,
+    /if\s+v_secret\s+is\s+null\s+or\s+length\(trim\(v_secret\)\)\s*=\s*0\s+then\s+return;/i
+  );
+  assert.match(
+    fnBody,
+    /if\s+v_base_url\s+is\s+null\s+or\s+length\(trim\(v_base_url\)\)\s*=\s*0\s+then\s+return;/i
+  );
+
+  // Revoke execute en la función privada
+  assert.match(
+    sql,
+    /revoke execute on function private\.trigger_eod_email_edge_function\(\) from public,\s*anon,\s*authenticated/i
   );
 });

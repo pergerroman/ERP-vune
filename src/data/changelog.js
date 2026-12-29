@@ -6,6 +6,26 @@ export const CHANGELOG_CATEGORIES = Object.freeze({
 
 export const changelog = [
   {
+    id: 'infraestructura-sudamerica-seguridad-2026-12-29',
+    date: '2026-12-29',
+    title: 'Infraestructura en Sudamérica y refuerzo integral de seguridad',
+    summary: 'Migración de la infraestructura principal a Sudamérica para mejorar los tiempos de respuesta y actualización integral de controles de acceso, privacidad de archivos y validaciones.',
+    author: 'Equipo Vuné · IA',
+    changes: {
+      novedades: [
+        'Migración de la plataforma de datos a región Sudamérica para reducir la latencia y mejorar la estabilidad de conexión.',
+      ],
+      mejoras: [
+        'Refuerzo de permisos por rol para proteger presupuestos aprobados, configuración compartida y registro de auditoría.',
+        'Privacidad estricta en avatares y documentos con enlaces firmados temporales y validación de archivos al subir.',
+        'Desacoplamiento de la configuración regional en tareas programadas para mayor resiliencia entre entornos.',
+      ],
+      arreglos: [
+        'Protección en exportaciones CSV frente a fórmulas maliciosas y resguardo de cabeceras de seguridad en la aplicación.',
+      ],
+    },
+  },
+  {
     id: 'ticketera-jira-light-adjuntos-2026-12-28',
     date: '2026-12-28',
     title: 'Ticketera Jira-light, adjuntos privados y optimización de carga',
