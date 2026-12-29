@@ -14,7 +14,7 @@ import {
 } from '../data/mock-data.js';
 import { normalizeHex } from '../utils/colors.js';
 import { computeClientMetrics } from '../utils/clientMetrics.js';
-import { formatDurationHM, formatMoney, localDateKey, toArs } from '../utils/formatters.js';
+import { DEFAULT_TIMEZONE, formatDurationHM, formatMoney, localDateKey, parseLocalDate, toArs } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 import { resolveInicioLayout } from '../utils/inicioLayout.js';
 import { formatTime } from '../utils/timer.js';
@@ -222,8 +222,8 @@ function enumerateDateRange(startIso, endIso, maxDays = 90) {
   if (startIso >= endIso) return [endIso];
 
   const dates = [];
-  const cursor = new Date(`${startIso}T12:00:00`);
-  const end = new Date(`${endIso}T12:00:00`);
+  const cursor = parseLocalDate(startIso);
+  const end = parseLocalDate(endIso);
   if (Number.isNaN(cursor.getTime()) || Number.isNaN(end.getTime())) return [];
 
   for (let i = 0; i < maxDays && cursor <= end; i += 1) {
@@ -233,11 +233,11 @@ function enumerateDateRange(startIso, endIso, maxDays = 90) {
   return dates;
 }
 
-function renderCalendar(selectedClient, currentUserId) {
+function renderCalendar(selectedClient, currentUserId, timezone = DEFAULT_TIMEZONE) {
   const effective = resolveEffectiveClient(selectedClient, currentUserId);
   const visibleTasks = getVisibleTasks(currentUserId, effective);
   const openTasks = visibleTasks.filter((t) => t.status !== 'done' && !t.done);
-  const todayIso = localDateKey(new Date());
+  const todayIso = localDateKey(new Date(), timezone);
 
   const deliveryItems = calendar.deliveries
     .filter((item) => {
@@ -361,14 +361,16 @@ function renderDependencies(selectedClient, currentUserId) {
   return `<section id="dependencies-panel" class="panel" aria-label="Dependencias cliente"><div class="mb-4 flex items-center justify-between gap-3"><h2 class="text-[16px] font-semibold">Dependencias cliente</h2><span class="status-warn rounded-full px-2.5 py-0.5 text-[10px]">${items.length} pendientes</span></div>${body}</section>`;
 }
 
-function inicioStats({ selectedClient = 'all', timer = null, currentUserId = null, exchangeRate = null } = {}) {
+function inicioStats({ selectedClient = 'all', timer = null, currentUserId = null, exchangeRate = null, timezone = DEFAULT_TIMEZONE } = {}) {
   const rate = exchangeRate ?? runtimeMeta.exchangeRate ?? null;
   const effective = resolveEffectiveClient(selectedClient, currentUserId);
   const today = new Date();
-  const todayKey = localDateKey(today);
-  const weekStart = new Date(today);
+  const todayKey = localDateKey(today, timezone);
+  const weekStart = parseLocalDate(todayKey);
   weekStart.setHours(0, 0, 0, 0);
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const weekStartKey = localDateKey(weekStart);
+  const monthPrefix = todayKey.slice(0, 7);
 
   const isVisibleEntry = (entry) => {
     const project = projects.find((item) => item.id === entry.project_id);
@@ -395,18 +397,17 @@ function inicioStats({ selectedClient = 'all', timer = null, currentUserId = nul
     ? Math.max(0, (new Date(entry.ended_at) - new Date(entry.started_at)) / 1000)
     : Math.max(0, (Date.now() - new Date(entry.started_at)) / 1000));
 
-  const durationToday = visible.filter((entry) => entry.started_at && localDateKey(entry.started_at) === todayKey).reduce((sum, entry) => sum + seconds(entry), 0);
-  const durationWeek = visible.filter((entry) => entry.started_at && new Date(entry.started_at) >= weekStart).reduce((sum, entry) => sum + seconds(entry), 0);
+  const durationToday = visible.filter((entry) => entry.started_at && localDateKey(entry.started_at, timezone) === todayKey).reduce((sum, entry) => sum + seconds(entry), 0);
+  const durationWeek = visible.filter((entry) => entry.started_at && localDateKey(entry.started_at, timezone) >= weekStartKey).reduce((sum, entry) => sum + seconds(entry), 0);
 
   const current = timer?.getActiveEntry?.();
   const currentIncluded = current && isVisibleEntry(current);
-  const todayTotal = durationToday + (currentIncluded && current.started_at && localDateKey(current.started_at) === todayKey ? timer.getElapsed() : 0);
-  const weekTotal = durationWeek + (currentIncluded && current.started_at && new Date(current.started_at) >= weekStart ? timer.getElapsed() : 0);
+  const todayTotal = durationToday + (currentIncluded && current.started_at && localDateKey(current.started_at, timezone) === todayKey ? timer.getElapsed() : 0);
+  const weekTotal = durationWeek + (currentIncluded && current.started_at && localDateKey(current.started_at, timezone) >= weekStartKey ? timer.getElapsed() : 0);
 
   const monthEntries = visible.filter((entry) => {
     if (!entry.started_at || !entry.is_billable) return false;
-    const date = new Date(entry.started_at);
-    return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth();
+    return localDateKey(entry.started_at, timezone).startsWith(monthPrefix);
   });
 
   // Sumar siempre desde timeEntries (nunca desde tasks.elapsedSeconds)
@@ -414,7 +415,7 @@ function inicioStats({ selectedClient = 'all', timer = null, currentUserId = nul
   monthEntries.forEach((entry) => {
     if (entry.project_id) byProject.set(entry.project_id, (byProject.get(entry.project_id) ?? 0) + seconds(entry));
   });
-  if (currentIncluded && current.is_billable && current.project_id && new Date(current.started_at).getMonth() === today.getMonth() && new Date(current.started_at).getFullYear() === today.getFullYear()) {
+  if (currentIncluded && current.is_billable && current.project_id && localDateKey(current.started_at, timezone).startsWith(monthPrefix)) {
     byProject.set(current.project_id, (byProject.get(current.project_id) ?? 0) + timer.getElapsed());
   }
 
@@ -445,10 +446,11 @@ export function renderInicio({
   previewMode = false,
   currentUserId = null,
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
   userTaskColorDots = {},
 } = {}) {
   const effectiveClient = resolveEffectiveClient(selectedClient, currentUserId);
-  const summary = inicioStats({ selectedClient: effectiveClient, timer, currentUserId, exchangeRate });
+  const summary = inicioStats({ selectedClient: effectiveClient, timer, currentUserId, exchangeRate, timezone });
   const hoursToday = `${formatDurationHM(summary.todayTotal)} hs`;
   const weeklyBalance = `${formatDurationHM(summary.weekTotal)} / ${kpis.weeklyGoal} hs`;
   const monthlyBillable = formatMoney(summary.amount, 'ARS');
@@ -470,7 +472,7 @@ export function renderInicio({
       if (!block) return '';
       let html = ({
         tasks_today: () => renderTasks(effectiveClient, currentUserId),
-        calendar_mini: () => renderCalendar(effectiveClient, currentUserId),
+        calendar_mini: () => renderCalendar(effectiveClient, currentUserId, timezone),
         projects_progress: () => renderProjects(effectiveClient, currentUserId),
         team_assignments: () => renderAssignments(effectiveClient, currentUserId),
         overdue_tasks: () => renderOverdue(effectiveClient, currentUserId),
@@ -500,7 +502,7 @@ export function renderInicio({
     ${customStats ? `<section aria-label="Indicadores personalizados" class="inicio-grid-12">${customStats}</section>` : ''}
     <section aria-label="Resumen del trabajo" class="inicio-grid-12">
       <div class="inicio-span space-y-4" style="--col-span:5" id="today-column">${renderTasks(effectiveClient, currentUserId)}${renderAssignments(effectiveClient, currentUserId)}</div>
-      <div class="inicio-span space-y-4" style="--col-span:3" id="schedule-column">${renderCalendar(effectiveClient, currentUserId)}${renderOverdue(effectiveClient, currentUserId)}</div>
+      <div class="inicio-span space-y-4" style="--col-span:3" id="schedule-column">${renderCalendar(effectiveClient, currentUserId, timezone)}${renderOverdue(effectiveClient, currentUserId)}</div>
       <div class="inicio-span space-y-4" style="--col-span:4" id="projects-column">${renderProjects(effectiveClient, currentUserId)}${renderDependencies(effectiveClient, currentUserId)}</div>
     </section>`;
 }
@@ -568,12 +570,12 @@ export function bindInicio({
   });
 }
 
-export function updateInicioStats({ selectedClient = 'all', timer = null, currentUserId = null, exchangeRate = null } = {}) {
+export function updateInicioStats({ selectedClient = 'all', timer = null, currentUserId = null, exchangeRate = null, timezone = DEFAULT_TIMEZONE } = {}) {
   const today = document.querySelector('#inicio-hours-today');
   const week = document.querySelector('#inicio-weekly-balance');
   const amount = document.querySelector('#inicio-monthly-billable');
   if (!today || !week || !amount) return;
-  const stats = inicioStats({ selectedClient, timer, currentUserId, exchangeRate });
+  const stats = inicioStats({ selectedClient, timer, currentUserId, exchangeRate, timezone });
   today.textContent = `${formatDurationHM(stats.todayTotal)} hs`;
   week.textContent = `${formatDurationHM(stats.weekTotal)} / ${kpis.weeklyGoal} hs`;
   amount.textContent = formatMoney(stats.amount, 'ARS');
@@ -584,6 +586,7 @@ export function renderClientFilteredSections({
   timer = null,
   currentUserId = null,
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
   userTaskColorDots = {},
   onQuickStart,
   onTaskToggle,
@@ -598,7 +601,7 @@ export function renderClientFilteredSections({
   const assignmentsEl = document.querySelector('#assignments-panel');
   if (assignmentsEl) assignmentsEl.outerHTML = renderAssignments(effectiveClient, currentUserId, userTaskColorDots);
   const calendarEl = document.querySelector('#calendar-panel');
-  if (calendarEl) calendarEl.outerHTML = renderCalendar(effectiveClient, currentUserId);
+  if (calendarEl) calendarEl.outerHTML = renderCalendar(effectiveClient, currentUserId, timezone);
   const overdueEl = document.querySelector('#overdue-panel');
   if (overdueEl) overdueEl.outerHTML = renderOverdue(effectiveClient, currentUserId);
   const projectsEl = document.querySelector('#projects-panel');

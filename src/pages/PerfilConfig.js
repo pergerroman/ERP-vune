@@ -1,7 +1,7 @@
 import { normalizeTemplateStages } from '../services/projects.js';
 import { PALETTE_30, normalizeHex } from '../utils/colors.js';
 import { localizeError } from '../utils/errors.js';
-import { formatMoney, toArs } from '../utils/formatters.js';
+import { DEFAULT_TIMEZONE, formatMoney, toArs } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 import { BASE_INICIO_BLOCKS, COL_SPAN_OPTIONS, TOP_SPAN_OPTIONS, resolveInicioLayout, serializeInicioLayout } from '../utils/inicioLayout.js';
 
@@ -301,6 +301,7 @@ export function renderConfiguracion({
   inicioLayout = null,
   exchangeRate = null,
   timeFormat = undefined,
+  timezone = undefined,
   profile = null,
   realRole = undefined,
   effectiveRole = undefined,
@@ -312,6 +313,22 @@ export function renderConfiguracion({
     : resolvedRealRole;
   const isAdminView = resolvedEffectiveRole === 'admin';
   const effectiveTimeFormat = (timeFormat ?? profile?.time_format) === '12h' ? '12h' : '24h';
+  const activeTimezone = profile?.timezone || timezone || DEFAULT_TIMEZONE;
+  const formatAuditDate = (value) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const options = {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      hour12: effectiveTimeFormat === '12h',
+    };
+    try {
+      return new Intl.DateTimeFormat('es-AR', { ...options, timeZone: activeTimezone }).format(date);
+    } catch {
+      return new Intl.DateTimeFormat('es-AR', options).format(date);
+    }
+  };
   const safeData = { clients: data.clients || [], projects: data.projects || [], tasks: data.tasks || [], timeEntries: data.timeEntries || [], users: data.users || [], quotes: data.quotes || [] };
   const normalizedTemplates = templates.map((t) => ({ ...t, default_stages: normalizeTemplateStages(t.default_stages) }));
   const templateRows = normalizedTemplates.map((item) => {
@@ -360,7 +377,7 @@ export function renderConfiguracion({
   const hiddenBlocks = layout.hidden.map((id) => `<span class="canvas-hidden-chip inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-white px-3 py-2 text-[11px]" data-id="${escapeHtml(id)}">${escapeHtml(layout.allBlocksMap.get(id)?.title || id)}<button class="canvas-show font-medium" type="button">+ Mostrar</button></span>`).join('') || '<span class="text-[11px] muted">No hay bloques ocultos.</span>';
   const previewHtml = renderInicioPreview(serializeInicioLayout(layout));
   const canvas = `<section id="inicio-canvas-section" class="panel space-y-4"><div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="text-[16px] font-semibold">Pizarra de Inicio</h2><p class="mt-1 max-w-2xl text-[12px] muted">Ordená los bloques y mirá cómo ocupan el espacio antes de guardar.</p></div><div class="flex flex-wrap items-center gap-2"><div class="flex rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] p-1"><button id="canvas-edit-mode" class="rounded-full bg-white px-3 py-1.5 text-[11px] font-medium" type="button" aria-pressed="true">Editar pizarra</button><button id="canvas-preview-mode" class="rounded-full px-3 py-1.5 text-[11px]" type="button" aria-pressed="false">Vista previa en vivo</button></div><button id="canvas-save" class="rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[12px] font-medium text-[var(--action-primary-fg)]" type="button">Guardar pizarra</button><button id="canvas-reset" class="rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="button">Restaurar por defecto</button><a href="#inicio" class="rounded-full px-3 py-2 text-[12px] underline">Ver en Inicio</a></div></div><div id="canvas-edit"><div class="mb-1 grid grid-cols-[1fr_auto] items-center gap-3"><span class="text-[12px] font-semibold">Zona 1 — Franja superior</span><span class="text-[10px] muted">12 columnas</span></div>${ruler}<div id="inicio-top-canvas" class="inicio-grid-12 rounded-2xl p-4" style="background-color:var(--bg-app);background-image:radial-gradient(rgba(91,51,33,0.16) 1px,transparent 1px);background-size:12px 12px">${topBlocks}</div><div class="mb-1 mt-5 flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-[12px] font-semibold">Zona 2 — Columnas del tablero</h3><p id="column-sum" class="text-[10px] muted"></p></div><button id="column-add" class="rounded-full border border-[var(--border-default)] px-3 py-1.5 text-[11px]" type="button">+ Agregar columna</button></div>${ruler}<div id="inicio-columns-canvas" class="inicio-grid-12 rounded-2xl p-4" style="background-color:var(--bg-app);background-image:radial-gradient(rgba(91,51,33,0.16) 1px,transparent 1px);background-size:12px 12px">${columns}</div><div class="mt-4"><h3 class="mb-2 text-[12px] font-semibold">Bloques ocultos</h3><div id="canvas-hidden" class="flex flex-wrap gap-2">${hiddenBlocks}</div></div></div><div id="canvas-live-preview" class="hidden rounded-2xl border border-[var(--border-default)] bg-white p-4"><p class="mb-4 text-[11px] muted">Vista previa en vivo · Así se ve tu Inicio con las columnas asignadas</p>${ruler}<div id="canvas-preview-content">${previewHtml}</div></div><p id="canvas-message" class="min-h-4 text-[11px] muted" role="status" aria-live="polite"></p></section>`;
-  const auditRows = auditLogs.map((row) => { const role = ({ designer: 'Diseño', admin: 'Administrador' })[row.actor_role] || row.actor_role || 'Diseño'; const action = ({ INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación' })[row.action] || row.action; return `<tr class="border-t border-[var(--border-default)]"><td class="tabular-nums whitespace-nowrap px-3 py-2">${escapeHtml(row.created_at ? new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'medium',hour12:effectiveTimeFormat === '12h'}).format(new Date(row.created_at)) : '')}</td><td class="px-3 py-2">${escapeHtml(row.actor_name || row.profile?.full_name || 'Usuario')} · ${escapeHtml(role)}</td><td class="px-3 py-2">${escapeHtml(row.table_name)}</td><td class="tabular-nums px-3 py-2">${escapeHtml(row.record_code || row.record_id || '—')}</td><td class="px-3 py-2">${escapeHtml(action)}</td><td class="px-3 py-2">${escapeHtml((row.changed_fields || []).join(', ') || '—')}</td></tr>`; }).join('') || '<tr><td class="px-3 py-4 muted" colspan="6">No hay cambios para estos filtros.</td></tr>';
+  const auditRows = auditLogs.map((row) => { const role = ({ designer: 'Diseño', admin: 'Administrador' })[row.actor_role] || row.actor_role || 'Diseño'; const action = ({ INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación' })[row.action] || row.action; return `<tr class="border-t border-[var(--border-default)]"><td class="tabular-nums whitespace-nowrap px-3 py-2">${escapeHtml(formatAuditDate(row.created_at))}</td><td class="px-3 py-2">${escapeHtml(row.actor_name || row.profile?.full_name || 'Usuario')} · ${escapeHtml(role)}</td><td class="px-3 py-2">${escapeHtml(row.table_name)}</td><td class="tabular-nums px-3 py-2">${escapeHtml(row.record_code || row.record_id || '—')}</td><td class="px-3 py-2">${escapeHtml(action)}</td><td class="px-3 py-2">${escapeHtml((row.changed_fields || []).join(', ') || '—')}</td></tr>`; }).join('') || '<tr><td class="px-3 py-4 muted" colspan="6">No hay cambios para estos filtros.</td></tr>';
 
   const roleModeCard = resolvedRealRole === 'admin'
     ? card(
@@ -453,7 +470,7 @@ export function renderConfiguracion({
   );
 
   const auditCard = isAdminView
-    ? card('Historial de cambios (Auditoría)', `<form id="audit-filter-form" class="flex flex-wrap gap-3"><label class="grid gap-1 text-[11px]">Tabla<select class="form-control" name="table_name"><option value="">Todas las tablas</option>${tableOptions}</select></label><label class="grid gap-1 text-[11px]">Acción<select class="form-control" name="action"><option value="">Todas</option>${[['INSERT','Creación'],['UPDATE','Edición'],['DELETE','Eliminación']].map(([action,label]) => `<option value="${action}" ${auditAction === action ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="self-end rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="submit">Filtrar</button></form><div class="overflow-x-auto"><table class="w-full text-left text-[11px]"><thead><tr><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Usuario + rol</th><th class="px-3 py-2">Tabla</th><th class="px-3 py-2">Código rastreable</th><th class="px-3 py-2">Acción</th><th class="px-3 py-2">Campos modificados</th></tr></thead><tbody>${auditRows}</tbody></table></div>`)
+    ? card('Historial de cambios (Auditoría)', `<form id="audit-filter-form" class="flex flex-wrap gap-3"><label class="grid gap-1 text-[11px]">Tabla<select class="form-control" name="table_name"><option value="">Todas las tablas</option>${tableOptions}</select></label><label class="grid gap-1 text-[11px]">Acción<select class="form-control" name="action"><option value="">Todas</option>${[['INSERT','Creación'],['UPDATE','Edición'],['DELETE','Eliminación']].map(([action,label]) => `<option value="${action}" ${auditAction === action ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="self-end rounded-full border border-[var(--border-default)] px-4 py-2 text-[12px]" type="submit">Filtrar</button></form><div class="overflow-x-auto" tabindex="0" role="region" aria-label="Historial de auditoría" data-preserve-scroll="audit-table"><table class="w-full min-w-[760px] text-left text-[11px]"><thead><tr><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Usuario + rol</th><th class="px-3 py-2">Tabla</th><th class="px-3 py-2">Código rastreable</th><th class="px-3 py-2">Acción</th><th class="px-3 py-2">Campos modificados</th></tr></thead><tbody>${auditRows}</tbody></table></div>`)
     : '';
 
   return `<div class="space-y-6"><header class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-[11px] uppercase tracking-[.16em] muted">Cuenta</p><h1 class="page-title mt-1 text-[32px]">Configuración</h1><p class="mt-2 max-w-2xl text-[13px] muted">Armá recorridos de trabajo, tipo de cambio e indicadores a tu manera.</p></div><button id="open-onboarding-config" type="button" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Ver tutorial de primeros pasos</button></header>

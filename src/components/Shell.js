@@ -1,4 +1,5 @@
 import { clients as runtimeClients, projects, tasks, timeEntries, users } from '../data/mock-data.js';
+import { DEFAULT_TIMEZONE, localDateKey } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 import { isClientVisibleOnInicio } from '../utils/visibility.js';
 import { renderNewTaskModal } from './TaskModal.js';
@@ -28,28 +29,39 @@ function renderNavLink([symbol, label, route], activeRoute) {
   </a>`;
 }
 
-export function renderShell(
-  content,
-  {
-    route = 'inicio',
-    selectedClient = 'all',
-    clients = [],
-    profile = null,
-    avatarColor = null,
-    unreadCount = 0,
-    currentUserId = null,
-    effectiveRole = undefined,
-    realRole = undefined,
-  } = {}
-) {
-  const now = new Date();
-  const dateText = new Intl.DateTimeFormat('es-AR', {
+function formatTopbarDate(now = new Date(), timezone = DEFAULT_TIMEZONE) {
+  const tz = timezone || DEFAULT_TIMEZONE;
+  const options = {
     weekday: 'long',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).format(now);
-  const dateValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+  let dateText;
+  try {
+    dateText = new Intl.DateTimeFormat('es-AR', { ...options, timeZone: tz }).format(now);
+  } catch {
+    dateText = new Intl.DateTimeFormat('es-AR', options).format(now);
+  }
+  const dateValue = localDateKey(now, tz)
+    || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return { dateText, dateValue };
+}
+
+function resolveShellState({
+  route = 'inicio',
+  selectedClient = 'all',
+  clients = [],
+  profile = null,
+  avatarColor = null,
+  unreadCount = 0,
+  currentUserId = null,
+  effectiveRole = undefined,
+  realRole = undefined,
+  timezone = undefined,
+} = {}) {
+  const resolvedTimezone = timezone || profile?.timezone || DEFAULT_TIMEZONE;
+  const { dateText, dateValue } = formatTopbarDate(new Date(), resolvedTimezone);
 
   const effectiveUserId = currentUserId ?? profile?.id ?? null;
   const sourceClients = Array.isArray(clients) && clients.length ? clients : runtimeClients;
@@ -76,19 +88,63 @@ export function renderShell(
       ? (resolvedRealRole === 'admin' ? 'Diseño (vista)' : 'Diseño')
       : resolvedEffectiveRole;
 
+  return {
+    route,
+    dateText,
+    dateValue,
+    resolvedTimezone,
+    filterableClients,
+    effectiveSelectedClient,
+    displayName,
+    initials,
+    avatarBg,
+    avatarFg,
+    timeFormat,
+    roleLabel,
+    unreadCount: Math.max(0, Number(unreadCount) || 0),
+    avatarUrl: profile?.avatar_url || '',
+  };
+}
+
+function buildClientOptionsHtml(filterableClients, effectiveSelectedClient) {
+  return `<option value="all" ${effectiveSelectedClient === 'all' ? 'selected' : ''}>Todos los clientes</option>${filterableClients
+    .map((client) => `<option value="${escapeHtml(client.id)}" ${effectiveSelectedClient === client.id ? 'selected' : ''}>${escapeHtml(client.name)}</option>`)
+    .join('')}`;
+}
+
+export function renderShell(
+  content,
+  options = {}
+) {
+  const {
+    route,
+    dateText,
+    dateValue,
+    resolvedTimezone,
+    filterableClients,
+    effectiveSelectedClient,
+    displayName,
+    initials,
+    avatarBg,
+    avatarFg,
+    timeFormat,
+    roleLabel,
+    unreadCount,
+    avatarUrl,
+  } = resolveShellState(options);
+
   return `
     <header class="topbar fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border-default)] bg-white px-6">
-      <div class="flex min-w-0 items-center gap-3 sm:gap-5">
+      <div class="topbar-left flex min-w-0 items-center gap-3 sm:gap-5">
         <button id="sidebar-toggle" class="sidebar-toggle grid h-9 w-9 shrink-0 place-items-center rounded-lg hover:bg-[var(--surface-hover)]" type="button" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="app-sidebar">${icon('menu')}</button>
         <img class="topbar-logo h-8 w-[88px] shrink-0 object-contain object-left" src="/assets/vune-logo.svg" alt="Vuné" />
         <span aria-hidden="true" class="topbar-divider h-5 w-px bg-[var(--border-default)]"></span>
         <time class="topbar-date text-[13px] muted" datetime="${dateValue}">${escapeHtml(dateText)}</time>
       </div>
-      <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div class="topbar-right flex shrink-0 items-center gap-2 sm:gap-3">
         <label class="sr-only" for="client-filter">Filtrar por cliente</label>
         <select id="client-filter" class="h-9 max-w-48 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-white px-3 text-[13px]">
-          <option value="all" ${effectiveSelectedClient === 'all' ? 'selected' : ''}>Todos los clientes</option>
-          ${filterableClients.map((client) => `<option value="${escapeHtml(client.id)}" ${effectiveSelectedClient === client.id ? 'selected' : ''}>${escapeHtml(client.name)}</option>`).join('')}
+          ${buildClientOptionsHtml(filterableClients, effectiveSelectedClient)}
         </select>
         <button id="topbar-new-task" class="topbar-new-task shrink-0 whitespace-nowrap rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[13px] font-medium text-[var(--action-primary-fg)] transition-opacity hover:opacity-85" type="button">+ Nueva tarea</button>
         <div id="topbar-timer-pill" class="topbar-timer-pill flex h-10 items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-app)] px-2 transition-colors">
@@ -98,7 +154,7 @@ export function renderShell(
         </div>
         <div class="relative">
           <button aria-label="Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}" class="topbar-notifications relative flex h-9 w-9 items-center justify-center rounded-full muted transition-colors hover:bg-[var(--surface-hover)]" type="button" aria-expanded="false" aria-controls="notifications-panel">${icon('notifications')}${unreadCount ? '<span class="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--vune-burgundy)]"></span>' : ''}</button>
-          <div id="notifications-panel" class="absolute right-0 top-11 z-50 hidden w-80 overflow-hidden rounded-2xl border border-[var(--border-default)] bg-white p-3 shadow-sm" role="region" aria-label="Notificaciones"></div>
+          <div id="notifications-panel" class="fixed left-3 right-3 top-[64px] z-50 hidden overflow-hidden rounded-2xl border border-[var(--border-default)] bg-white p-3 shadow-sm min-[701px]:absolute min-[701px]:left-auto min-[701px]:right-0 min-[701px]:top-11 min-[701px]:w-80" role="region" aria-label="Notificaciones"></div>
         </div>
       </div>
     </header>
@@ -111,9 +167,15 @@ export function renderShell(
             <span class="block text-[11px] muted">ERP interno</span>
           </span>
         </div>
-        <button id="sidebar-new-task" class="sidebar-mobile-action w-full items-center justify-center gap-2 rounded-full bg-[var(--action-primary-bg)] px-4 py-2.5 text-[13px] font-medium text-[var(--action-primary-fg)]" type="button">
-          ${icon('add')}<span>Nueva tarea</span>
-        </button>
+        <div class="sidebar-mobile-action flex-col gap-2">
+          <button id="sidebar-new-task" class="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--action-primary-bg)] px-4 py-2.5 text-[13px] font-medium text-[var(--action-primary-fg)]" type="button">
+            ${icon('add')}<span>Nueva tarea</span>
+          </button>
+          <button id="sidebar-notifications" class="flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]" type="button" aria-controls="notifications-panel" aria-expanded="false" aria-label="Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}">
+            <span class="flex items-center gap-2">${icon('notifications')}<span>Notificaciones</span></span>
+            <span id="sidebar-notifications-badge" class="tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${unreadCount ? 'bg-[var(--vune-burgundy)] text-white' : 'bg-[var(--surface-subtle)] muted'}">${unreadCount}</span>
+          </button>
+        </div>
         <nav aria-label="Navegación principal" class="space-y-1">${navigation.map((item) => renderNavLink(item, route)).join('')}</nav>
       </div>
       <div class="space-y-3">
@@ -121,10 +183,10 @@ export function renderShell(
         <div class="space-y-2 border-t border-[var(--border-default)] pt-3">
           <nav aria-label="Cuenta" class="space-y-1">
             <a href="#perfil" data-route="perfil" class="sidebar-avatar-card ${route === 'perfil' ? 'active-nav' : ''}" ${route === 'perfil' ? 'aria-current="page"' : ''} title="${escapeHtml(displayName)} · ${escapeHtml(roleLabel)}" aria-label="Perfil de ${escapeHtml(displayName)} (${escapeHtml(roleLabel)})">
-              <span class="sidebar-avatar" data-user-avatar style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}">${profile?.avatar_url ? `<img src="${escapeHtml(profile.avatar_url)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</span>
+              <span class="sidebar-avatar" data-user-avatar style="background-color:${escapeHtml(avatarBg)};color:${escapeHtml(avatarFg)}">${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />` : escapeHtml(initials)}</span>
               <span class="sidebar-avatar-meta min-w-0">
-                <span class="block truncate text-[13px] font-semibold leading-tight">${escapeHtml(displayName)}</span>
-                <span class="block truncate text-[11px] leading-tight muted">${escapeHtml(roleLabel)}</span>
+                <span class="sidebar-avatar-name block truncate text-[13px] font-semibold leading-tight">${escapeHtml(displayName)}</span>
+                <span class="sidebar-avatar-role block truncate text-[11px] leading-tight muted">${escapeHtml(roleLabel)}</span>
               </span>
             </a>
             ${accountNavigation.map((item) => renderNavLink(item, route)).join('')}
@@ -135,7 +197,7 @@ export function renderShell(
     </aside>
     <main class="main-content ml-[var(--sidebar-width)] min-h-screen pt-14" id="main-content">
       <div class="main-inner mx-auto max-w-[1200px] space-y-6 px-6 py-6" id="page-content">${content}</div>
-    </main>${renderNewTaskModal({ projects, profiles: users, tasks, timeEntries, timeFormat })}`;
+    </main>${renderNewTaskModal({ projects, profiles: users, tasks, timeEntries, timeFormat, timezone: resolvedTimezone })}`;
 }
 
 export function bindShell({
@@ -180,7 +242,7 @@ export function bindShell({
 
   sidebarToggle?.addEventListener('click', () => setSidebarOpen(!sidebar?.classList.contains('is-open')));
   sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
-  sidebar?.querySelectorAll('[data-route], #sidebar-sign-out, #sidebar-new-task').forEach((item) => {
+  sidebar?.querySelectorAll('[data-route], #sidebar-sign-out, #sidebar-new-task, #sidebar-notifications').forEach((item) => {
     item.addEventListener('click', () => setSidebarOpen(false));
   });
 
@@ -190,14 +252,25 @@ export function bindShell({
   document.querySelector('#sidebar-sign-out')?.addEventListener('click', onSignOut);
 
   const notificationButton = document.querySelector('.topbar-notifications');
+  const sidebarNotificationButton = document.querySelector('#sidebar-notifications');
   const notificationPanel = document.querySelector('#notifications-panel');
-  notificationButton?.addEventListener('click', async () => {
+
+  const syncExpanded = (expanded) => {
+    notificationButton?.setAttribute('aria-expanded', String(expanded));
+    sidebarNotificationButton?.setAttribute('aria-expanded', String(expanded));
+  };
+
+  const toggleNotifications = async ({ forceOpen = false } = {}) => {
     if (!notificationPanel) return;
-    const isOpen = !notificationPanel.classList.contains('hidden');
-    notificationPanel.classList.toggle('hidden', isOpen);
-    notificationButton.setAttribute('aria-expanded', String(!isOpen));
-    if (!isOpen) await onNotifications(notificationPanel);
-  });
+    const isCurrentlyOpen = !notificationPanel.classList.contains('hidden');
+    const nextOpen = forceOpen ? true : !isCurrentlyOpen;
+    notificationPanel.classList.toggle('hidden', !nextOpen);
+    syncExpanded(nextOpen);
+    if (nextOpen) await onNotifications(notificationPanel);
+  };
+
+  notificationButton?.addEventListener('click', () => toggleNotifications());
+  sidebarNotificationButton?.addEventListener('click', () => toggleNotifications({ forceOpen: true }));
 
   if (shellKeydownCleanup) {
     shellKeydownCleanup();
@@ -208,7 +281,7 @@ export function bindShell({
     if (sidebar?.classList.contains('is-open')) setSidebarOpen(false);
     if (notificationPanel && !notificationPanel.classList.contains('hidden')) {
       notificationPanel.classList.add('hidden');
-      notificationButton?.setAttribute('aria-expanded', 'false');
+      syncExpanded(false);
     }
   };
   document.addEventListener('keydown', onKeyDown);
@@ -240,4 +313,92 @@ export function setActiveNavigation(route) {
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+}
+
+export function updateShellChrome(options = {}) {
+  const {
+    route,
+    dateText,
+    dateValue,
+    filterableClients,
+    effectiveSelectedClient,
+    displayName,
+    initials,
+    avatarBg,
+    avatarFg,
+    roleLabel,
+    unreadCount,
+    avatarUrl,
+  } = resolveShellState(options);
+
+  setActiveNavigation(route);
+
+  const dateEl = document.querySelector('.topbar-date');
+  if (dateEl) {
+    if (dateEl.textContent !== dateText) dateEl.textContent = dateText;
+    if (dateEl.getAttribute('datetime') !== dateValue) dateEl.setAttribute('datetime', dateValue);
+  }
+
+  const clientSelect = document.querySelector('#client-filter');
+  if (clientSelect) {
+    const expectedSig = ['all\0Todos los clientes', ...filterableClients.map((c) => `${c.id}\0${c.name || ''}`)].join('\n');
+    const currentSig = [...(clientSelect.options || [])].map((opt) => `${opt.value}\0${opt.textContent || ''}`).join('\n');
+    if (currentSig !== expectedSig) {
+      const hadFocus = document.activeElement === clientSelect;
+      clientSelect.innerHTML = buildClientOptionsHtml(filterableClients, effectiveSelectedClient);
+      clientSelect.value = effectiveSelectedClient;
+      if (hadFocus) clientSelect.focus({ preventScroll: true });
+    } else if (document.activeElement !== clientSelect && clientSelect.value !== effectiveSelectedClient) {
+      clientSelect.value = effectiveSelectedClient;
+    }
+  }
+
+  const avatarCard = document.querySelector('.sidebar-avatar-card');
+  if (avatarCard) {
+    avatarCard.setAttribute('href', '#perfil');
+    avatarCard.setAttribute('title', `${displayName} · ${roleLabel}`);
+    avatarCard.setAttribute('aria-label', `Perfil de ${displayName} (${roleLabel})`);
+    const avatarCircle = avatarCard.querySelector('[data-user-avatar]');
+    if (avatarCircle) {
+      avatarCircle.style.backgroundColor = avatarBg;
+      avatarCircle.style.color = avatarFg;
+      const existingImg = avatarCircle.querySelector('img');
+      if (avatarUrl) {
+        if (!existingImg || existingImg.getAttribute('src') !== avatarUrl) {
+          avatarCircle.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="Foto de perfil de ${escapeHtml(displayName)}" class="h-full w-full rounded-full object-cover" />`;
+        } else {
+          existingImg.setAttribute('alt', `Foto de perfil de ${displayName}`);
+        }
+      } else if (existingImg || avatarCircle.textContent !== initials) {
+        avatarCircle.textContent = initials;
+      }
+    }
+    const nameEl = avatarCard.querySelector('.sidebar-avatar-name');
+    if (nameEl && nameEl.textContent !== displayName) nameEl.textContent = displayName;
+    const roleEl = avatarCard.querySelector('.sidebar-avatar-role');
+    if (roleEl && roleEl.textContent !== roleLabel) roleEl.textContent = roleLabel;
+  }
+
+  const bellBtn = document.querySelector('.topbar-notifications');
+  if (bellBtn) {
+    bellBtn.setAttribute('aria-label', `Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}`);
+    const dot = bellBtn.querySelector('span.rounded-full');
+    if (unreadCount > 0 && !dot) {
+      const nextDot = document.createElement('span');
+      nextDot.className = 'absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--vune-burgundy)]';
+      bellBtn.appendChild(nextDot);
+    } else if (unreadCount === 0 && dot) {
+      dot.remove();
+    }
+  }
+
+  const sidebarBell = document.querySelector('#sidebar-notifications');
+  if (sidebarBell) {
+    sidebarBell.setAttribute('aria-label', `Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}`);
+  }
+  const sidebarBadge = document.querySelector('#sidebar-notifications-badge');
+  if (sidebarBadge) {
+    sidebarBadge.textContent = String(unreadCount);
+    sidebarBadge.className = `tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${unreadCount ? 'bg-[var(--vune-burgundy)] text-white' : 'bg-[var(--surface-subtle)] muted'}`;
+  }
 }

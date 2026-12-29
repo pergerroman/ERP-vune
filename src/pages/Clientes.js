@@ -3,6 +3,7 @@ import { normalizeHex } from '../utils/colors.js';
 import { computeClientMetrics } from '../utils/clientMetrics.js';
 import { localizeError } from '../utils/errors.js';
 import {
+  DEFAULT_TIMEZONE,
   bindCuitInput,
   formatCuit,
   formatDurationHM,
@@ -135,7 +136,7 @@ function renderClientRow(client, { projects, tasks, timeEntries, users, exchange
   </tr>`;
 }
 
-function renderProspectRow(prospect) {
+function renderProspectRow(prospect, timezone = DEFAULT_TIMEZONE) {
   const displayName = prospect.company_name || prospect.contact_name;
   const converted = Boolean(prospect.converted_client_id);
   const search = `${displayName} ${prospect.contact_name} ${prospect.email || ''} ${prospect.phone || ''}`.toLocaleLowerCase();
@@ -143,7 +144,7 @@ function renderProspectRow(prospect) {
     <td class="px-5 py-4"><strong class="block text-[13px]">${escapeHtml(displayName)}</strong><small class="text-[10px] muted">${escapeHtml(prospect.contact_name)}</small></td>
     <td class="px-4 py-4 text-[12px]">${escapeHtml(prospect.email || '—')}</td>
     <td class="px-4 py-4 text-[12px] tabular-nums">${escapeHtml(prospect.phone || '—')}</td>
-    <td class="px-4 py-4 text-[11px] tabular-nums muted">${formatDate(prospect.created_at)}</td>
+    <td class="px-4 py-4 text-[11px] tabular-nums muted">${formatDate(prospect.created_at, undefined, timezone)}</td>
     <td class="px-4 py-4 text-right">${converted ? '<span class="status-ok rounded-full px-2.5 py-1 text-[10px]">Convertido</span>' : `<button class="convert-prospect-button rounded-full border border-[var(--border-default)] bg-white px-3 py-1.5 text-[11px] hover:bg-[var(--surface-hover)]" type="button" data-prospect-id="${escapeHtml(prospect.id)}">Convertir a cliente</button>`}</td>
   </tr>`;
 }
@@ -535,6 +536,7 @@ export function renderClientes({
   showProspects = false,
   exchangeRate = null,
   currentUserId = null,
+  timezone = DEFAULT_TIMEZONE,
 } = {}) {
   const activeClients = clients.filter((client) => client.is_active !== false);
   const clientMetricsList = clients.map((client) => ({
@@ -547,8 +549,8 @@ export function renderClientes({
   const filterIndustries = [...new Set(clients.map((client) => client.industry).filter(Boolean))].sort();
 
   const content = showProspects
-    ? `<div tabindex="0" role="region" aria-label="Listado de prospectos" class="overflow-x-auto"><table class="w-full min-w-[760px] border-collapse text-left"><thead class="bg-[var(--table-head)]"><tr class="text-[10px] uppercase tracking-wide muted"><th class="px-5 py-3" scope="col">Prospecto / contacto</th><th class="px-4 py-3" scope="col">Correo</th><th class="px-4 py-3" scope="col">Teléfono</th><th class="px-4 py-3" scope="col">Alta</th><th class="px-4 py-3 text-right" scope="col">Acciones</th></tr></thead><tbody>${prospects.map(renderProspectRow).join('') || '<tr><td colspan="5" class="px-5 py-14 text-center text-[13px] muted">Todavía no hay prospectos cargados.</td></tr>'}</tbody></table></div>`
-    : `<div tabindex="0" role="region" aria-label="Listado de clientes" class="overflow-x-auto"><table class="w-full min-w-[1040px] border-collapse text-left"><thead class="bg-[var(--table-head)]"><tr class="text-[10px] uppercase tracking-wide muted"><th class="px-5 py-3" scope="col">Cliente</th><th class="px-4 py-3" scope="col">Rubro y responsable</th><th class="px-4 py-3" scope="col">Proyectos activos</th><th class="px-4 py-3" scope="col">Tareas abiertas</th><th class="px-4 py-3" scope="col">Horas del mes</th><th class="px-4 py-3" scope="col">Estado</th><th class="px-4 py-3 text-right" scope="col">Acciones</th></tr></thead><tbody>${clients.map((client) => renderClientRow(client, { projects, tasks, timeEntries, users, exchangeRate })).join('') || '<tr><td colspan="7" class="px-5 py-14 text-center text-[13px] muted">Todavía no hay clientes cargados.</td></tr>'}</tbody></table></div>`;
+    ? `<div tabindex="0" role="region" aria-label="Listado de prospectos" data-preserve-scroll="prospects-table" class="overflow-x-auto"><table class="w-full min-w-[760px] border-collapse text-left"><thead class="bg-[var(--table-head)]"><tr class="text-[10px] uppercase tracking-wide muted"><th class="px-5 py-3" scope="col">Prospecto / contacto</th><th class="px-4 py-3" scope="col">Correo</th><th class="px-4 py-3" scope="col">Teléfono</th><th class="px-4 py-3" scope="col">Alta</th><th class="px-4 py-3 text-right" scope="col">Acciones</th></tr></thead><tbody>${prospects.map((prospect) => renderProspectRow(prospect, timezone)).join('') || '<tr><td colspan="5" class="px-5 py-14 text-center text-[13px] muted">Todavía no hay prospectos cargados.</td></tr>'}</tbody></table></div>`
+    : `<div tabindex="0" role="region" aria-label="Listado de clientes" data-preserve-scroll="clientes-table" class="overflow-x-auto"><table class="w-full min-w-[1040px] border-collapse text-left"><thead class="bg-[var(--table-head)]"><tr class="text-[10px] uppercase tracking-wide muted"><th class="px-5 py-3" scope="col">Cliente</th><th class="px-4 py-3" scope="col">Rubro y responsable</th><th class="px-4 py-3" scope="col">Proyectos activos</th><th class="px-4 py-3" scope="col">Tareas abiertas</th><th class="px-4 py-3" scope="col">Horas del mes</th><th class="px-4 py-3" scope="col">Estado</th><th class="px-4 py-3 text-right" scope="col">Acciones</th></tr></thead><tbody>${clients.map((client) => renderClientRow(client, { projects, tasks, timeEntries, users, exchangeRate })).join('') || '<tr><td colspan="7" class="px-5 py-14 text-center text-[13px] muted">Todavía no hay clientes cargados.</td></tr>'}</tbody></table></div>`;
 
   const totalAccounts = activeClients.length + prospects.filter((prospect) => !prospect.converted_client_id).length;
 
@@ -609,6 +611,7 @@ export function bindClientes({
   showProspects = false,
   currentUserId = null,
   exchangeRate = null,
+  timezone: _timezone = DEFAULT_TIMEZONE,
   onProspectsToggle = () => {},
   onCreateClient = async () => {},
   onCreateProspect = async () => {},
@@ -693,11 +696,14 @@ export function bindClientes({
   document.querySelector('#open-client-create')?.addEventListener('click', () => {
     if (showProspects) {
       prospectForm?.reset();
-      document.querySelector('#prospect-form-error').textContent = '';
+      const prospectErr = document.querySelector('#prospect-form-error');
+      if (prospectErr) prospectErr.textContent = '';
       prospectDialog?.showModal();
+      prospectForm?.elements?.contact_name?.focus();
     } else {
       fillClientForm(null);
       clientDialog?.showModal();
+      clientForm?.elements?.name?.focus();
     }
   });
 

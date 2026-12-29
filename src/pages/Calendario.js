@@ -1,5 +1,5 @@
 import { tasks as runtimeTasks } from '../data/mock-data.js';
-import { formatDurationHM, getContrastText, localDateKey } from '../utils/formatters.js';
+import { DEFAULT_TIMEZONE, formatDurationHM, getContrastText, localDateKey, parseLocalDate } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 
 let lastRenderedTasks = [];
@@ -7,7 +7,7 @@ let lastRenderedTasks = [];
 const weekdaysFull = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const weekdaysShort = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-const key = (date) => localDateKey(date);
+const key = (date, timezone = null) => localDateKey(date, timezone);
 const monthLabel = (date) => new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(date);
 const isDone = (task) => ['done', 'completed'].includes(task.status) || task.done === true;
 const isOpen = (task) => !isDone(task) && task.status !== 'cancelled';
@@ -66,9 +66,9 @@ function filteredEntries({ timeEntries, projects, tasks, selectedClient, assigne
   });
 }
 
-function daySetsForDate(dayKey, visibleTasks, visibleEntries, projects) {
+function daySetsForDate(dayKey, visibleTasks, visibleEntries, projects, timezone = DEFAULT_TIMEZONE) {
   const scheduled = visibleTasks.filter((task) => matchesDayScheduled(task, dayKey));
-  const entriesOnDay = visibleEntries.filter((entry) => localDateKey(entry.started_at) === dayKey);
+  const entriesOnDay = visibleEntries.filter((entry) => localDateKey(entry.started_at, timezone) === dayKey);
   const secondsByTask = new Map();
   const standaloneEntries = [];
   let totalSeconds = 0;
@@ -109,7 +109,7 @@ function daySetsForDate(dayKey, visibleTasks, visibleEntries, projects) {
 
 function formatDayHeading(iso) {
   if (!iso) return 'Día seleccionado';
-  const d = new Date(`${iso}T12:00:00`);
+  const d = parseLocalDate(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const label = new Intl.DateTimeFormat('es-AR', {
     weekday: 'long',
@@ -120,9 +120,9 @@ function formatDayHeading(iso) {
   return label.replace(/^./, (ch) => ch.toLocaleUpperCase('es-AR'));
 }
 
-function calendarMarkup({ date, tasks, projects, timeEntries, selectedDate }) {
-  const today = key(new Date());
-  const first = new Date(date.getFullYear(), date.getMonth(), 1);
+function calendarMarkup({ date, tasks, projects, timeEntries, selectedDate, timezone = DEFAULT_TIMEZONE }) {
+  const today = key(new Date(), timezone);
+  const first = new Date(date.getFullYear(), date.getMonth(), 1, 12, 0, 0);
   const offset = (first.getDay() + 6) % 7;
   const days = Math.ceil((offset + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7) * 7;
 
@@ -135,12 +135,12 @@ function calendarMarkup({ date, tasks, projects, timeEntries, selectedDate }) {
     </div>
     <div class="grid grid-cols-7">
       ${Array.from({ length: days }, (_, index) => {
-        const dayDate = new Date(date.getFullYear(), date.getMonth(), index - offset + 1);
+        const dayDate = new Date(date.getFullYear(), date.getMonth(), index - offset + 1, 12, 0, 0);
         const dayKey = key(dayDate);
         const inMonth = dayDate.getMonth() === date.getMonth();
         const isSelected = dayKey === selectedDate;
         const isToday = dayKey === today;
-        const { standaloneEntries, allItems } = daySetsForDate(dayKey, tasks, timeEntries, projects);
+        const { standaloneEntries, allItems } = daySetsForDate(dayKey, tasks, timeEntries, projects, timezone);
         const dots = [...new Set(allItems.map((item) => item.color).filter(Boolean))].slice(0, 4);
         const totalCount = allItems.length + standaloneEntries.length;
 
@@ -178,12 +178,13 @@ function calendarMarkup({ date, tasks, projects, timeEntries, selectedDate }) {
   </section>`;
 }
 
-function renderSelectedDayPanel({ selectedDate, visibleTasks, visibleEntries, projects, today }) {
+function renderSelectedDayPanel({ selectedDate, visibleTasks, visibleEntries, projects, today, timezone = DEFAULT_TIMEZONE }) {
   const { scheduled, realized, standaloneEntries, secondsByTask, totalSeconds } = daySetsForDate(
     selectedDate,
     visibleTasks,
     visibleEntries,
-    projects
+    projects,
+    timezone
   );
   const isToday = selectedDate === today;
 
@@ -263,10 +264,14 @@ function taskList(items, projects, today, emptyText) {
     const project = projectFor(task, projects);
     const [label, cls] = statusFor(task, today);
     const date = task.due_date || task.start_date;
+    const parsedDate = date ? parseLocalDate(date) : null;
+    const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short' }).format(parsedDate)
+      : 'Sin fecha';
     const dot = task.color_hex || project.color_hex;
     return `<li class="flex items-center justify-between gap-3 py-3">
       <div class="flex min-w-0 items-start gap-3">
-        <time class="w-[72px] shrink-0 text-[11px] tabular-nums muted">${escapeHtml(date ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)) : 'Sin fecha')}</time>
+        <time class="w-[72px] shrink-0 text-[11px] tabular-nums muted">${escapeHtml(dateLabel)}</time>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             ${dot ? `<span class="h-2 w-2 shrink-0 rounded-full" style="background-color:${escapeHtml(dot)}" aria-hidden="true"></span>` : ''}
@@ -287,21 +292,23 @@ export function renderCalendario({
   users = [],
   selectedClient = 'all',
   date = new Date(),
-  selectedDate = key(new Date()),
+  selectedDate = null,
   assigneeId = '',
   projectId = '',
+  timezone = DEFAULT_TIMEZONE,
 } = {}) {
   lastRenderedTasks = tasks;
   const activeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
-  const activeSelectedDate = selectedDate || key(new Date());
+  const today = key(new Date(), timezone);
+  const activeSelectedDate = selectedDate || today;
   const visible = filteredTasks({ tasks, projects, selectedClient, assigneeId, projectId });
   const visibleEntries = filteredEntries({ timeEntries, projects, tasks, selectedClient, assigneeId, projectId });
-  const monthStart = key(new Date(activeDate.getFullYear(), activeDate.getMonth(), 1));
-  const monthEnd = key(new Date(activeDate.getFullYear(), activeDate.getMonth() + 1, 0));
+  const monthStart = key(new Date(activeDate.getFullYear(), activeDate.getMonth(), 1, 12, 0, 0));
+  const monthEnd = key(new Date(activeDate.getFullYear(), activeDate.getMonth() + 1, 0, 12, 0, 0));
+  const inThirtyDays = key(new Date(Date.now() + 30 * 86400000), timezone);
   const deliveries = visible.filter((task) => task.due_date >= monthStart && task.due_date <= monthEnd).sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const milestones = visible.filter((task) => isOpen(task) && (task.dependency_type === 'client' || (task.due_date && task.due_date >= key(new Date()) && task.due_date <= key(new Date(Date.now() + 30 * 86400000))))).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
+  const milestones = visible.filter((task) => isOpen(task) && (task.dependency_type === 'client' || (task.due_date && task.due_date >= today && task.due_date <= inThirtyDays))).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const projectOptions = projects.filter((project) => !project.deleted_at && (selectedClient === 'all' || (project.client_id ?? project.clientId ?? project.client?.id) === selectedClient));
-  const today = key(new Date());
 
   return `<header class="flex flex-wrap items-end justify-between gap-4">
       <div><p class="mb-1 text-[11px] muted">Planificación del estudio</p><h1 class="page-title text-[36px] leading-tight">Calendario</h1></div>
@@ -323,8 +330,8 @@ export function renderCalendario({
         <select id="calendar-project" class="form-control"><option value="">Todos los proyectos</option>${projectOptions.map((project) => `<option value="${escapeHtml(project.id)}" ${projectId === project.id ? 'selected' : ''}>${escapeHtml(project.name ?? project.title)}</option>`).join('')}</select>
       </div>
     </section>
-    ${calendarMarkup({ date: activeDate, tasks: visible, projects, timeEntries: visibleEntries, selectedDate: activeSelectedDate })}
-    ${renderSelectedDayPanel({ selectedDate: activeSelectedDate, visibleTasks: visible, visibleEntries, projects, today })}
+    ${calendarMarkup({ date: activeDate, tasks: visible, projects, timeEntries: visibleEntries, selectedDate: activeSelectedDate, timezone })}
+    ${renderSelectedDayPanel({ selectedDate: activeSelectedDate, visibleTasks: visible, visibleEntries, projects, today, timezone })}
     <div class="grid gap-4 lg:grid-cols-2">
       <section class="panel"><div class="mb-2 flex items-center justify-between gap-3"><h2 class="text-[16px] font-semibold">Entregas del mes</h2><span class="tabular-nums text-[11px] muted">${deliveries.length} tareas</span></div>${taskList(deliveries, projects, today, 'No hay entregas con fecha en este mes.')}</section>
       <section class="panel"><div class="mb-2 flex items-center justify-between gap-3"><h2 class="text-[16px] font-semibold">Próximos hitos / bloqueos</h2><span class="tabular-nums text-[11px] muted">${milestones.length} tareas</span></div>${taskList(milestones, projects, today, 'No hay hitos ni bloqueos próximos.')}</section>
@@ -333,31 +340,34 @@ export function renderCalendario({
 
 export function bindCalendario({
   date = new Date(),
-  selectedDate = key(new Date()),
+  selectedDate = null,
+  timezone = DEFAULT_TIMEZONE,
   onDateChange = () => {},
   onFilterChange = () => {},
   onNewTask = () => {},
   onOpenTask = () => {},
 } = {}) {
-  document.querySelector('#calendar-prev')?.addEventListener('click', () => onDateChange(new Date(date.getFullYear(), date.getMonth() - 1, 1), selectedDate));
-  document.querySelector('#calendar-next')?.addEventListener('click', () => onDateChange(new Date(date.getFullYear(), date.getMonth() + 1, 1), selectedDate));
+  const activeSelectedDate = selectedDate || key(new Date(), timezone);
+  document.querySelector('#calendar-prev')?.addEventListener('click', () => onDateChange(new Date(date.getFullYear(), date.getMonth() - 1, 1), activeSelectedDate));
+  document.querySelector('#calendar-next')?.addEventListener('click', () => onDateChange(new Date(date.getFullYear(), date.getMonth() + 1, 1), activeSelectedDate));
   document.querySelector('#calendar-today')?.addEventListener('click', () => {
-    const now = new Date();
-    onDateChange(new Date(now.getFullYear(), now.getMonth(), 1), key(now));
+    const todayIso = key(new Date(), timezone);
+    const todayParsed = parseLocalDate(todayIso);
+    onDateChange(new Date(todayParsed.getFullYear(), todayParsed.getMonth(), 1), todayIso);
   });
   document.querySelectorAll('.calendar-select-day').forEach((button) => {
     button.addEventListener('click', () => {
       const nextIso = button.dataset.date;
       if (!nextIso) return;
-      const picked = new Date(`${nextIso}T12:00:00`);
+      const picked = parseLocalDate(nextIso);
       const nextMonth = Number.isNaN(picked.getTime()) ? date : new Date(picked.getFullYear(), picked.getMonth(), 1);
       onDateChange(nextMonth, nextIso);
     });
   });
   document.querySelector('#calendar-assignee')?.addEventListener('change', (event) => onFilterChange({ assigneeId: event.target.value }));
   document.querySelector('#calendar-project')?.addEventListener('change', (event) => onFilterChange({ projectId: event.target.value }));
-  document.querySelector('#calendar-new-task')?.addEventListener('click', () => onNewTask({ selectedDate }));
-  document.querySelector('#calendar-day-new-task')?.addEventListener('click', () => onNewTask({ selectedDate }));
+  document.querySelector('#calendar-new-task')?.addEventListener('click', () => onNewTask({ selectedDate: activeSelectedDate }));
+  document.querySelector('#calendar-day-new-task')?.addEventListener('click', () => onNewTask({ selectedDate: activeSelectedDate }));
 
   const taskPool = lastRenderedTasks.length ? lastRenderedTasks : runtimeTasks;
   document.querySelectorAll('.calendar-open-task').forEach((button) => {

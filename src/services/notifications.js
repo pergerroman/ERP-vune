@@ -74,6 +74,8 @@ export function formatNotificationSummary(notification) {
       if (ticketCode && fromLabel && toLabel) parts.push(`${ticketCode}: ${fromLabel} → ${toLabel}`);
       else if (ticketCode) parts.push(`${ticketCode}: ${toLabel || fromLabel || 'Cambio de estado'}`);
       else if (fromLabel || toLabel) parts.push(`${fromLabel} → ${toLabel}`.trim());
+    } else if (event === 'support_mentioned') {
+      parts.push(`${ticketCode ? `Mencionó a @Soporte en ${ticketCode}` : 'Mencionaron a @Soporte en un ticket'}${excerpt ? `: "${excerpt}"` : ''}`);
     } else if (event === 'mentioned') {
       parts.push(`${ticketCode ? `Mención en ${ticketCode}` : 'Te mencionaron en un ticket'}${excerpt ? `: "${excerpt}"` : ''}`);
     } else if (event === 'comment') {

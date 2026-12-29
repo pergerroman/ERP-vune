@@ -6,6 +6,31 @@ export const CHANGELOG_CATEGORIES = Object.freeze({
 
 export const changelog = [
   {
+    id: 'tiempo-real-ux-movil-ticketera-fase3-2026-12-29',
+    date: '2026-12-29',
+    title: 'Actualizaciones en vivo, mejoras móviles y Ticketera conectada',
+    summary: 'Sincronización instantánea entre vistas y sesiones del equipo sin recargas destructivas, protección de borradores en modales, mejoras de uso en celular (360 px) y nuevas funciones en Ticketera.',
+    author: 'Equipo Vuné · IA',
+    changes: {
+      novedades: [
+        'Actualizaciones en vivo entre pestañas y sesiones del equipo para tareas, proyectos, clientes, tiempo, presupuestos, documentos, notificaciones y Ticketera.',
+        'Vinculación opcional de tickets con cliente, proyecto y tarea mediante selectores en cascada y chips en tarjetas y cabecera.',
+        'Identidad @Soporte en Ticketera con mención directa, autocompletado, filtro rápido «Solo @Soporte» y botón para marcar atención resuelta.',
+        'Citas y respuestas directas a comentarios específicos en Ticketera con vista previa antes de enviar y salto al comentario citado.',
+      ],
+      mejoras: [
+        'Renderizado incremental que conserva el foco de escritura, el desplazamiento en tablas y los diálogos o borradores de comentarios activos.',
+        'Respeto consistente de la zona horaria del perfil en fechas, registros de tiempo, auditoría y Ticketera, evitando corrimientos de un día en fechas de calendario.',
+        'Barra superior compacta en pantallas chicas (360 px), acceso a notificaciones desde el menú móvil, mayor área táctil en recuperación de contraseña y scroll horizontal controlado en tablas anchas.',
+        'Refuerzo de contraste accesible AA+ en textos secundarios, etiquetas de advertencia y cronómetro activo.',
+      ],
+      arreglos: [
+        'Protección contra cierre accidental al hacer clic fuera en modales de tareas y carga manual de tiempo, más limpieza de borradores previos al reabrir formularios de creación.',
+        'Actualización en vivo de la conversación y adjuntos del ticket sin borrar un comentario en redacción ni perder la cita seleccionada.',
+      ],
+    },
+  },
+  {
     id: 'infraestructura-sudamerica-seguridad-2026-12-29',
     date: '2026-12-29',
     title: 'Infraestructura en Sudamérica y refuerzo integral de seguridad',

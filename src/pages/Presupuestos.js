@@ -1,6 +1,6 @@
 import { localizeError } from '../utils/errors.js';
-import { bindCuitInput, formatCuit, formatMoney, isValidCuit, toArs } from '../utils/formatters.js';
-import { escapeHtml } from '../utils/html.js';
+import { DEFAULT_TIMEZONE, bindCuitInput, formatCuit, formatMoney, isValidCuit, localDateKey, toArs } from '../utils/formatters.js';
+import { escapeHtml, formatDate } from '../utils/html.js';
 
 const statuses = {
   draft: ['Borrador', ''],
@@ -15,8 +15,8 @@ const isUsdCurrency = (currency) => {
   return upper === 'USD' || upper === 'U$D';
 };
 const normalizeCurrency = (currency) => (isUsdCurrency(currency) ? 'USD' : 'ARS');
-const formatQuoteDate = (value) => (value
-  ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value))
+const formatQuoteDate = (value, timezone = DEFAULT_TIMEZONE) => (value
+  ? formatDate(value, { day: '2-digit', month: 'short', year: 'numeric', timeZone: timezone }, timezone)
   : '—');
 const total = (items) => (items ?? []).reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unit_price || 0), 0);
 
@@ -147,14 +147,11 @@ function convertProspectDialog() {
   </dialog>`;
 }
 
-export function renderPresupuestos({ quotes = [], clients = [], prospects = [], role = '', exchangeRate = null } = {}) {
-  const now = new Date();
+export function renderPresupuestos({ quotes = [], clients = [], prospects = [], role = '', exchangeRate = null, timezone = DEFAULT_TIMEZONE } = {}) {
+  const nowPrefix = localDateKey(new Date(), timezone).slice(0, 7);
   const hasValidRate = Number.isFinite(Number(exchangeRate)) && Number(exchangeRate) > 0;
   const hasUsdQuotes = quotes.some((q) => isUsdCurrency(q.currency));
-  const monthQuotes = quotes.filter((q) => {
-    const d = new Date(q.created_at);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  });
+  const monthQuotes = quotes.filter((q) => q.created_at && localDateKey(q.created_at, timezone).slice(0, 7) === nowPrefix);
   let monthTotalArs = 0;
   let unconvertedMonthCount = 0;
   for (const q of monthQuotes) {
@@ -185,7 +182,7 @@ export function renderPresupuestos({ quotes = [], clients = [], prospects = [], 
           <span class="rounded-full border border-[var(--border-default)] px-2 py-0.5 text-[10px]">${isProspect ? 'Cliente rápido' : 'Cliente'}</span>
         </div>
       </td>
-      <td class="px-4 py-4 text-[12px] muted">${formatQuoteDate(q.created_at)}</td>
+      <td class="px-4 py-4 text-[12px] muted">${formatQuoteDate(q.created_at, timezone)}</td>
       <td class="px-4 py-4 text-right tabular-nums text-[12px]">
         <span class="block font-medium">${safe(formatMoney(q.total_amount, currency))}</span>
         ${isUsd ? `<span class="block text-[10px] muted">${arsEquivalent != null ? `≈ ${safe(formatMoney(arsEquivalent, 'ARS'))}` : 'Sin tipo de cambio'}</span>` : ''}
@@ -241,7 +238,7 @@ export function renderPresupuestos({ quotes = [], clients = [], prospects = [], 
       </div>
     </section>
     <section class="panel !p-0 overflow-hidden" aria-label="Listado de presupuestos">
-      <div class="overflow-x-auto">
+      <div tabindex="0" role="region" aria-label="Tabla de presupuestos" data-preserve-scroll="quotes-table" class="overflow-x-auto">
         <table class="w-full min-w-[980px] border-collapse text-left">
           <thead class="bg-[var(--table-head)]">
             <tr class="text-[10px] uppercase tracking-wide muted">
@@ -267,6 +264,7 @@ export function bindPresupuestos({
   clients = [],
   prospects = [],
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
   onCreate = async () => {},
   onStatus = async () => {},
   onDuplicate = async () => {},
@@ -316,6 +314,20 @@ export function bindPresupuestos({
     recalc();
   };
 
+  const syncRecipientFields = (kind = 'client') => {
+    form?.querySelectorAll('[name="recipient_type"]').forEach((radio) => {
+      radio.checked = radio.value === kind;
+    });
+    document.querySelectorAll('.recipient-fields').forEach((el) => {
+      const active = el.dataset.fields === kind;
+      el.classList.toggle('hidden', !active);
+      el.querySelectorAll('input,select').forEach((control) => {
+        control.disabled = !active;
+        control.required = active && ['client_id', 'new_name', 'new_abbreviation', 'contact_name'].includes(control.name);
+      });
+    });
+  };
+
   addItem();
   // Diálogos de edición con cierre explícito para evitar pérdida de datos al tipear
 
@@ -325,20 +337,18 @@ export function bindPresupuestos({
   document.querySelector('#new-quote')?.addEventListener('click', () => {
     const errorNode = document.querySelector('#quote-error');
     if (errorNode) errorNode.textContent = '';
+    form?.reset();
+    syncRecipientFields('client');
+    if (items) items.innerHTML = '';
+    addItem();
+    recalc();
     dialog?.showModal();
   });
   document.querySelectorAll('.quote-close').forEach((b) => b.addEventListener('click', () => dialog?.close()));
   document.querySelectorAll('.quote-convert-close').forEach((b) => b.addEventListener('click', () => convertDialog?.close()));
 
   document.querySelectorAll('[name=recipient_type]').forEach((radio) => radio.addEventListener('change', () => {
-    document.querySelectorAll('.recipient-fields').forEach((el) => {
-      const active = el.dataset.fields === radio.value;
-      el.classList.toggle('hidden', !active);
-      el.querySelectorAll('input,select').forEach((control) => {
-        control.disabled = !active;
-        control.required = active && ['client_id', 'new_name', 'new_abbreviation', 'contact_name'].includes(control.name);
-      });
-    });
+    syncRecipientFields(radio.value);
   }));
 
   currencySelect?.addEventListener('change', updateCurrencyPlaceholders);
@@ -485,7 +495,7 @@ export function bindPresupuestos({
       if (result?.signed_url) {
         window.open(result.signed_url, '_blank', 'noopener,noreferrer');
       } else {
-        const html = result?.html || printableQuote(quote, recipientName(quote, clients, prospects), exchangeRate);
+        const html = result?.html || printableQuote(quote, recipientName(quote, clients, prospects), exchangeRate, timezone);
         const win = window.open('', '_blank');
         if (win) {
           win.opener = null;
@@ -501,8 +511,8 @@ export function bindPresupuestos({
   }));
 }
 
-function printableQuote(quote, name, exchangeRate = null) {
+function printableQuote(quote, name, exchangeRate = null, timezone = DEFAULT_TIMEZONE) {
   const currency = normalizeCurrency(quote?.currency);
   const arsTotal = currency === 'USD' ? toArs(quote?.total_amount, currency, exchangeRate) : null;
-  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>${safe(quote.quote_number)}</title><style>body{font:14px Arial;max-width:760px;margin:48px auto;color:#1e1e1e}h1{font-size:26px}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.num{text-align:right}footer{margin-top:32px;white-space:pre-wrap}</style><h1>Presupuesto ${safe(quote.quote_number)}</h1><p>${safe(name)} · ${formatQuoteDate(quote.created_at)} · Moneda: ${safe(currency)}</p><table><thead><tr><th>Concepto</th><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th></tr></thead><tbody>${(quote.items_snapshot || []).map((item) => `<tr><td>${safe(item.concept)}</td><td>${safe(item.description)}</td><td class="num">${safe(item.quantity)}</td><td class="num">${safe(formatMoney(item.unit_price, currency))}</td></tr>`).join('')}</tbody></table><h2 class="num">Total ${safe(formatMoney(quote.total_amount, currency))}</h2>${arsTotal != null ? `<p class="num">Equivalente estimado: ${safe(formatMoney(arsTotal, 'ARS'))}</p>` : ''}<footer>${safe(quote.terms_snapshot)}</footer></html>`;
+  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>${safe(quote.quote_number)}</title><style>body{font:14px Arial;max-width:760px;margin:48px auto;color:#1e1e1e}h1{font-size:26px}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.num{text-align:right}footer{margin-top:32px;white-space:pre-wrap}</style><h1>Presupuesto ${safe(quote.quote_number)}</h1><p>${safe(name)} · ${formatQuoteDate(quote.created_at, timezone)} · Moneda: ${safe(currency)}</p><table><thead><tr><th>Concepto</th><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th></tr></thead><tbody>${(quote.items_snapshot || []).map((item) => `<tr><td>${safe(item.concept)}</td><td>${safe(item.description)}</td><td class="num">${safe(item.quantity)}</td><td class="num">${safe(formatMoney(item.unit_price, currency))}</td></tr>`).join('')}</tbody></table><h2 class="num">Total ${safe(formatMoney(quote.total_amount, currency))}</h2>${arsTotal != null ? `<p class="num">Equivalente estimado: ${safe(formatMoney(arsTotal, 'ARS'))}</p>` : ''}<footer>${safe(quote.terms_snapshot)}</footer></html>`;
 }

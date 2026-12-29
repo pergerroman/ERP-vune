@@ -321,6 +321,7 @@ export function renderOnboardingGuide({ open = false, step = -1, card = 0, resum
 }
 
 export function bindOnboardingGuide({
+  host = null,
   open = false,
   step = -1,
   card = 0,
@@ -330,35 +331,70 @@ export function bindOnboardingGuide({
   onSkip = async () => {},
   onDismiss = () => {},
 } = {}) {
+  const root = host || document;
   if (!open) {
     clearOnboardingHighlights();
+    if (host) host.innerHTML = '';
     return;
   }
   if (Number(step) < 0) {
     applyOnboardingHighlights(-1, 0);
-    document.querySelector('#onboarding-start')?.addEventListener('click', onStart);
-    document.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
-    document.querySelector('#onboarding-dismiss')?.addEventListener('click', onDismiss);
+    root.querySelector('#onboarding-start')?.addEventListener('click', onStart);
+    root.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
+    root.querySelector('#onboarding-dismiss')?.addEventListener('click', onDismiss);
     return;
   }
   const pos = clampOnboardingPosition(step, card);
   applyOnboardingHighlights(pos.step, pos.card);
 
-  document.querySelectorAll('.onboarding-tab').forEach((button) => {
+  root.querySelectorAll('.onboarding-tab').forEach((button) => {
     button.addEventListener('click', () => onNavigate(Number(button.dataset.step), 0));
   });
-  document.querySelectorAll('.onboarding-subcard-dot').forEach((button) => {
+  root.querySelectorAll('.onboarding-subcard-dot').forEach((button) => {
     button.addEventListener('click', () => onNavigate(pos.step, Number(button.dataset.card)));
   });
-  document.querySelector('#onboarding-prev')?.addEventListener('click', () => {
+  root.querySelector('#onboarding-prev')?.addEventListener('click', () => {
     const prev = getPrevOnboardingPosition(pos.step, pos.card);
     if (prev) onNavigate(prev.step, prev.card);
   });
-  document.querySelector('#onboarding-next')?.addEventListener('click', () => {
+  root.querySelector('#onboarding-next')?.addEventListener('click', () => {
     const next = getNextOnboardingPosition(pos.step, pos.card);
     if (next) onNavigate(next.step, next.card);
   });
-  document.querySelector('#onboarding-finish')?.addEventListener('click', onComplete);
-  document.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
-  document.querySelector('#onboarding-dismiss')?.addEventListener('click', onDismiss);
+  root.querySelector('#onboarding-finish')?.addEventListener('click', onComplete);
+  root.querySelector('#onboarding-skip')?.addEventListener('click', onSkip);
+  root.querySelector('#onboarding-dismiss')?.addEventListener('click', onDismiss);
+}
+
+export function mountOnboardingGuide({
+  host = typeof document !== 'undefined' ? document.querySelector('#onboarding-host') : null,
+  open = false,
+  step = -1,
+  card = 0,
+  resumed = false,
+  onStart = () => {},
+  onNavigate = () => {},
+  onComplete = async () => {},
+  onSkip = async () => {},
+  onDismiss = () => {},
+} = {}) {
+  if (!host) return false;
+  if (!open) {
+    clearOnboardingHighlights();
+    host.innerHTML = '';
+    return false;
+  }
+  host.innerHTML = renderOnboardingGuide({ open, step, card, resumed });
+  bindOnboardingGuide({
+    host,
+    open,
+    step,
+    card,
+    onStart,
+    onNavigate,
+    onComplete,
+    onSkip,
+    onDismiss,
+  });
+  return true;
 }

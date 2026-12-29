@@ -9,19 +9,22 @@ import {
   users as runtimeUsers,
 } from '../data/mock-data.js';
 import { localizeError } from '../utils/errors.js';
-import { formatClockTime, formatDurationHM, formatMoney, localDateKey, toArs } from '../utils/formatters.js';
+import {
+  DEFAULT_TIMEZONE,
+  formatClockTime,
+  formatDurationHM,
+  formatMoney,
+  formatTimeInputInTimezone,
+  localDateKey,
+  parseLocalDate,
+  parseZonedDateTime,
+  toArs,
+} from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 import { formatTime } from '../utils/timer.js';
 
 let latestEntryId = null;
 let lastRenderedSources = null;
-
-function toLocalTimeInput(dateString) {
-  if (!dateString) return '';
-  const d = new Date(dateString);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
 
 function getDuration(entry) {
   if (entry.duration_seconds != null) return Math.max(0, Number(entry.duration_seconds) || 0);
@@ -33,22 +36,22 @@ function getDuration(entry) {
 
 function startOfWeek(date) {
   const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
+  start.setHours(12, 0, 0, 0);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   return start;
 }
 
-function dateLabel(date) {
-  const d = new Date(`${date}T12:00:00`);
+function dateLabel(date, timezone = DEFAULT_TIMEZONE) {
+  const d = parseLocalDate(date);
   if (Number.isNaN(d.getTime())) return date;
   const weekday = new Intl.DateTimeFormat('es-AR', { weekday: 'short' }).format(d).replace('.', '');
   const day = new Intl.DateTimeFormat('es-AR', { day: 'numeric' }).format(d);
   const month = new Intl.DateTimeFormat('es-AR', { month: 'short' }).format(d).replace('.', '');
-  return `${localDateKey(new Date()) === date ? 'Hoy · ' : ''}${weekday[0].toUpperCase()}${weekday.slice(1)} ${day} ${month}`;
+  return `${localDateKey(new Date(), timezone) === date ? 'Hoy · ' : ''}${weekday[0].toUpperCase()}${weekday.slice(1)} ${day} ${month}`;
 }
 
 function weekRangeLabel(selectedDate) {
-  const start = startOfWeek(new Date(`${selectedDate}T12:00:00`));
+  const start = startOfWeek(parseLocalDate(selectedDate));
   const end = new Date(start);
   end.setDate(end.getDate() + 6);
   const fmt = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' });
@@ -56,15 +59,15 @@ function weekRangeLabel(selectedDate) {
 }
 
 function monthRangeLabel(selectedDate) {
-  const d = new Date(`${selectedDate}T12:00:00`);
+  const d = parseLocalDate(selectedDate);
   if (Number.isNaN(d.getTime())) return selectedDate;
   const label = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(d);
   return `${label[0].toUpperCase()}${label.slice(1)}`;
 }
 
-function shiftDateByMonth(selectedDate, deltaMonths) {
-  const d = new Date(`${selectedDate}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return localDateKey(new Date());
+function shiftDateByMonth(selectedDate, deltaMonths, timezone = DEFAULT_TIMEZONE) {
+  const d = parseLocalDate(selectedDate);
+  if (Number.isNaN(d.getTime())) return localDateKey(new Date(), timezone);
   const targetMonth = new Date(d.getFullYear(), d.getMonth() + deltaMonths, 1, 12, 0, 0);
   const maxDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
   targetMonth.setDate(Math.min(d.getDate(), maxDay));
@@ -103,15 +106,15 @@ function getProjectDefaultBillable(projectId, projectsList) {
   return project.default_billable !== undefined ? Boolean(project.default_billable) : true;
 }
 
-function getCurrentDayEntries({ selectedDate, selectedClient, timer, projectsList, entriesList }) {
+function getCurrentDayEntries({ selectedDate, selectedClient, timer, projectsList, entriesList, timezone = DEFAULT_TIMEZONE }) {
   const activeId = timer?.isRunning?.() ? timer.getActiveEntry()?.id : null;
   const entries = entriesList.filter((entry) => {
-    const sameDate = localDateKey(entry.started_at) === selectedDate;
+    const sameDate = localDateKey(entry.started_at, timezone) === selectedDate;
     const sameClient = selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient;
     return sameDate && sameClient && entry.id !== activeId;
   });
   const active = timer?.isRunning?.() ? timer.getActiveEntry() : null;
-  if (active && localDateKey(active.started_at) === selectedDate && (selectedClient === 'all' || getClient(active.project_id, projectsList)?.id === selectedClient)) {
+  if (active && localDateKey(active.started_at, timezone) === selectedDate && (selectedClient === 'all' || getClient(active.project_id, projectsList)?.id === selectedClient)) {
     entries.unshift({ ...active, status: 'running', duration_seconds: timer.getElapsed() });
   }
   return entries.sort((a, b) => {
@@ -123,82 +126,84 @@ function getCurrentDayEntries({ selectedDate, selectedClient, timer, projectsLis
   });
 }
 
-function getWeekEntries({ selectedDate, selectedClient, timer, projectsList, entriesList }) {
-  const weekStart = startOfWeek(new Date(`${selectedDate}T12:00:00`));
+function getWeekEntries({ selectedDate, selectedClient, timer, projectsList, entriesList, timezone = DEFAULT_TIMEZONE }) {
+  const weekStart = startOfWeek(parseLocalDate(selectedDate));
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 7);
+  const weekStartKey = localDateKey(weekStart);
+  const weekEndKey = localDateKey(weekEnd);
   const activeId = timer?.isRunning?.() ? timer.getActiveEntry()?.id : null;
   const entries = entriesList.filter((entry) => {
     if (entry.id === activeId || !entry.started_at) return false;
-    const started = new Date(entry.started_at);
+    const entryDayKey = localDateKey(entry.started_at, timezone);
     const sameClient = selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient;
-    return started >= weekStart && started < weekEnd && sameClient;
+    return entryDayKey >= weekStartKey && entryDayKey < weekEndKey && sameClient;
   });
   const active = timer?.isRunning?.() ? timer.getActiveEntry() : null;
   if (active?.started_at) {
-    const started = new Date(active.started_at);
+    const activeDayKey = localDateKey(active.started_at, timezone);
     const sameClient = selectedClient === 'all' || getClient(active.project_id, projectsList)?.id === selectedClient;
-    if (started >= weekStart && started < weekEnd && sameClient) {
+    if (activeDayKey >= weekStartKey && activeDayKey < weekEndKey && sameClient) {
       entries.unshift({ ...active, status: 'running', duration_seconds: timer.getElapsed() });
     }
   }
   return { weekStart, entries };
 }
 
-function getMonthEntries({ selectedDate, selectedClient, timer, projectsList, entriesList }) {
-  const ref = new Date(`${selectedDate}T12:00:00`);
+function getMonthEntries({ selectedDate, selectedClient, timer, projectsList, entriesList, timezone = DEFAULT_TIMEZONE }) {
+  const ref = parseLocalDate(selectedDate);
   const year = ref.getFullYear();
   const month = ref.getMonth();
-  const monthStart = new Date(year, month, 1, 0, 0, 0, 0);
-  const monthEnd = new Date(year, month + 1, 1, 0, 0, 0, 0);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
   const activeId = timer?.isRunning?.() ? timer.getActiveEntry()?.id : null;
 
   const entries = entriesList.filter((entry) => {
     if (entry.id === activeId || !entry.started_at) return false;
-    const started = new Date(entry.started_at);
     const sameClient = selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient;
-    return started >= monthStart && started < monthEnd && sameClient;
+    return localDateKey(entry.started_at, timezone).startsWith(monthPrefix) && sameClient;
   });
   const active = timer?.isRunning?.() ? timer.getActiveEntry() : null;
   if (active?.started_at) {
-    const started = new Date(active.started_at);
     const sameClient = selectedClient === 'all' || getClient(active.project_id, projectsList)?.id === selectedClient;
-    if (started >= monthStart && started < monthEnd && sameClient) {
+    if (localDateKey(active.started_at, timezone).startsWith(monthPrefix) && sameClient) {
       entries.unshift({ ...active, status: 'running', duration_seconds: timer.getElapsed() });
     }
   }
   return { year, month, daysInMonth, entries };
 }
 
-function getStats({ selectedDate, selectedClient, timer, exchangeRate = null, projectsList = runtimeProjects, entriesList = runtimeTimeEntries }) {
+function getStats({ selectedDate, selectedClient, timer, exchangeRate = null, timezone = DEFAULT_TIMEZONE, projectsList = runtimeProjects, entriesList = runtimeTimeEntries }) {
   const rate = exchangeRate ?? runtimeMeta.exchangeRate ?? null;
-  const weekStart = startOfWeek(new Date(`${selectedDate}T12:00:00`));
+  const weekStart = startOfWeek(parseLocalDate(selectedDate));
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 7);
+  const weekStartKey = localDateKey(weekStart);
+  const weekEndKey = localDateKey(weekEnd);
+  const nowKey = localDateKey(new Date(), timezone);
   const activeId = timer?.isRunning?.() ? timer.getActiveEntry()?.id : null;
   const visible = entriesList.filter((entry) => entry.id !== activeId && (selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient));
-  const activeMatchesDate = localDateKey(new Date()) === selectedDate;
-  const activeMatchesWeek = new Date() >= weekStart && new Date() < weekEnd;
-  const selectedRef = new Date(`${selectedDate}T12:00:00`);
-  const activeMatchesMonth = new Date().getFullYear() === selectedRef.getFullYear() && new Date().getMonth() === selectedRef.getMonth();
+  const activeMatchesDate = nowKey === selectedDate;
+  const activeMatchesWeek = nowKey >= weekStartKey && nowKey < weekEndKey;
+  const selectedRef = parseLocalDate(selectedDate);
+  const monthPrefix = `${selectedRef.getFullYear()}-${String(selectedRef.getMonth() + 1).padStart(2, '0')}`;
+  const activeMatchesMonth = nowKey.startsWith(monthPrefix);
   const plusActive = (entry, matchesPeriod) => (timer?.isRunning?.() && entry && matchesPeriod && (selectedClient === 'all' || getClient(entry.project_id, projectsList)?.id === selectedClient) ? timer.getElapsed() : 0);
 
   const todaySeconds = visible
-    .filter((entry) => localDateKey(entry.started_at) === selectedDate)
+    .filter((entry) => localDateKey(entry.started_at, timezone) === selectedDate)
     .reduce((sum, entry) => sum + getDuration(entry), 0) + plusActive(timer?.getActiveEntry?.(), activeMatchesDate);
 
   const weekSeconds = visible
     .filter((entry) => {
-      const date = new Date(entry.started_at);
-      return date >= weekStart && date < weekEnd;
+      const dayKey = localDateKey(entry.started_at, timezone);
+      return dayKey >= weekStartKey && dayKey < weekEndKey;
     })
     .reduce((sum, entry) => sum + getDuration(entry), 0) + plusActive(timer?.getActiveEntry?.(), activeMatchesWeek);
 
   // Sumar siempre directamente desde timeEntries (nunca desde tasks.elapsedSeconds)
   const monthEntries = visible.filter((entry) => {
-    const date = new Date(entry.started_at);
-    return date.getFullYear() === selectedRef.getFullYear() && date.getMonth() === selectedRef.getMonth() && entry.is_billable;
+    return entry.started_at && localDateKey(entry.started_at, timezone).startsWith(monthPrefix) && entry.is_billable;
   });
 
   const monthlyHourly = new Map();
@@ -291,7 +296,7 @@ function statusBadge(status) {
 const iconPencil = '<span aria-hidden="true" class="material-symbols-outlined">edit</span>';
 const iconTrash = '<span aria-hidden="true" class="material-symbols-outlined">delete</span>';
 
-function renderRow(entry, { timeFormat, projectsList, tasksList }) {
+function renderRow(entry, { timeFormat, timezone = DEFAULT_TIMEZONE, projectsList, tasksList }) {
   const project = getProject(entry.project_id, projectsList);
   const client = getClient(entry.project_id, projectsList);
   const task = entry.task_id ? tasksList.find((item) => item.id === entry.task_id && !item._legacyStage) : null;
@@ -299,8 +304,8 @@ function renderRow(entry, { timeFormat, projectsList, tasksList }) {
   const isRunning = entry.status === 'running';
   const seconds = getDuration(entry);
   const duration = isRunning || seconds < 60 ? `${formatTime(seconds)} hs` : `${formatDurationHM(seconds)} hs`;
-  const start = formatClockTime(entry.started_at, timeFormat);
-  const end = entry.ended_at ? formatClockTime(entry.ended_at, timeFormat) : 'En curso';
+  const start = formatClockTime(entry.started_at, timeFormat, timezone);
+  const end = entry.ended_at ? formatClockTime(entry.ended_at, timeFormat, timezone) : 'En curso';
   const dotColor = task?.color_hex || project?.color_hex || null;
 
   const titleMarkup = task
@@ -339,25 +344,26 @@ function renderRow(entry, { timeFormat, projectsList, tasksList }) {
   </tr>`;
 }
 
-function renderTable(entries, { timeFormat, projectsList, tasksList }) {
+function renderTable(entries, { timeFormat, timezone = DEFAULT_TIMEZONE, projectsList, tasksList }) {
   const totalSeconds = entries.reduce((sum, entry) => sum + getDuration(entry), 0);
   const rows = entries.length
-    ? entries.map((entry) => renderRow(entry, { timeFormat, projectsList, tasksList })).join('')
+    ? entries.map((entry) => renderRow(entry, { timeFormat, timezone, projectsList, tasksList })).join('')
     : '<tr><td colspan="6" class="px-6 py-12 text-center text-[13px] muted">Todavía no hay registros para esta fecha y cliente.</td></tr>';
   return `<section class="panel overflow-hidden !p-0" aria-label="Registros de tiempo">
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
       <h2 class="text-[16px] font-semibold">Registros de tiempo</h2>
       <span class="tabular-nums text-[11px] muted">${entries.length} bloques · ${formatDurationHM(totalSeconds)} hs</span>
     </div>
-    <div class="overflow-x-auto"><table class="w-full min-w-[920px] border-collapse text-left">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de registros diarios de tiempo" data-preserve-scroll="tiempo-day-table"><table class="w-full min-w-[920px] border-collapse text-left">
       <thead class="bg-[var(--table-head)]"><tr class="text-[10px] font-semibold uppercase tracking-wide muted"><th scope="col" class="px-4 py-3">Tarea</th><th scope="col" class="px-4 py-3">Proyecto</th><th scope="col" class="px-4 py-3">Etiqueta</th><th scope="col" class="px-4 py-3">Estado</th><th scope="col" class="px-4 py-3">Usuario</th><th scope="col" class="px-4 py-3">Tiempo (${escapeHtml(timeFormat)})</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </section>`;
 }
 
-function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList }) {
-  const { weekStart, entries } = getWeekEntries({ selectedDate, selectedClient, timer, projectsList, entriesList });
+function renderWeekTimesheet({ selectedDate, selectedClient, timer, timezone = DEFAULT_TIMEZONE, projectsList, tasksList, entriesList }) {
+  const { weekStart, entries } = getWeekEntries({ selectedDate, selectedClient, timer, timezone, projectsList, entriesList });
+  const todayIso = localDateKey(new Date(), timezone);
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
     d.setDate(weekStart.getDate() + i);
@@ -367,7 +373,7 @@ function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList
       iso,
       label: `${shortDay[0].toUpperCase()}${shortDay.slice(1)} ${d.getDate()}`,
       isSelected: iso === selectedDate,
-      isToday: iso === localDateKey(new Date()),
+      isToday: iso === todayIso,
     };
   });
 
@@ -388,7 +394,7 @@ function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList
       });
     }
     const g = groups.get(groupKey);
-    const iso = localDateKey(entry.started_at);
+    const iso = localDateKey(entry.started_at, timezone);
     const secs = getDuration(entry);
     if (iso in g.byDay) g.byDay[iso] += secs;
     g.total += secs;
@@ -430,7 +436,7 @@ function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList
       </div>
       <span class="tabular-nums text-[12px] font-medium">Total semanal: ${formatDurationHM(grandTotal)} hs</span>
     </div>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de hoja de horas semanal" data-preserve-scroll="tiempo-week-table">
       <table class="w-full min-w-[820px] border-collapse text-left">
         <thead class="bg-[var(--table-head)]">
           <tr class="text-[10px] font-semibold uppercase tracking-wide muted">
@@ -452,9 +458,9 @@ function renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList
   </section>`;
 }
 
-function renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList }) {
-  const { year, month, daysInMonth, entries } = getMonthEntries({ selectedDate, selectedClient, timer, projectsList, entriesList });
-  const todayIso = localDateKey(new Date());
+function renderMonthTimesheet({ selectedDate, selectedClient, timer, timezone = DEFAULT_TIMEZONE, projectsList, tasksList, entriesList }) {
+  const { year, month, daysInMonth, entries } = getMonthEntries({ selectedDate, selectedClient, timer, timezone, projectsList, entriesList });
+  const todayIso = localDateKey(new Date(), timezone);
   const days = Array.from({ length: daysInMonth }, (_, i) => {
     const d = new Date(year, month, i + 1, 12, 0, 0);
     const iso = localDateKey(d);
@@ -492,7 +498,7 @@ function renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsLis
       });
     }
     const g = groups.get(groupKey);
-    const iso = localDateKey(entry.started_at);
+    const iso = localDateKey(entry.started_at, timezone);
     const secs = getDuration(entry);
     if (iso in g.byDay) {
       g.byDay[iso] += secs;
@@ -548,7 +554,7 @@ function renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsLis
         <span class="tabular-nums rounded-full bg-[var(--surface-subtle)] px-3 py-1">No facturable: <strong>${formatDurationHM(nonBillableTotal)} hs</strong></span>
       </div>
     </div>
-    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de hoja de horas mensual">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de hoja de horas mensual" data-preserve-scroll="tiempo-month-table">
       <table class="w-max min-w-full border-collapse text-left">
         <thead class="bg-[var(--table-head)]">
           <tr class="text-[10px] font-semibold uppercase tracking-wide muted">
@@ -695,7 +701,7 @@ function renderAllTasksView({ selectedClient, projectsList, tasksList }) {
         </select>
       </div>
     </div>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de todas las tareas" data-preserve-scroll="tiempo-tasks-table">
       <table class="w-full min-w-[920px] border-collapse text-left">
         <thead class="bg-[var(--table-head)]">
           <tr class="text-[10px] font-semibold uppercase tracking-wide muted">
@@ -746,30 +752,32 @@ function renderModal(selectedDate, projectsList, tasksList) {
 }
 
 export function renderTiempoDia({
-  selectedDate = localDateKey(new Date()),
+  selectedDate = null,
   selectedClient = 'all',
   timer = null,
   viewMode = 'day',
   timeFormat = '24h',
+  timezone = DEFAULT_TIMEZONE,
   projects = [],
   tasks = [],
   timeEntries = [],
   exchangeRate = null,
 } = {}) {
+  const resolvedDate = selectedDate || localDateKey(new Date(), timezone);
   const sources = resolveSources({ projects, tasks, timeEntries });
   lastRenderedSources = sources;
   const { projectsList, tasksList, entriesList } = sources;
   const normalizedView = normalizeViewMode(viewMode);
   const normalizedFormat = timeFormat === '12h' ? '12h' : '24h';
-  const stats = getStats({ selectedDate, selectedClient, timer, exchangeRate, projectsList, entriesList });
-  const dayEntries = getCurrentDayEntries({ selectedDate, selectedClient, timer, projectsList, entriesList });
+  const stats = getStats({ selectedDate: resolvedDate, selectedClient, timer, exchangeRate, timezone, projectsList, entriesList });
+  const dayEntries = getCurrentDayEntries({ selectedDate: resolvedDate, selectedClient, timer, projectsList, entriesList, timezone });
   const activeProjectIds = new Set(projectsList.filter((p) => !p.deleted_at).map((p) => p.id));
   const openTasksTotal = tasksList.filter((t) => !t._legacyStage && (!t.project_id || activeProjectIds.has(t.project_id)) && t.status !== 'done' && !t.done).length;
   const currentPeriodLabel = normalizedView === 'month'
-    ? monthRangeLabel(selectedDate)
+    ? monthRangeLabel(resolvedDate)
     : normalizedView === 'week'
-      ? weekRangeLabel(selectedDate)
-      : dateLabel(selectedDate);
+      ? weekRangeLabel(resolvedDate)
+      : dateLabel(resolvedDate, timezone);
   const prevLabel = normalizedView === 'month' ? 'Mes anterior' : normalizedView === 'week' ? 'Semana anterior' : 'Día anterior';
   const nextLabel = normalizedView === 'month' ? 'Mes siguiente' : normalizedView === 'week' ? 'Semana siguiente' : 'Día siguiente';
 
@@ -789,7 +797,7 @@ export function renderTiempoDia({
               <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">calendar_month</span>
               <span>${escapeHtml(currentPeriodLabel)}</span>
             </button>
-            <input id="date-picker-input" type="date" value="${escapeHtml(selectedDate)}" aria-label="Seleccionar fecha específica" class="pointer-events-none absolute inset-0 h-full w-full opacity-0" tabindex="-1" />
+            <input id="date-picker-input" type="date" value="${escapeHtml(resolvedDate)}" aria-label="Seleccionar fecha específica" class="pointer-events-none absolute inset-0 h-full w-full opacity-0" tabindex="-1" />
           </div>
           <button id="date-next" class="date-step grid h-7 w-7 place-items-center rounded-full hover:bg-[var(--surface-hover)]" type="button" aria-label="${nextLabel}">›</button>
           <button id="date-today" class="ml-0.5 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--surface-hover)]" type="button" title="Volver a hoy">Hoy</button>
@@ -800,18 +808,18 @@ export function renderTiempoDia({
     ${renderKpis(stats)}
     ${renderQuickBar(projectsList)}
     <div id="tiempo-view-day" class="${normalizedView === 'day' ? '' : 'hidden'}">
-      <div id="time-table-container">${renderTable(dayEntries, { timeFormat: normalizedFormat, projectsList, tasksList })}</div>
+      <div id="time-table-container">${renderTable(dayEntries, { timeFormat: normalizedFormat, timezone, projectsList, tasksList })}</div>
     </div>
     <div id="tiempo-view-week" class="${normalizedView === 'week' ? '' : 'hidden'}">
-      ${renderWeekTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList })}
+      ${renderWeekTimesheet({ selectedDate: resolvedDate, selectedClient, timer, timezone, projectsList, tasksList, entriesList })}
     </div>
     <div id="tiempo-view-month" class="${normalizedView === 'month' ? '' : 'hidden'}">
-      ${renderMonthTimesheet({ selectedDate, selectedClient, timer, projectsList, tasksList, entriesList })}
+      ${renderMonthTimesheet({ selectedDate: resolvedDate, selectedClient, timer, timezone, projectsList, tasksList, entriesList })}
     </div>
     <div id="tiempo-view-tasks" class="${normalizedView === 'tasks' ? '' : 'hidden'}">
       ${renderAllTasksView({ selectedClient, projectsList, tasksList })}
     </div>
-    ${renderModal(selectedDate, projectsList, tasksList)}`;
+    ${renderModal(resolvedDate, projectsList, tasksList)}`;
 }
 
 function findTaskHistory(description, tasksList) {
@@ -845,7 +853,7 @@ function makeEntry({ description, projectId, tag, isBillable, startedAt, endedAt
   };
 }
 
-function makeInlineEditor(entry, { projectsList, tasksList, onEntryUpdate, onRefresh }) {
+function makeInlineEditor(entry, { projectsList, tasksList, timezone = DEFAULT_TIMEZONE, onEntryUpdate, onRefresh }) {
   const row = document.querySelector(`[data-entry-id="${CSS.escape(entry.id)}"]`);
   if (!row) return;
   const sibling = row.nextElementSibling;
@@ -868,13 +876,13 @@ function makeInlineEditor(entry, { projectsList, tasksList, onEntryUpdate, onRef
         <select name="task_id" class="form-control">${renderTaskOptions(tasksList, entry.project_id ?? '', entry.task_id ?? '')}</select>
       </label>
       <label class="flex flex-col gap-1 text-[11px] font-medium sm:col-span-2">Fecha *
-        <input name="date" type="date" class="form-control tabular-nums" value="${escapeHtml(localDateKey(entry.started_at))}" required />
+        <input name="date" type="date" class="form-control tabular-nums" value="${escapeHtml(localDateKey(entry.started_at, timezone))}" required />
       </label>
       <label class="flex flex-col gap-1 text-[11px] font-medium sm:col-span-2">Inicio *
-        <input name="start_time" type="time" class="form-control tabular-nums" value="${escapeHtml(toLocalTimeInput(entry.started_at))}" required />
+        <input name="start_time" type="time" class="form-control tabular-nums" value="${escapeHtml(formatTimeInputInTimezone(entry.started_at, timezone))}" required />
       </label>
       <label class="flex flex-col gap-1 text-[11px] font-medium sm:col-span-2">Fin *
-        <input name="end_time" type="time" class="form-control tabular-nums" value="${escapeHtml(toLocalTimeInput(entry.ended_at))}" required />
+        <input name="end_time" type="time" class="form-control tabular-nums" value="${escapeHtml(formatTimeInputInTimezone(entry.ended_at, timezone))}" required />
       </label>
       <label class="flex flex-col gap-1 text-[11px] font-medium sm:col-span-3">Etiqueta
         <input name="tag" type="text" maxlength="60" class="form-control" value="${escapeHtml(entry.tag || 'General')}" />
@@ -908,8 +916,8 @@ function makeInlineEditor(entry, { projectsList, tasksList, onEntryUpdate, onRef
     if (errorEl) errorEl.textContent = '';
     const values = new FormData(editForm);
     const day = values.get('date');
-    const started = new Date(`${day}T${values.get('start_time')}:00`);
-    const ended = new Date(`${day}T${values.get('end_time')}:00`);
+    const started = parseZonedDateTime(day, values.get('start_time'), timezone);
+    const ended = parseZonedDateTime(day, values.get('end_time'), timezone);
     if (Number.isNaN(started.getTime()) || Number.isNaN(ended.getTime())) {
       if (errorEl) errorEl.textContent = 'Indicá una fecha y horario válidos.';
       return;
@@ -948,11 +956,12 @@ function makeInlineEditor(entry, { projectsList, tasksList, onEntryUpdate, onRef
 }
 
 export function bindTiempoDia({
-  selectedDate,
+  selectedDate = null,
   selectedClient = 'all',
   timer,
   viewMode = 'day',
   timeFormat: _timeFormat = '24h',
+  timezone = DEFAULT_TIMEZONE,
   onViewModeChange = () => {},
   onRefresh = () => {},
   onDateChange = () => {},
@@ -964,6 +973,7 @@ export function bindTiempoDia({
   onOpenTask = () => {},
   onNewTask = () => {},
 } = {}) {
+  const resolvedDate = selectedDate || localDateKey(new Date(), timezone);
   const projectsList = lastRenderedSources?.projectsList?.length ? lastRenderedSources.projectsList : runtimeProjects;
   const tasksList = lastRenderedSources?.tasksList?.length ? lastRenderedSources.tasksList : runtimeTasks;
   const entriesList = lastRenderedSources?.entriesList?.length ? lastRenderedSources.entriesList : runtimeTimeEntries;
@@ -1092,11 +1102,11 @@ export function bindTiempoDia({
   });
 
   document.querySelector('#date-previous')?.addEventListener('click', () => {
-    if (currentView === 'month') onDateSelect(shiftDateByMonth(selectedDate, -1));
+    if (currentView === 'month') onDateSelect(shiftDateByMonth(resolvedDate, -1, timezone));
     else onDateChange(currentView === 'week' ? -7 : -1);
   });
   document.querySelector('#date-next')?.addEventListener('click', () => {
-    if (currentView === 'month') onDateSelect(shiftDateByMonth(selectedDate, 1));
+    if (currentView === 'month') onDateSelect(shiftDateByMonth(resolvedDate, 1, timezone));
     else onDateChange(currentView === 'week' ? 7 : 1);
   });
   document.querySelector('#date-today')?.addEventListener('click', () => onDateChange(0, true));
@@ -1162,16 +1172,36 @@ export function bindTiempoDia({
     });
   });
 
-  document.querySelector('#open-manual-time')?.addEventListener('click', () => dialog?.showModal());
-  document.querySelectorAll('.dialog-close').forEach((button) => button.addEventListener('click', () => dialog?.close()));
-  dialog?.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-
   const manualDescription = dialog?.querySelector('#manual-description');
   const manualProject = dialog?.querySelector('#manual-project');
   const manualTask = dialog?.querySelector('#manual-task-id');
   const manualBillable = dialog?.querySelector('#manual-billable');
+  const manualForm = dialog?.querySelector('#manual-time-form');
+
+  function openManualDialog() {
+    if (!dialog) return;
+    const error = dialog.querySelector('#manual-form-error');
+    manualForm?.reset();
+    if (error) {
+      error.textContent = '';
+      error.classList.add('hidden');
+    }
+    const dateInput = dialog.querySelector('#manual-date');
+    if (dateInput) dateInput.value = resolvedDate;
+    const tagInputModal = dialog.querySelector('#manual-tag');
+    if (tagInputModal) tagInputModal.value = 'General';
+    if (manualProject) manualProject.value = '';
+    if (manualTask) {
+      manualTask.innerHTML = renderTaskOptions(tasksList, '', '');
+      manualTask.value = '';
+    }
+    if (manualBillable) manualBillable.checked = true;
+    dialog.showModal();
+    manualDescription?.focus();
+  }
+
+  document.querySelector('#open-manual-time')?.addEventListener('click', openManualDialog);
+  document.querySelectorAll('.dialog-close').forEach((button) => button.addEventListener('click', () => dialog?.close()));
 
   manualProject?.addEventListener('change', () => {
     if (manualBillable) manualBillable.checked = getProjectDefaultBillable(manualProject.value, projectsList);
@@ -1188,12 +1218,12 @@ export function bindTiempoDia({
     if (manualBillable) manualBillable.checked = Boolean(history.is_billable);
   });
 
-  dialog?.querySelector('#manual-time-form')?.addEventListener('submit', async (event) => {
+  manualForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const start = new Date(`${values.get('date')}T${values.get('start')}:00`);
-    const end = new Date(`${values.get('date')}T${values.get('end')}:00`);
+    const start = parseZonedDateTime(values.get('date'), values.get('start'), timezone);
+    const end = parseZonedDateTime(values.get('date'), values.get('end'), timezone);
     const error = dialog.querySelector('#manual-form-error');
     if (error) {
       error.textContent = '';
@@ -1261,7 +1291,7 @@ export function bindTiempoDia({
     button.addEventListener('click', () => {
       const entryId = button.closest('[data-entry-id]')?.dataset.entryId;
       const entry = entriesList.find((item) => item.id === entryId) ?? runtimeTimeEntries.find((item) => item.id === entryId);
-      if (entry) makeInlineEditor(entry, { projectsList, tasksList, onEntryUpdate, onRefresh });
+      if (entry) makeInlineEditor(entry, { projectsList, tasksList, timezone, onEntryUpdate, onRefresh });
     });
   });
 
@@ -1319,12 +1349,13 @@ export function bindTiempoDia({
   });
 }
 
-export function updateTiempoStats({ selectedDate, selectedClient = 'all', timer, exchangeRate = null } = {}) {
+export function updateTiempoStats({ selectedDate = null, selectedClient = 'all', timer, exchangeRate = null, timezone = DEFAULT_TIMEZONE } = {}) {
   const today = document.querySelector('#time-today-kpi');
   const week = document.querySelector('#time-week-kpi');
   const month = document.querySelector('#time-month-kpi');
   if (!today || !week || !month) return;
-  const stats = getStats({ selectedDate, selectedClient, timer, exchangeRate });
+  const resolvedDate = selectedDate || localDateKey(new Date(), timezone);
+  const stats = getStats({ selectedDate: resolvedDate, selectedClient, timer, exchangeRate, timezone });
   today.textContent = `${formatDurationHM(stats.todaySeconds)} hs`;
   week.textContent = `${formatDurationHM(stats.weekSeconds)} / 35:00 hs`;
   month.textContent = formatMoney(stats.billableAmount, 'ARS');

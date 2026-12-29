@@ -1,7 +1,7 @@
 import { localizeError } from '../utils/errors.js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
 import { listDocuments, createDocument, uploadDocument, createDocumentSignedUrl, validateDocumentFile } from '../services/documents.js';
-import { formatMoney, sanitizeCsvCell, toArs } from '../utils/formatters.js';
+import { DEFAULT_TIMEZONE, formatMoney, sanitizeCsvCell, toArs } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 
 const TYPES = { invoice: 'Factura', receipt: 'Recibo', contract: 'Contrato', quote_pdf: 'Presupuesto', brief: 'Brief', other: 'Otro' };
@@ -65,9 +65,16 @@ function attachLightDismiss(dialog) {
   });
 }
 
-function dateLabel(value) {
+function dateLabel(value, timezone = DEFAULT_TIMEZONE) {
   if (!value) return '—';
-  return new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  const opts = { day: '2-digit', month: 'short', year: 'numeric' };
+  try {
+    return new Intl.DateTimeFormat('es-AR', { ...opts, timeZone: timezone || DEFAULT_TIMEZONE }).format(parsed);
+  } catch {
+    return new Intl.DateTimeFormat('es-AR', opts).format(parsed);
+  }
 }
 
 function summaryRows({ projects, clients, entries, month, grouping, profitabilities = {}, exchangeRate = null }) {
@@ -229,7 +236,7 @@ function summaryRows({ projects, clients, entries, month, grouping, profitabilit
   return projectSummaries;
 }
 
-function docRow(doc, clients, projects, quotes) {
+function docRow(doc, clients, projects, quotes, timezone = DEFAULT_TIMEZONE) {
   const client = clients.find((item) => item.id === doc.client_id);
   const project = projects.find((item) => item.id === doc.project_id);
   const quote = quotes.find((item) => item.id === doc.quote_id);
@@ -237,7 +244,7 @@ function docRow(doc, clients, projects, quotes) {
   const docPath = doc.file_url || doc.file_path || doc.storage_path || '';
   const downloadName = doc.title || doc.file_name || 'documento';
   return `<li class="document-row flex items-center justify-between gap-3 px-5 py-4" data-document-row data-type="${safe(doc.doc_type)}" data-client="${safe(doc.client_id || '')}">
-    <div class="min-w-0"><strong class="block truncate text-[12px] font-medium" title="${safe(docTitle)}">${safe(docTitle)}</strong><div class="mt-1 flex flex-wrap items-center gap-2"><span class="${TYPE_STYLES[doc.doc_type] || ''} rounded-full px-2 py-0.5 text-[10px]">${safe(TYPES[doc.doc_type] || 'Otro')}</span><span class="text-[11px] muted">${safe(client?.name || 'Sin cliente')}</span>${project ? `<span class="text-[11px] muted">${safe(projectName(project))}</span>` : ''}${quote ? `<span class="text-[11px] muted">${safe(quote.quote_number || 'Presupuesto')}</span>` : ''}<time class="tabular-nums text-[10px] muted">${dateLabel(doc.created_at)}</time></div></div>
+    <div class="min-w-0"><strong class="block truncate text-[12px] font-medium" title="${safe(docTitle)}">${safe(docTitle)}</strong><div class="mt-1 flex flex-wrap items-center gap-2"><span class="${TYPE_STYLES[doc.doc_type] || ''} rounded-full px-2 py-0.5 text-[10px]">${safe(TYPES[doc.doc_type] || 'Otro')}</span><span class="text-[11px] muted">${safe(client?.name || 'Sin cliente')}</span>${project ? `<span class="text-[11px] muted">${safe(projectName(project))}</span>` : ''}${quote ? `<span class="text-[11px] muted">${safe(quote.quote_number || 'Presupuesto')}</span>` : ''}<time class="tabular-nums text-[10px] muted">${dateLabel(doc.created_at, timezone)}</time></div></div>
     <div class="shrink-0"><button type="button" class="document-open rounded-full border border-[var(--border-default)] px-3 py-1.5 text-[10px] hover:bg-[var(--surface-hover)]" data-path="${safe(docPath)}" data-name="${safe(downloadName)}">Ver / Descargar</button></div>
   </li>`;
 }
@@ -262,6 +269,7 @@ export function renderFacturacionReportes({
   documentClient = 'all',
   profitabilities = {},
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
 } = {}) {
   const activeProjects = filterActiveProjects(projects);
   const activeEntries = filterActiveEntries(timeEntries, projects);
@@ -335,7 +343,7 @@ export function renderFacturacionReportes({
     </tr>`;
   }).join('');
 
-  const docRows = visibleDocs.map((doc) => docRow(doc, clients, activeProjects, quotes)).join('');
+  const docRows = visibleDocs.map((doc) => docRow(doc, clients, activeProjects, quotes, timezone)).join('');
 
   return `<section class="space-y-5">
     <header class="flex flex-wrap items-end justify-between gap-4">
@@ -373,11 +381,11 @@ export function renderFacturacionReportes({
       <article class="panel !p-4">
         <span class="text-[11px] muted">Documentos en legajo</span>
         <p class="tabular-nums mt-2 font-mono text-[17px]">${documents.length} archivos</p>
-        <span class="mt-1 block text-[10px] muted">${documents.length ? `Último: ${dateLabel(documents[0].created_at)}` : 'Sin documentos todavía'}</span>
+        <span class="mt-1 block text-[10px] muted">${documents.length ? `Último: ${dateLabel(documents[0].created_at, timezone)}` : 'Sin documentos todavía'}</span>
       </article>
     </section>
     <section class="grid items-start gap-4 xl:grid-cols-12">
-      <article class="panel !p-0 overflow-hidden xl:col-span-full">
+      <article class="panel min-w-0 !p-0 overflow-hidden xl:col-span-full">
         <div class="flex items-center justify-between gap-3 border-b border-[var(--border-default)] px-5 py-4">
           <div>
             <h2 class="text-[15px] font-semibold">Resumen financiero ${grouping === 'proyecto' ? 'por proyecto' : grouping === 'cliente' ? 'por cliente' : 'por tipo de hora'}</h2>
@@ -385,7 +393,7 @@ export function renderFacturacionReportes({
           </div>
           <span class="tabular-nums text-[11px] muted">${rows.length} registros</span>
         </div>
-        <div class="overflow-x-auto">
+        <div tabindex="0" role="region" aria-label="Tabla de resumen financiero" data-preserve-scroll="facturacion-table" class="overflow-x-auto">
           <table class="w-full min-w-[910px] border-collapse text-left">
             <thead class="bg-[var(--table-head)]">
               <tr class="text-[9px] uppercase tracking-wide muted">
@@ -432,6 +440,7 @@ export function bindFacturacionReportes({
   documentClient,
   exchangeRate = null,
   profitabilities = {},
+  timezone: _timezone = DEFAULT_TIMEZONE,
   onStateChange = () => {},
   onRefresh = async () => {},
   onError = () => {},
@@ -445,7 +454,14 @@ export function bindFacturacionReportes({
   document.querySelectorAll('.group-tab').forEach((button) => button.addEventListener('click', () => onStateChange({ grouping: button.dataset.group })));
   document.querySelector('#document-type-filter')?.addEventListener('change', (event) => onStateChange({ documentType: event.target.value }));
   document.querySelector('#document-client-filter')?.addEventListener('change', (event) => onStateChange({ documentClient: event.target.value }));
-  document.querySelector('#open-document-dialog')?.addEventListener('click', () => dialog?.showModal());
+  document.querySelector('#open-document-dialog')?.addEventListener('click', () => {
+    form?.reset();
+    for (const option of form?.elements?.project_id?.options || []) option.hidden = false;
+    for (const option of form?.elements?.quote_id?.options || []) option.hidden = false;
+    const error = document.querySelector('#document-error');
+    if (error) error.textContent = '';
+    dialog?.showModal();
+  });
   document.querySelectorAll('.document-close').forEach((button) => button.addEventListener('click', () => dialog?.close()));
 
   form?.elements?.client_id?.addEventListener('change', () => {

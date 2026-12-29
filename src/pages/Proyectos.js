@@ -2,10 +2,12 @@ import { bindColorPicker, renderColorPicker } from '../components/ColorPicker.js
 import { normalizeHex } from '../utils/colors.js';
 import { localizeError } from '../utils/errors.js';
 import {
+  DEFAULT_TIMEZONE,
   formatDurationHM,
   formatMoney,
   getContrastText,
   localDateKey,
+  parseLocalDate,
   toArs,
 } from '../utils/formatters.js';
 import { escapeHtml, formatDate } from '../utils/html.js';
@@ -185,7 +187,7 @@ function projectRow(project, { clients, tasks, timeEntries, users }) {
   </tr>`;
 }
 
-function renderTrashTab(trashedProjects = [], { clients = [], selectedClient = 'all', userRole = 'designer' } = {}) {
+function renderTrashTab(trashedProjects = [], { clients = [], selectedClient = 'all', userRole = 'designer', timezone = DEFAULT_TIMEZONE } = {}) {
   const visibleTrash = trashedProjects.filter(
     (project) => selectedClient === 'all' || projectClientId(project) === selectedClient
   );
@@ -207,7 +209,7 @@ function renderTrashTab(trashedProjects = [], { clients = [], selectedClient = '
         <small class="block text-[11px] tabular-nums muted">${escapeHtml(abbr)}</small>
       </td>
       <td class="px-4 py-4 text-[12px]">${escapeHtml(clientName)}</td>
-      <td class="px-4 py-4 text-[12px] tabular-nums">${formatDate(project.deleted_at)}</td>
+      <td class="px-4 py-4 text-[12px] tabular-nums">${formatDate(project.deleted_at, undefined, timezone)}</td>
       <td class="px-4 py-4">
         ${isExpired
           ? '<span class="status-danger rounded-full px-2.5 py-1 text-[10px] font-medium">Plazo vencido</span>'
@@ -230,7 +232,7 @@ function renderTrashTab(trashedProjects = [], { clients = [], selectedClient = '
       </div>
       <button id="purge-expired-projects-btn" type="button" class="rounded-full border border-[var(--border-default)] bg-white px-4 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)] disabled:opacity-45" ${expiredCount === 0 && visibleTrash.length === 0 ? 'disabled' : ''}>Depurar vencidos${expiredCount ? ` (${expiredCount})` : ''}</button>
     </div>
-    <div tabindex="0" role="region" aria-label="Listado de proyectos en papelera" class="overflow-x-auto">
+    <div tabindex="0" role="region" aria-label="Listado de proyectos en papelera" data-preserve-scroll="projects-trash-table" class="overflow-x-auto">
       <table class="w-full min-w-[760px] border-collapse text-left">
         <thead class="bg-[var(--table-head)]">
           <tr class="text-[10px] uppercase tracking-wide muted">
@@ -266,9 +268,11 @@ function computeBarGeometry(startIso, endIso, windowStart, totalDays) {
   const winEndMs = winStartMs + totalDays * dayMs;
 
   if (!startIso && !endIso) return null;
-  const sDate = new Date(`${startIso || endIso}T00:00:00`);
-  const eDate = new Date(`${endIso || startIso}T23:59:59`);
-  if (Number.isNaN(sDate.getTime()) || Number.isNaN(eDate.getTime())) return null;
+  const sParsed = parseLocalDate(startIso || endIso);
+  const eParsed = parseLocalDate(endIso || startIso);
+  if (Number.isNaN(sParsed.getTime()) || Number.isNaN(eParsed.getTime())) return null;
+  const sDate = new Date(sParsed.getFullYear(), sParsed.getMonth(), sParsed.getDate(), 0, 0, 0, 0);
+  const eDate = new Date(eParsed.getFullYear(), eParsed.getMonth(), eParsed.getDate(), 23, 59, 59, 999);
 
   const sMs = Math.min(sDate.getTime(), eDate.getTime());
   const eMs = Math.max(sDate.getTime(), eDate.getTime());
@@ -290,13 +294,16 @@ function renderGanttTab({
   ganttDate = new Date(),
   ganttProjectFilter = 'all',
   collapsedStages = new Set(),
+  timezone = DEFAULT_TIMEZONE,
 }) {
+  const collapsedSet = collapsedStages instanceof Set ? collapsedStages : new Set(collapsedStages || []);
+  const activeGanttDate = ganttDate instanceof Date && !Number.isNaN(ganttDate.getTime()) ? ganttDate : new Date();
   const visibleProjects = projects
     .filter((project) => selectedClient === 'all' || projectClientId(project) === selectedClient)
     .filter((project) => ganttProjectFilter === 'all' || project.id === ganttProjectFilter);
 
-  const { start: winStart, totalDays, label: monthLabel } = getMonthRange(ganttDate);
-  const todayIso = localDateKey(new Date());
+  const { start: winStart, totalDays, label: monthLabel } = getMonthRange(activeGanttDate);
+  const todayIso = localDateKey(new Date(), timezone);
   const todayGeom = computeBarGeometry(todayIso, todayIso, winStart, totalDays);
 
   const directSecondsByTask = new Map();
@@ -387,7 +394,7 @@ function renderGanttTab({
 
     const stageRows = parentGroups.map((group) => {
       const children = childrenByParent.get(group.id) ?? [];
-      const isCollapsed = collapsedStages.has(group.id);
+      const isCollapsed = collapsedSet.has(group.id);
       const groupDirect = directSecondsByTask.get(group.id) ?? 0;
       const childrenSecs = children.reduce((sum, c) => sum + getSubtreeSeconds(c.id), 0);
       const groupTotal = groupDirect + childrenSecs;
@@ -461,7 +468,7 @@ function renderGanttTab({
       </div>
     </div>
 
-    <div tabindex="0" role="region" aria-label="Línea de tiempo Gantt" class="gantt-scroll">
+    <div tabindex="0" role="region" aria-label="Línea de tiempo Gantt" data-preserve-scroll="projects-gantt-scroll" class="gantt-scroll">
       <div class="gantt-grid space-y-3">
         <div class="gantt-row px-3 border-b border-[var(--border-default)]">
           <div class="gantt-header-cell text-left border-0 pb-0">Proyecto / Etapa / Tarea</div>
@@ -865,7 +872,7 @@ function renderActiveListSection({ visible = [], clients = [], tasks = [], timeE
         </select>
       </div>
     </div>
-    <div tabindex="0" role="region" aria-label="Tabla de proyectos" class="overflow-x-auto">
+    <div tabindex="0" role="region" aria-label="Tabla de proyectos" data-preserve-scroll="projects-active-table" class="overflow-x-auto">
       <table class="w-full min-w-[1140px] border-collapse text-left">
         <thead class="bg-[var(--table-head)]">
           <tr class="text-[10px] uppercase tracking-wide muted">
@@ -897,8 +904,12 @@ export function renderProyectos({
   selectedClient = 'all',
   templates = [],
   activeTab = 'active',
+  ganttDate = new Date(),
+  ganttProjectFilter = 'all',
+  collapsedStages = new Set(),
   userRole = 'designer',
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
 } = {}) {
   const currentTab = normalizeTab(activeTab);
   const visible = projects.filter(
@@ -922,9 +933,9 @@ export function renderProyectos({
 
   let bodySection = '';
   if (currentTab === 'trash') {
-    bodySection = `<div id="projects-tab-panel">${renderTrashTab(trashedProjects, { clients, selectedClient, userRole })}</div>`;
+    bodySection = `<div id="projects-tab-panel">${renderTrashTab(trashedProjects, { clients, selectedClient, userRole, timezone })}</div>`;
   } else if (currentTab === 'gantt') {
-    bodySection = `<div id="projects-tab-panel">${renderGanttTab({ projects, clients, tasks, timeEntries, selectedClient })}</div>`;
+    bodySection = `<div id="projects-tab-panel">${renderGanttTab({ projects, clients, tasks, timeEntries, selectedClient, ganttDate, ganttProjectFilter, collapsedStages, timezone })}</div>`;
   } else {
     bodySection = `<div id="projects-tab-panel">${renderActiveListSection({ visible, clients, tasks, timeEntries, users, selectedClient })}</div>`;
   }
@@ -968,10 +979,15 @@ export function bindProyectos({
   templates = [],
   selectedClient = 'all',
   activeTab = 'active',
+  ganttDate: initialGanttDate = new Date(),
+  ganttProjectFilter: initialGanttProjectFilter = 'all',
+  collapsedStages: initialCollapsedStages = new Set(),
   userRole = 'designer',
   exchangeRate = null,
+  timezone = DEFAULT_TIMEZONE,
   onTabChange = null,
   onClientChange = () => {},
+  onGanttStateChange = () => {},
   onCreateProject = async () => {},
   onUpdateProject = async () => {},
   onSoftDeleteProject = async () => {},
@@ -985,9 +1001,13 @@ export function bindProyectos({
 } = {}) {
   let localTasks = [...tasks];
   let currentTab = normalizeTab(activeTab);
-  let ganttDate = new Date();
-  let ganttProjectFilter = 'all';
-  const collapsedStages = new Set();
+  let ganttDate = initialGanttDate instanceof Date && !Number.isNaN(initialGanttDate.getTime())
+    ? new Date(initialGanttDate.getTime())
+    : new Date();
+  let ganttProjectFilter = initialGanttProjectFilter || 'all';
+  const collapsedStages = initialCollapsedStages instanceof Set
+    ? new Set(initialCollapsedStages)
+    : new Set(initialCollapsedStages || []);
 
   const dialog = document.querySelector('#project-dialog');
   const detailDialog = document.querySelector('#project-detail-dialog');
@@ -1050,9 +1070,19 @@ export function bindProyectos({
       form.elements.default_billable.checked = project.default_billable !== false;
       projectColorPicker.setValue(project.color_hex ?? '');
     } else {
+      if (form.elements.template_id) form.elements.template_id.value = '';
       form.elements.client_id.value = selectedClient !== 'all' ? selectedClient : '';
+      if (form.elements.owner_id) form.elements.owner_id.value = '';
+      if (form.elements.name) form.elements.name.value = '';
+      form.elements.abbreviation.value = '';
       form.elements.abbreviation.dataset.edited = '';
+      form.querySelectorAll('[name="billing_type"]').forEach((r) => {
+        r.checked = r.value === 'hourly';
+      });
       form.elements.currency.value = 'ARS';
+      if (form.elements.hourly_rate) form.elements.hourly_rate.value = '';
+      if (form.elements.fixed_amount) form.elements.fixed_amount.value = '';
+      if (form.elements.time_limit_hours) form.elements.time_limit_hours.value = '';
       form.elements.usage_factor.value = 1;
       form.elements.usage_factor_label.value = '';
       form.elements.usage_factor_label.dataset.edited = '';
@@ -1063,6 +1093,7 @@ export function bindProyectos({
     }
 
     dialog.showModal();
+    form.elements.name?.focus();
   }
 
   let pendingSoftDeleteProject = null;
@@ -1272,25 +1303,38 @@ export function bindProyectos({
       ganttDate,
       ganttProjectFilter,
       collapsedStages,
+      timezone,
     });
     wireGanttEvents();
+  }
+
+  function notifyGanttStateChange() {
+    onGanttStateChange({
+      ganttDate,
+      ganttProjectFilter,
+      collapsedStages: new Set(collapsedStages),
+    });
   }
 
   function wireGanttEvents() {
     document.querySelector('#gantt-project-filter')?.addEventListener('change', (event) => {
       ganttProjectFilter = event.target.value;
+      notifyGanttStateChange();
       renderAndWireGanttInline();
     });
     document.querySelector('#gantt-prev-month')?.addEventListener('click', () => {
       ganttDate = new Date(ganttDate.getFullYear(), ganttDate.getMonth() - 1, 1);
+      notifyGanttStateChange();
       renderAndWireGanttInline();
     });
     document.querySelector('#gantt-today-month')?.addEventListener('click', () => {
       ganttDate = new Date();
+      notifyGanttStateChange();
       renderAndWireGanttInline();
     });
     document.querySelector('#gantt-next-month')?.addEventListener('click', () => {
       ganttDate = new Date(ganttDate.getFullYear(), ganttDate.getMonth() + 1, 1);
+      notifyGanttStateChange();
       renderAndWireGanttInline();
     });
     document.querySelectorAll('.gantt-stage-toggle').forEach((btn) => {
@@ -1298,6 +1342,7 @@ export function bindProyectos({
         const stageId = btn.dataset.stageId;
         if (collapsedStages.has(stageId)) collapsedStages.delete(stageId);
         else collapsedStages.add(stageId);
+        notifyGanttStateChange();
         renderAndWireGanttInline();
       });
     });
@@ -1380,7 +1425,7 @@ export function bindProyectos({
       } else if (nextTab === 'trash') {
         const host = document.querySelector('#projects-tab-panel');
         if (host) {
-          host.innerHTML = renderTrashTab(trashedProjects, { clients, selectedClient, userRole });
+          host.innerHTML = renderTrashTab(trashedProjects, { clients, selectedClient, userRole, timezone });
           wireTrashEvents();
         }
       } else {

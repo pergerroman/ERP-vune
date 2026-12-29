@@ -1,6 +1,66 @@
 import { normalizeHex } from './colors.js';
 
-const DEFAULT_TIMEZONE = 'America/Argentina/Buenos_Aires';
+export const DEFAULT_TIMEZONE = 'America/Argentina/Buenos_Aires';
+
+const PURE_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_PARTS_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+function buildValidatedLocalNoon(year, month, day) {
+  const parsed = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (
+    parsed.getFullYear() !== year
+    || parsed.getMonth() !== month - 1
+    || parsed.getDate() !== day
+  ) {
+    return new Date(Number.NaN);
+  }
+  return parsed;
+}
+
+export function parseLocalDate(input) {
+  if (input === null || input === undefined || input === '') return new Date(Number.NaN);
+  if (input instanceof Date) {
+    return Number.isNaN(input.getTime()) ? new Date(Number.NaN) : new Date(input.getTime());
+  }
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (!trimmed) return new Date(Number.NaN);
+    const match = PURE_DATE_RE.exec(trimmed);
+    if (match) {
+      return buildValidatedLocalNoon(Number(match[1]), Number(match[2]), Number(match[3]));
+    }
+    return new Date(trimmed);
+  }
+  return new Date(input);
+}
+
+function getZonedDateTimeParts(date, timezone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const hour = Number(byType.hour) === 24 ? 0 : Number(byType.hour);
+  return {
+    year: Number(byType.year),
+    month: Number(byType.month),
+    day: Number(byType.day),
+    hour,
+    minute: Number(byType.minute),
+    second: Number(byType.second),
+  };
+}
+
+function getZonedPartsAsUtcMs(utcMs, timezone) {
+  const p = getZonedDateTimeParts(new Date(utcMs), timezone);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second, 0);
+}
 
 export function formatCuit(raw = '') {
   const digits = String(raw ?? '').replace(/\D/g, '').slice(0, 11);
@@ -90,10 +150,88 @@ export function formatDurationHM(totalSeconds) {
   return `${h}:${m}`;
 }
 
-export function localDateKey(date = new Date()) {
+export function localDateKey(date = new Date(), timezone = null) {
+  if (date === null || date === '') return '';
+  if (typeof date === 'string') {
+    const trimmed = date.trim();
+    if (!trimmed) return '';
+    if (PURE_DATE_RE.test(trimmed)) {
+      const parsed = parseLocalDate(trimmed);
+      return Number.isNaN(parsed.getTime()) ? '' : trimmed;
+    }
+  }
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return '';
+  if (timezone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(d);
+      const year = parts.find((part) => part.type === 'year')?.value;
+      const month = parts.find((part) => part.type === 'month')?.value;
+      const day = parts.find((part) => part.type === 'day')?.value;
+      if (year && month && day) return `${year}-${month}-${day}`;
+    } catch {
+      // Fallback al calendario local si la zona horaria es inválida
+    }
+  }
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function formatTimeInputInTimezone(dateInput, timezone = DEFAULT_TIMEZONE) {
+  if (!dateInput) return '';
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone || DEFAULT_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const rawHour = parts.find((part) => part.type === 'hour')?.value ?? '00';
+    const hour = rawHour === '24' ? '00' : rawHour.padStart(2, '0');
+    const minute = (parts.find((part) => part.type === 'minute')?.value ?? '00').padStart(2, '0');
+    return `${hour}:${minute}`;
+  } catch {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+}
+
+export function parseZonedDateTime(dateStr, timeStr, timezone = DEFAULT_TIMEZONE) {
+  const dateMatch = PURE_DATE_RE.exec(String(dateStr ?? '').trim());
+  const timeMatch = TIME_PARTS_RE.exec(String(timeStr ?? '').trim());
+  if (!dateMatch || !timeMatch) return new Date(Number.NaN);
+
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const hour = Number(timeMatch[1]);
+  const minute = Number(timeMatch[2]);
+  const second = timeMatch[3] ? Number(timeMatch[3]) : 0;
+
+  if (
+    Number.isNaN(buildValidatedLocalNoon(year, month, day).getTime())
+    || hour < 0 || hour > 23
+    || minute < 0 || minute > 59
+    || second < 0 || second > 59
+  ) {
+    return new Date(Number.NaN);
+  }
+
+  const targetTz = timezone || DEFAULT_TIMEZONE;
+  const targetUtcGuess = Date.UTC(year, month - 1, day, hour, minute, second, 0);
+  try {
+    const offset1 = getZonedPartsAsUtcMs(targetUtcGuess, targetTz) - targetUtcGuess;
+    const pass1 = targetUtcGuess - offset1;
+    const offset2 = getZonedPartsAsUtcMs(pass1, targetTz) - pass1;
+    return new Date(targetUtcGuess - offset2);
+  } catch {
+    return new Date(year, month - 1, day, hour, minute, second, 0);
+  }
 }
 
 function relativeLuminance(hex) {

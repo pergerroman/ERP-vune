@@ -14,7 +14,7 @@ export function renderLogin({ error = '', loading = false, recovery = false, dis
         <p id="login-message" class="min-h-5 text-[12px] ${error ? 'status-danger rounded-lg px-3 py-2' : 'muted'}" role="status" aria-live="polite">${error ? escapeHtml(error) : ''}</p>
         <button class="w-full rounded-full bg-[var(--action-primary-bg)] px-5 py-3 text-[13px] font-medium text-[var(--action-primary-fg)] disabled:opacity-60" type="submit" ${loading || disabled ? 'disabled' : ''}>${loading ? 'Ingresando…' : 'Ingresar'}</button>
       </form>
-      <div class="mt-5 flex items-center justify-between gap-3"><button id="forgot-password" class="whitespace-nowrap text-[12px] muted underline underline-offset-4 hover:text-[var(--text-primary)] disabled:opacity-50" type="button" ${disabled ? 'disabled' : ''}>¿Olvidaste tu contraseña?</button><span class="text-[11px] muted">Acceso exclusivo equipo Vuné</span></div>
+      <div class="mt-5 flex items-center justify-between gap-3"><button id="forgot-password" class="inline-flex min-h-[44px] items-center whitespace-nowrap py-2 text-[12px] muted underline underline-offset-4 hover:text-[var(--text-primary)] disabled:opacity-50" type="button" ${disabled ? 'disabled' : ''}>¿Olvidaste tu contraseña?</button><span class="text-[11px] muted">Acceso exclusivo equipo Vuné</span></div>
     </section>
   </main>`;
 }

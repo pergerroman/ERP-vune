@@ -1,6 +1,7 @@
 import { localizeError } from '../utils/errors.js';
-import { formatDateTime } from '../utils/formatters.js';
+import { DEFAULT_TIMEZONE, formatDateTime } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
+import { SUPPORT_MENTION_IDENTITY, hasSupportMention } from '../services/tickets.js';
 
 const CATEGORY_META = {
   bug: { label: 'Error', className: 'ticket-cat-bug status-danger', icon: 'bug_report' },
@@ -138,6 +139,128 @@ function getParticipantIds(ticket) {
   return list;
 }
 
+function getTicketTimezone(currentUser, timezone) {
+  return currentUser?.timezone || timezone || DEFAULT_TIMEZONE;
+}
+
+function getActiveProjectsPool(projects = []) {
+  return (Array.isArray(projects) ? projects : []).filter((p) => p && p.id && !p.deleted_at);
+}
+
+function getSelectableTasksPool(tasks = []) {
+  return (Array.isArray(tasks) ? tasks : []).filter((t) => t && t.id && !t._legacyStage);
+}
+
+function getProjectClientId(project) {
+  return project?.client_id ?? project?.clientId ?? project?.client?.id ?? '';
+}
+
+function getTaskProjectId(task) {
+  return task?.project_id ?? task?.projectId ?? '';
+}
+
+function formatClientOptionLabel(client) {
+  if (!client) return '';
+  const code = String(client.client_code || '').trim();
+  const name = String(client.name || '').trim() || 'Cliente';
+  return code ? `${code} · ${name}` : name;
+}
+
+function formatProjectOptionLabel(project) {
+  if (!project) return '';
+  const code = String(project.project_code || '').trim();
+  const name = String(project.name || project.title || '').trim() || 'Proyecto';
+  return code ? `${code} · ${name}` : name;
+}
+
+function formatTaskOptionLabel(task) {
+  if (!task) return '';
+  const code = String(task.task_code || '').trim();
+  const name = String(task.name || task.title || '').trim() || 'Tarea';
+  return code ? `${code} · ${name}` : name;
+}
+
+function resolveLinkedEntities(ticket, { clients = [], projects = [], tasks = [] } = {}) {
+  const client = ticket?.client
+    || (ticket?.client_id ? (Array.isArray(clients) ? clients : []).find((c) => c?.id === ticket.client_id) : null)
+    || null;
+  const project = ticket?.project
+    || (ticket?.project_id ? (Array.isArray(projects) ? projects : []).find((p) => p?.id === ticket.project_id) : null)
+    || null;
+  const task = ticket?.task
+    || (ticket?.task_id ? (Array.isArray(tasks) ? tasks : []).find((t) => t?.id === ticket.task_id) : null)
+    || null;
+  return { client, project, task };
+}
+
+function renderEntityLinkChips(ticket, { clients = [], projects = [], tasks = [] } = {}) {
+  const { client, project, task } = resolveLinkedEntities(ticket, { clients, projects, tasks });
+  const chips = [];
+  if (client) {
+    chips.push(`<span class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2 py-0.5 text-[11px] font-medium" title="Cliente vinculado"><span aria-hidden="true" class="material-symbols-outlined !text-[13px] muted">business</span><span class="tabular-nums">${safe(formatClientOptionLabel(client))}</span></span>`);
+  }
+  if (project) {
+    chips.push(`<span class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2 py-0.5 text-[11px] font-medium" title="Proyecto vinculado"><span aria-hidden="true" class="material-symbols-outlined !text-[13px] muted">folder</span><span class="tabular-nums">${safe(formatProjectOptionLabel(project))}</span></span>`);
+  }
+  if (task) {
+    chips.push(`<span class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2 py-0.5 text-[11px] font-medium" title="Tarea vinculada"><span aria-hidden="true" class="material-symbols-outlined !text-[13px] muted">task_alt</span><span class="tabular-nums">${safe(formatTaskOptionLabel(task))}</span></span>`);
+  }
+  return chips.join('');
+}
+
+function ticketNeedsSupport(ticket) {
+  if (!ticket) return false;
+  if (ticket.support_requested === true) return true;
+  return Array.isArray(ticket.comments) && ticket.comments.some((comment) => comment?.mentions_support === true);
+}
+
+function renderSupportBadge() {
+  return `<span class="ticket-badge status-info" title="Atención solicitada a @Soporte"><span aria-hidden="true" class="material-symbols-outlined !text-[14px]">support_agent</span><span>@Soporte</span></span>`;
+}
+
+function buildClientOptionsHtml(clients = [], selectedId = '') {
+  const validClients = (Array.isArray(clients) ? clients : []).filter((c) => c && c.id);
+  return [
+    `<option value="" ${!selectedId ? 'selected' : ''}>Sin cliente</option>`,
+    ...validClients.map((c) => `<option value="${safe(c.id)}" ${selectedId === c.id ? 'selected' : ''}>${safe(formatClientOptionLabel(c))}</option>`),
+  ].join('');
+}
+
+function buildProjectOptionsHtml(projects = [], clientId = '', selectedId = '') {
+  const pool = getActiveProjectsPool(projects);
+  const filtered = clientId ? pool.filter((p) => getProjectClientId(p) === clientId) : pool;
+  return [
+    `<option value="" ${!selectedId ? 'selected' : ''}>Sin proyecto</option>`,
+    ...filtered.map((p) => `<option value="${safe(p.id)}" ${selectedId === p.id ? 'selected' : ''}>${safe(formatProjectOptionLabel(p))}</option>`),
+  ].join('');
+}
+
+function buildTaskOptionsHtml(tasks = [], projects = [], clientId = '', projectId = '', selectedId = '') {
+  const pool = getSelectableTasksPool(tasks);
+  let filtered = pool;
+  if (projectId) {
+    filtered = pool.filter((t) => getTaskProjectId(t) === projectId);
+  } else if (clientId) {
+    const allowedProjectIds = new Set(
+      getActiveProjectsPool(projects)
+        .filter((p) => getProjectClientId(p) === clientId)
+        .map((p) => p.id)
+    );
+    filtered = pool.filter((t) => allowedProjectIds.has(getTaskProjectId(t)));
+  }
+  return [
+    `<option value="" ${!selectedId ? 'selected' : ''}>Sin tarea</option>`,
+    ...filtered.map((t) => `<option value="${safe(t.id)}" ${selectedId === t.id ? 'selected' : ''}>${safe(formatTaskOptionLabel(t))}</option>`),
+  ].join('');
+}
+
+function formatQuoteExcerpt(body = '', maxLength = 120) {
+  const compact = String(body ?? '').replace(/\s+/g, ' ').trim();
+  if (!compact) return 'Comentario con adjunto';
+  if (compact.length <= maxLength) return compact;
+  return `${compact.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 function getResolvedAttachmentUrl(attachmentUrls, filePath) {
   if (!filePath || !attachmentUrls) return undefined;
   if (typeof attachmentUrls.get === 'function') return attachmentUrls.get(filePath);
@@ -169,6 +292,9 @@ function highlightMentions(body = '', users = []) {
   );
   return escaped.replace(/(^|[\s(])(@[\p{L}\p{N}_-]+)/gu, (match, prefix, mention) => {
     const token = mention.slice(1).toLowerCase();
+    if (token === 'soporte') {
+      return `${prefix}<mark class="rounded bg-[var(--status-info-bg)] px-1 py-0.5 font-semibold text-[var(--status-info-fg)]">@Soporte</mark>`;
+    }
     if (userTokens.size > 0 && !userTokens.has(token)) return match;
     return `${prefix}<mark class="rounded bg-[rgba(91,51,33,0.09)] px-1 py-0.5 font-semibold text-[var(--vune-brown)]">${mention}</mark>`;
   });
@@ -190,6 +316,7 @@ function filterTickets(tickets = [], filters = {}) {
   const priority = filters?.priority || 'all';
   const sector = filters?.sector || 'all';
   const assignee = filters?.assignee || 'all';
+  const supportOnly = Boolean(filters?.supportOnly);
 
   return tickets.filter((ticket) => {
     if (search) {
@@ -206,6 +333,7 @@ function filterTickets(tickets = [], filters = {}) {
     } else if (assignee !== 'all') {
       if (ticket.assignee_id !== assignee) return false;
     }
+    if (supportOnly && !ticketNeedsSupport(ticket)) return false;
     return true;
   });
 }
@@ -218,10 +346,11 @@ function hasActiveFilters(filters = {}) {
     || (filters?.priority && filters.priority !== 'all')
     || (filters?.sector && filters.sector !== 'all')
     || (filters?.assignee && filters.assignee !== 'all')
+    || Boolean(filters?.supportOnly)
   );
 }
 
-function renderTicketDialog({ users = [] } = {}) {
+function renderTicketDialog({ users = [], clients = [], projects = [], tasks = [] } = {}) {
   const defaultRoute = getDefaultCreateRoute();
   const normalizedUsers = users.map((u) => normalizeUserRecord(u, 'Equipo')).filter((u) => u.id);
 
@@ -277,6 +406,36 @@ function renderTicketDialog({ users = [] } = {}) {
                 `).join('')}</div>`
               : '<p class="pt-1.5 text-[11px] muted">No hay usuarios cargados.</p>'}
           </fieldset>
+        </div>
+
+        <fieldset class="space-y-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--vune-warm-white)] p-3.5">
+          <legend class="px-1 text-[11px] font-semibold uppercase tracking-wide muted">Vinculación con cliente / proyecto / tarea (opcional)</legend>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <label class="block text-[12px] font-medium">Cliente
+              <select id="ticket-client-input" class="form-control mt-1 block w-full bg-white text-[12px]" name="client_id">
+                ${buildClientOptionsHtml(clients, '')}
+              </select>
+            </label>
+            <label class="block text-[12px] font-medium">Proyecto
+              <select id="ticket-project-input" class="form-control mt-1 block w-full bg-white text-[12px]" name="project_id">
+                ${buildProjectOptionsHtml(projects, '', '')}
+              </select>
+            </label>
+            <label class="block text-[12px] font-medium">Tarea
+              <select id="ticket-task-input" class="form-control mt-1 block w-full bg-white text-[12px]" name="task_id">
+                ${buildTaskOptionsHtml(tasks, projects, '', '', '')}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--status-info-fg)]/20 bg-[var(--status-info-bg)]/50 px-3 py-2">
+          <label class="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--status-info-fg)]">
+            <input id="ticket-support-requested-input" type="checkbox" name="support_requested" value="true" class="task-checkbox" />
+            <span aria-hidden="true" class="material-symbols-outlined !text-[16px]">support_agent</span>
+            <span>Solicitar atención de <strong>@Soporte</strong></span>
+          </label>
+          <span class="text-[11px] muted">También podés mencionar @Soporte en el título o descripción.</span>
         </div>
 
         <label class="block text-[12px] font-medium">Descripción / detalle
@@ -361,7 +520,7 @@ function renderResolutionDialog() {
   `;
 }
 
-function renderListCard(ticket, { users, timeFormat }) {
+function renderListCard(ticket, { users, clients = [], projects = [], tasks = [], timeFormat, timezone = DEFAULT_TIMEZONE }) {
   const code = getTicketCode(ticket);
   const category = CATEGORY_META[ticket.category] || CATEGORY_META.bug;
   const status = STATUS_META[ticket.status] || STATUS_META.open;
@@ -369,6 +528,8 @@ function renderListCard(ticket, { users, timeFormat }) {
   const creator = resolveCreator(ticket, users);
   const assignee = resolveAssignee(ticket, users);
   const sectorLabel = formatSectorLabel(ticket.route_context);
+  const entityChips = renderEntityLinkChips(ticket, { clients, projects, tasks });
+  const needsSupport = ticketNeedsSupport(ticket);
   const commentsCount = Array.isArray(ticket.comments) ? ticket.comments.length : 0;
   const attachmentsCount = Array.isArray(ticket.attachments) ? ticket.attachments.length : 0;
   const timestamp = ticket.updated_at || ticket.created_at;
@@ -384,7 +545,9 @@ function renderListCard(ticket, { users, timeFormat }) {
           </span>
           <span class="ticket-badge ${status.className}">${safe(status.label)}</span>
           <span class="ticket-badge ${priority.className}">${safe(priority.label)}</span>
+          ${needsSupport ? renderSupportBadge() : ''}
           ${sectorLabel ? `<span class="rounded-full border border-[var(--border-default)] px-2 py-0.5 text-[11px] muted">${safe(sectorLabel)}</span>` : ''}
+          ${entityChips}
         </div>
 
         <div class="space-y-1">
@@ -415,7 +578,7 @@ function renderListCard(ticket, { users, timeFormat }) {
               <span aria-hidden="true" class="material-symbols-outlined !text-[14px]">attach_file</span>
               <span>${attachmentsCount}</span>
             </span>
-            <time class="tabular-nums">${safe(formatDateTime(timestamp, timeFormat))}</time>
+            <time class="tabular-nums">${safe(formatDateTime(timestamp, timeFormat, timezone))}</time>
           </div>
         </div>
       </a>
@@ -475,7 +638,7 @@ function renderAttachmentCard(att, { currentUser, attachmentUrls }) {
   `;
 }
 
-function formatActivityText(activity, ticket, users = []) {
+function formatActivityText(activity, ticket, users = [], { clients = [], projects = [], tasks = [] } = {}) {
   const type = activity?.activity_type || '';
   const payload = activity?.payload_json || {};
   const statusLabel = (key) => STATUS_META[key]?.label || key || '—';
@@ -503,6 +666,25 @@ function formatActivityText(activity, ticket, users = []) {
     }
     case 'attachment_added':
       return `adjuntó <strong>${safe(payload.file_name || 'un archivo')}</strong>`;
+    case 'context_changed': {
+      const parts = [];
+      if (payload.client_id) {
+        const client = (Array.isArray(clients) ? clients : []).find((c) => c?.id === payload.client_id);
+        parts.push(`Cliente: ${client ? formatClientOptionLabel(client) : 'vinculado'}`);
+      }
+      if (payload.project_id) {
+        const project = (Array.isArray(projects) ? projects : []).find((p) => p?.id === payload.project_id);
+        parts.push(`Proyecto: ${project ? formatProjectOptionLabel(project) : 'vinculado'}`);
+      }
+      if (payload.task_id) {
+        const task = (Array.isArray(tasks) ? tasks : []).find((t) => t?.id === payload.task_id);
+        parts.push(`Tarea: ${task ? formatTaskOptionLabel(task) : 'vinculada'}`);
+      }
+      if (!parts.length) return 'quitó la vinculación con cliente, proyecto y tarea';
+      return `vinculó el ticket con <strong>${safe(parts.join(' · '))}</strong>`;
+    }
+    case 'support_requested':
+      return 'solicitó atención de <strong>@Soporte</strong>';
     case 'resolved':
       return `marcó el ticket como <strong>Resuelto</strong>${payload.summary ? `: “${safe(payload.summary)}”` : ''}`;
     case 'closed': {
@@ -518,10 +700,10 @@ function formatActivityText(activity, ticket, users = []) {
   }
 }
 
-function renderActivityItem(activity, ticket, { users, timeFormat }) {
+function renderActivityItem(activity, ticket, { users, clients = [], projects = [], tasks = [], timeFormat, timezone = DEFAULT_TIMEZONE }) {
   const actor = resolveUser(activity?.actor_id, users, activity?.actor, { fallbackName: 'Equipo' })
     || normalizeUserRecord(null, 'Equipo');
-  const descriptionHtml = formatActivityText(activity, ticket, users);
+  const descriptionHtml = formatActivityText(activity, ticket, users, { clients, projects, tasks });
   const isLegacyNote = activity?.activity_type === 'legacy_review_note';
 
   return `
@@ -529,18 +711,39 @@ function renderActivityItem(activity, ticket, { users, timeFormat }) {
       ${renderAvatarChip(actor, { sizeClass: 'mt-0.5 h-6 w-6 text-[9px]' })}
       <div class="min-w-0 flex-1 leading-relaxed">
         <span><strong>${safe(actor.name)}</strong> ${descriptionHtml}</span>
-        <time class="tabular-nums ml-2 inline-block text-[10px] muted">${safe(formatDateTime(activity?.created_at, timeFormat))}</time>
+        <time class="tabular-nums ml-2 inline-block text-[10px] muted">${safe(formatDateTime(activity?.created_at, timeFormat, timezone))}</time>
       </div>
     </li>
   `;
 }
 
-function renderCommentItem(comment, ticket, { users, currentUser, timeFormat, attachmentUrls }) {
+function renderCommentItem(comment, ticket, { users, currentUser, timeFormat, timezone = DEFAULT_TIMEZONE, attachmentUrls }) {
   const author = resolveUser(comment?.created_by, users, comment?.author, { fallbackName: 'Equipo' })
     || normalizeUserRecord(null, 'Equipo');
   const canDelete = Boolean(currentUser && (comment.created_by === currentUser.id || currentUser.role === 'admin'));
   const linkedAttachments = (Array.isArray(ticket.attachments) ? ticket.attachments : [])
     .filter((att) => att.comment_id && att.comment_id === comment.id);
+  const replyId = comment?.reply_to_comment_id || null;
+  const quotedComment = replyId
+    ? (comment.reply_to_comment
+      || (Array.isArray(ticket?.comments) ? ticket.comments.find((item) => item?.id === replyId) : null)
+      || null)
+    : null;
+  const quotedAuthor = quotedComment
+    ? (resolveUser(quotedComment.created_by, users, quotedComment.author, { fallbackName: 'Equipo' }) || normalizeUserRecord(null, 'Equipo'))
+    : null;
+  const quoteBlockHtml = replyId
+    ? (quotedComment
+      ? `<blockquote class="ticket-comment-quote rounded-r-xl border-l-2 border-[var(--vune-cyan)] bg-[var(--vune-warm-white)] px-3 py-2 text-[12px]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold">${safe(quotedAuthor?.name || 'Equipo')}</span>
+            <button type="button" class="ticket-quote-jump text-[11px] font-medium text-[var(--status-info-fg)] hover:underline" data-target-comment-id="${safe(replyId)}">Ir al comentario citado</button>
+          </div>
+          <p class="mt-0.5 line-clamp-2 text-[12px] muted">${safe(formatQuoteExcerpt(quotedComment.body, 120))}</p>
+        </blockquote>`
+      : '<blockquote class="ticket-comment-quote rounded-r-xl border-l-2 border-[var(--vune-cyan)] bg-[var(--vune-warm-white)] px-3 py-2 text-[12px] italic muted">Comentario original eliminado</blockquote>')
+    : '';
+  const excerptForReply = formatQuoteExcerpt(comment.body, 120);
 
   return `
     <li class="flex items-start gap-3 rounded-2xl border border-[var(--border-default)] bg-white p-3.5" data-comment-id="${safe(comment.id)}">
@@ -549,10 +752,14 @@ function renderCommentItem(comment, ticket, { users, currentUser, timeFormat, at
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <strong class="text-[12px] font-semibold">${safe(author.name)}</strong>
-            <time class="tabular-nums text-[10px] muted">${safe(formatDateTime(comment.created_at, timeFormat))}</time>
+            <time class="tabular-nums text-[10px] muted">${safe(formatDateTime(comment.created_at, timeFormat, timezone))}</time>
           </div>
-          ${canDelete ? `<button type="button" class="ticket-comment-delete text-[11px] text-[var(--status-danger-fg)] hover:underline" data-comment-id="${safe(comment.id)}" data-ticket-id="${safe(comment.ticket_id)}">Eliminar</button>` : ''}
+          <div class="flex items-center gap-3">
+            <button type="button" class="ticket-comment-reply text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline" data-comment-id="${safe(comment.id)}" data-comment-author="${safe(author.name)}" data-comment-excerpt="${safe(excerptForReply)}">Citar / Responder</button>
+            ${canDelete ? `<button type="button" class="ticket-comment-delete text-[11px] text-[var(--status-danger-fg)] hover:underline" data-comment-id="${safe(comment.id)}" data-ticket-id="${safe(comment.ticket_id)}">Eliminar</button>` : ''}
+          </div>
         </div>
+        ${quoteBlockHtml}
         <p class="text-[13px] leading-relaxed whitespace-pre-line break-words">${highlightMentions(comment.body, users)}</p>
         ${linkedAttachments.length ? `
           <ul class="grid gap-2 pt-1 sm:grid-cols-2">
@@ -626,7 +833,7 @@ function renderBugDetailsSection(ticket) {
   `;
 }
 
-function renderResolutionBanner(ticket, timeFormat) {
+function renderResolutionBanner(ticket, timeFormat, timezone = DEFAULT_TIMEZONE) {
   if (ticket.status !== 'resolved' && ticket.status !== 'closed') return '';
   const isClosed = ticket.status === 'closed';
   const reasonLabel = ticket.close_reason ? CLOSE_REASON_META[ticket.close_reason] || ticket.close_reason : '';
@@ -640,14 +847,72 @@ function renderResolutionBanner(ticket, timeFormat) {
           <strong class="text-[13px] font-semibold">${isClosed ? 'Ticket cerrado' : 'Ticket resuelto'}</strong>
           ${isClosed && reasonLabel ? `<span class="rounded-full border border-[var(--border-default)] bg-white px-2.5 py-0.5 text-[11px] font-medium">${safe(reasonLabel)}</span>` : ''}
         </div>
-        ${timestamp ? `<time class="tabular-nums text-[11px] muted">${safe(formatDateTime(timestamp, timeFormat))}</time>` : ''}
+        ${timestamp ? `<time class="tabular-nums text-[11px] muted">${safe(formatDateTime(timestamp, timeFormat, timezone))}</time>` : ''}
       </div>
       ${ticket.resolution_summary ? `<p class="text-[13px] leading-relaxed whitespace-pre-line break-words">${safe(ticket.resolution_summary)}</p>` : ''}
     </section>
   `;
 }
 
-function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser = null, attachmentUrls = {} }) {
+function renderDetailHeaderBadges(ticket, { clients = [], projects = [], tasks = [] } = {}) {
+  const code = getTicketCode(ticket);
+  const category = CATEGORY_META[ticket.category] || CATEGORY_META.bug;
+  const status = STATUS_META[ticket.status] || STATUS_META.open;
+  const priority = PRIORITY_META[ticket.priority] || PRIORITY_META.medium;
+  const needsSupport = ticketNeedsSupport(ticket);
+  const entityChips = renderEntityLinkChips(ticket, { clients, projects, tasks });
+
+  return `
+    <a href="#ticketera" class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-white px-3 py-1 text-[12px] font-medium hover:bg-[var(--surface-hover)]">← Volver al listado</a>
+    <span class="tabular-nums rounded-full border border-[var(--border-default)] bg-white px-3 py-1 text-[12px] font-semibold">${safe(code)}</span>
+    <span class="ticket-badge ${status.className}">${safe(status.label)}</span>
+    <span class="ticket-badge ${category.className}">
+      <span aria-hidden="true" class="material-symbols-outlined !text-[14px]">${category.icon}</span>
+      <span>${safe(category.label)}</span>
+    </span>
+    <span class="ticket-badge ${priority.className}">Prioridad ${safe(priority.label)}</span>
+    ${needsSupport ? renderSupportBadge() : ''}
+    ${entityChips}
+  `;
+}
+
+function renderAttachmentsContent(ticket, { currentUser, attachmentUrls }) {
+  const code = getTicketCode(ticket);
+  const attachments = Array.isArray(ticket.attachments) ? ticket.attachments : [];
+  return `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-[12px] font-semibold uppercase tracking-wide muted">Adjuntos (${attachments.length})</h2>
+        <p class="text-[11px] muted">Podés sumar archivos o pegar una captura con Ctrl/Cmd+V.</p>
+      </div>
+      <label class="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-1.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
+        <span aria-hidden="true" class="material-symbols-outlined !text-[15px]">attach_file</span>
+        <span>Adjuntar archivo</span>
+        <input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" class="ticket-detail-file-input sr-only" data-ticket-id="${safe(ticket.id)}" aria-label="Adjuntar archivo a ${safe(code)}" />
+      </label>
+    </div>
+    ${attachments.length
+      ? `<ul class="grid gap-3 sm:grid-cols-2">${attachments.map((att) => renderAttachmentCard(att, { currentUser, attachmentUrls })).join('')}</ul>`
+      : '<p class="text-[12px] muted">No hay capturas ni archivos adjuntos todavía.</p>'}
+  `;
+}
+
+function renderTimelineSectionContent(ticket, { users = [], clients = [], projects = [], tasks = [], currentUser = null, timeFormat = '24h', timezone = DEFAULT_TIMEZONE, attachmentUrls = {} } = {}) {
+  const comments = Array.isArray(ticket.comments) ? ticket.comments : [];
+  const timeline = buildUnifiedTimeline(ticket);
+  return `
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-[12px] font-semibold uppercase tracking-wide muted">Conversación (${comments.length}) · Actividad (${timeline.length})</h2>
+    </div>
+    ${timeline.length
+      ? `<ul class="space-y-2.5">${timeline.map((item) => (item.kind === 'comment'
+          ? renderCommentItem(item.comment, ticket, { users, currentUser, timeFormat, timezone, attachmentUrls })
+          : renderActivityItem(item.activity, ticket, { users, clients, projects, tasks, timeFormat, timezone }))).join('')}</ul>`
+      : '<p class="text-[12px] muted">Todavía no hay comentarios ni actividad registrada en este ticket.</p>'}
+  `;
+}
+
+function renderDetailView({ ticket, selectedTicketCode, users = [], clients = [], projects = [], tasks = [], currentUser = null, attachmentUrls = {}, timezone = DEFAULT_TIMEZONE }) {
   if (!ticket) {
     return `
       <section class="space-y-5">
@@ -668,19 +933,17 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
   }
 
   const code = getTicketCode(ticket);
-  const category = CATEGORY_META[ticket.category] || CATEGORY_META.bug;
-  const status = STATUS_META[ticket.status] || STATUS_META.open;
-  const priority = PRIORITY_META[ticket.priority] || PRIORITY_META.medium;
   const creator = resolveCreator(ticket, users);
   const timeFormat = currentUser?.time_format === '12h' ? '12h' : '24h';
+  const resolvedTimezone = getTicketTimezone(currentUser, timezone);
   const canDelete = Boolean(currentUser && (ticket.created_by === currentUser.id || currentUser.role === 'admin'));
-  const attachments = Array.isArray(ticket.attachments) ? ticket.attachments : [];
-  const comments = Array.isArray(ticket.comments) ? ticket.comments : [];
-  const timeline = buildUnifiedTimeline(ticket);
   const normalizedUsers = users.map((u) => normalizeUserRecord(u, 'Equipo')).filter((u) => u.id);
   const participantIds = getParticipantIds(ticket);
   const customSector = ticket.route_context && !ERP_SECTORS[ticket.route_context] ? String(ticket.route_context).trim() : '';
   const isResolvedOrClosed = ticket.status === 'resolved' || ticket.status === 'closed';
+  const linkedClientId = ticket.client_id || ticket.client?.id || '';
+  const linkedProjectId = ticket.project_id || ticket.project?.id || '';
+  const linkedTaskId = ticket.task_id || ticket.task?.id || '';
 
   return `
     <section class="ticket-detail-view space-y-5" data-ticket-id="${safe(ticket.id)}" data-ticket-code="${safe(code)}">
@@ -688,20 +951,13 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-1.5">
             <p class="text-[11px] uppercase tracking-[0.12em] muted">Ticketera interna</p>
-            <div class="flex flex-wrap items-center gap-2">
-              <a href="#ticketera" class="inline-flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-white px-3 py-1 text-[12px] font-medium hover:bg-[var(--surface-hover)]">← Volver al listado</a>
-              <span class="tabular-nums rounded-full border border-[var(--border-default)] bg-white px-3 py-1 text-[12px] font-semibold">${safe(code)}</span>
-              <span class="ticket-badge ${status.className}">${safe(status.label)}</span>
-              <span class="ticket-badge ${category.className}">
-                <span aria-hidden="true" class="material-symbols-outlined !text-[14px]">${category.icon}</span>
-                <span>${safe(category.label)}</span>
-              </span>
-              <span class="ticket-badge ${priority.className}">Prioridad ${safe(priority.label)}</span>
+            <div id="ticket-detail-header-badges" class="flex flex-wrap items-center gap-2">
+              ${renderDetailHeaderBadges(ticket, { clients, projects, tasks })}
             </div>
           </div>
           ${canDelete ? `<button type="button" class="ticket-delete-trigger rounded-full border border-[var(--border-default)] bg-white px-3.5 py-2 text-[12px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]" data-ticket-id="${safe(ticket.id)}" aria-label="Eliminar ${safe(code)}">Eliminar ticket</button>` : ''}
         </div>
-        <h1 class="page-title text-[30px] sm:text-[34px] leading-tight break-words">${safe(ticket.title)}</h1>
+        <h1 id="ticket-detail-title" class="page-title text-[30px] sm:text-[34px] leading-tight break-words">${safe(ticket.title)}</h1>
       </header>
 
       ${canDelete ? `
@@ -718,7 +974,9 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
 
       <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div class="min-w-0 space-y-5">
-          ${renderResolutionBanner(ticket, timeFormat)}
+          <div id="ticket-resolution-section">
+            ${renderResolutionBanner(ticket, timeFormat, resolvedTimezone)}
+          </div>
 
           <section class="panel !p-5 space-y-2.5" aria-label="Descripción del ticket">
             <h2 class="text-[12px] font-semibold uppercase tracking-wide muted">Descripción</h2>
@@ -729,49 +987,40 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
 
           ${renderBugDetailsSection(ticket)}
 
-          <section class="panel !p-5 space-y-3" aria-label="Adjuntos de ${safe(code)}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-[12px] font-semibold uppercase tracking-wide muted">Adjuntos (${attachments.length})</h2>
-                <p class="text-[11px] muted">Podés sumar archivos o pegar una captura con Ctrl/Cmd+V.</p>
-              </div>
-              <label class="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-1.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
-                <span aria-hidden="true" class="material-symbols-outlined !text-[15px]">attach_file</span>
-                <span>Adjuntar archivo</span>
-                <input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" class="ticket-detail-file-input sr-only" data-ticket-id="${safe(ticket.id)}" />
-              </label>
-            </div>
-            ${attachments.length
-              ? `<ul class="grid gap-3 sm:grid-cols-2">${attachments.map((att) => renderAttachmentCard(att, { currentUser, attachmentUrls })).join('')}</ul>`
-              : '<p class="text-[12px] muted">No hay capturas ni archivos adjuntos todavía.</p>'}
+          <section id="ticket-attachments-section" class="panel !p-5 space-y-3" aria-label="Adjuntos de ${safe(code)}">
+            ${renderAttachmentsContent(ticket, { currentUser, attachmentUrls })}
           </section>
 
           <section class="panel !p-5 space-y-4" aria-label="Actividad y conversación de ${safe(code)}">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[12px] font-semibold uppercase tracking-wide muted">Conversación (${comments.length}) · Actividad (${timeline.length})</h2>
+            <div id="ticket-timeline-section" class="space-y-4">
+              ${renderTimelineSectionContent(ticket, { users, clients, projects, tasks, currentUser, timeFormat, timezone: resolvedTimezone, attachmentUrls })}
             </div>
-
-            ${timeline.length
-              ? `<ul class="space-y-2.5">${timeline.map((item) => (item.kind === 'comment'
-                  ? renderCommentItem(item.comment, ticket, { users, currentUser, timeFormat, attachmentUrls })
-                  : renderActivityItem(item.activity, ticket, { users, timeFormat }))).join('')}</ul>`
-              : '<p class="text-[12px] muted">Todavía no hay comentarios ni actividad registrada en este ticket.</p>'}
 
             <form class="ticket-comment-form space-y-2.5 border-t border-[var(--border-default)] pt-4" data-ticket-id="${safe(ticket.id)}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="text-[12px] font-medium" for="ticket-comment-input-${safe(ticket.id)}">Agregar comentario</label>
-                ${normalizedUsers.length ? `
-                  <div class="flex flex-wrap items-center gap-1.5" aria-label="Mencionar integrante">
-                    <span class="text-[11px] muted">Mencionar:</span>
-                    ${normalizedUsers.map((u) => `
-                      <button type="button" class="ticket-mention-chip rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2.5 py-0.5 text-[11px] font-medium hover:bg-[var(--surface-hover)]" data-mention-token="${safe(u.firstWord)}">@${safe(u.firstWord)}</button>
-                    `).join('')}
-                  </div>
-                ` : ''}
+                <div class="flex flex-wrap items-center gap-1.5" aria-label="Mencionar integrante">
+                  <span class="text-[11px] muted">Mencionar:</span>
+                  <button type="button" class="ticket-mention-chip inline-flex items-center gap-1 rounded-full border border-[var(--status-info-fg)]/30 bg-[var(--status-info-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)] hover:opacity-90" data-mention-token="${safe(SUPPORT_MENTION_IDENTITY.token)}" title="${safe(SUPPORT_MENTION_IDENTITY.name)}">
+                    <span aria-hidden="true" class="material-symbols-outlined !text-[13px]">support_agent</span>
+                    <span>@${safe(SUPPORT_MENTION_IDENTITY.token)}</span>
+                  </button>
+                  ${normalizedUsers.map((u) => `
+                    <button type="button" class="ticket-mention-chip rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-2.5 py-0.5 text-[11px] font-medium hover:bg-[var(--surface-hover)]" data-mention-token="${safe(u.firstWord)}">@${safe(u.firstWord)}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div id="ticket-reply-preview" class="hidden flex items-start justify-between gap-3 rounded-xl border border-[var(--border-default)] border-l-2 border-l-[var(--vune-cyan)] bg-[var(--vune-warm-white)] px-3 py-2 text-[12px]" aria-live="polite">
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <p class="text-[11px] font-semibold">Respondiendo a <span id="ticket-reply-author"></span></p>
+                  <p id="ticket-reply-excerpt" class="truncate text-[11px] muted"></p>
+                </div>
+                <button id="ticket-reply-cancel" type="button" class="shrink-0 rounded-full border border-[var(--border-default)] bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--surface-hover)]">Cancelar cita</button>
               </div>
 
               <div class="relative">
-                <textarea id="ticket-comment-input-${safe(ticket.id)}" name="body" rows="3" maxlength="2000" class="ticket-comment-textarea form-control block w-full bg-white text-[13px]" placeholder="Escribí un comentario, mencioná con @Nombre o pegá una captura con Ctrl/Cmd+V…"></textarea>
+                <textarea id="ticket-comment-input-${safe(ticket.id)}" name="body" rows="3" maxlength="2000" class="ticket-comment-textarea form-control block w-full bg-white text-[13px]" placeholder="Escribí un comentario, mencioná con @Soporte o @Nombre, o pegá una captura con Ctrl/Cmd+V…"></textarea>
                 <div class="ticket-mention-autocomplete hidden absolute left-0 right-0 z-20 mt-1 max-h-40 overflow-y-auto rounded-xl border border-[var(--border-default)] bg-white p-1 shadow-md" role="listbox" aria-label="Sugerencias de mención"></div>
               </div>
 
@@ -801,6 +1050,12 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
             </label>
             ${isResolvedOrClosed ? `
               <button type="button" class="ticket-reopen-btn w-full rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]" data-ticket-id="${safe(ticket.id)}">Reabrir ticket</button>
+            ` : ''}
+            ${ticket.support_requested ? `
+              <button type="button" class="ticket-support-clear-btn inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--status-info-fg)]/30 bg-[var(--status-info-bg)] px-3.5 py-2 text-[12px] font-medium text-[var(--status-info-fg)] hover:opacity-90" data-ticket-id="${safe(ticket.id)}">
+                <span aria-hidden="true" class="material-symbols-outlined !text-[15px]">support_agent</span>
+                <span>Marcar @Soporte atendido</span>
+              </button>
             ` : ''}
           </div>
 
@@ -833,6 +1088,25 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
             </label>
           </div>
 
+          <fieldset class="space-y-2.5 border-t border-[var(--border-default)] pt-4">
+            <legend class="text-[11px] font-semibold uppercase tracking-wide muted">Vinculación con cliente / proyecto / tarea (opcional)</legend>
+            <label class="block text-[11px] font-medium muted">Cliente
+              <select class="ticket-detail-client-select form-control mt-1 block w-full text-[12px]" data-ticket-id="${safe(ticket.id)}">
+                ${buildClientOptionsHtml(clients, linkedClientId)}
+              </select>
+            </label>
+            <label class="block text-[11px] font-medium muted">Proyecto
+              <select class="ticket-detail-project-select form-control mt-1 block w-full text-[12px]" data-ticket-id="${safe(ticket.id)}">
+                ${buildProjectOptionsHtml(projects, linkedClientId, linkedProjectId)}
+              </select>
+            </label>
+            <label class="block text-[11px] font-medium muted">Tarea
+              <select class="ticket-detail-task-select form-control mt-1 block w-full text-[12px]" data-ticket-id="${safe(ticket.id)}">
+                ${buildTaskOptionsHtml(tasks, projects, linkedClientId, linkedProjectId, linkedTaskId)}
+              </select>
+            </label>
+          </fieldset>
+
           <fieldset class="space-y-2 border-t border-[var(--border-default)] pt-4">
             <legend class="text-[11px] font-semibold uppercase tracking-wide muted">Participantes</legend>
             ${normalizedUsers.length
@@ -846,7 +1120,7 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
               : '<p class="text-[12px] muted">No hay usuarios cargados.</p>'}
           </fieldset>
 
-          <dl class="space-y-2 border-t border-[var(--border-default)] pt-4 text-[12px]">
+          <dl id="ticket-aside-meta" class="space-y-2 border-t border-[var(--border-default)] pt-4 text-[12px]">
             <div class="flex items-center justify-between gap-2">
               <dt class="muted">Creador</dt>
               <dd class="flex items-center gap-1.5 font-medium">
@@ -856,22 +1130,22 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
             </div>
             <div class="flex items-center justify-between gap-2">
               <dt class="muted">Creado</dt>
-              <dd class="tabular-nums">${safe(formatDateTime(ticket.created_at, timeFormat))}</dd>
+              <dd class="tabular-nums">${safe(formatDateTime(ticket.created_at, timeFormat, resolvedTimezone))}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
               <dt class="muted">Actualizado</dt>
-              <dd class="tabular-nums">${safe(formatDateTime(ticket.updated_at || ticket.created_at, timeFormat))}</dd>
+              <dd id="ticket-aside-updated-at" class="tabular-nums">${safe(formatDateTime(ticket.updated_at || ticket.created_at, timeFormat, resolvedTimezone))}</dd>
             </div>
             ${ticket.resolved_at ? `
               <div class="flex items-center justify-between gap-2">
                 <dt class="muted">Resuelto</dt>
-                <dd class="tabular-nums">${safe(formatDateTime(ticket.resolved_at, timeFormat))}</dd>
+                <dd class="tabular-nums">${safe(formatDateTime(ticket.resolved_at, timeFormat, resolvedTimezone))}</dd>
               </div>
             ` : ''}
             ${ticket.closed_at ? `
               <div class="flex items-center justify-between gap-2">
                 <dt class="muted">Cerrado</dt>
-                <dd class="tabular-nums">${safe(formatDateTime(ticket.closed_at, timeFormat))}</dd>
+                <dd class="tabular-nums">${safe(formatDateTime(ticket.closed_at, timeFormat, resolvedTimezone))}</dd>
               </div>
             ` : ''}
           </dl>
@@ -887,11 +1161,16 @@ function renderDetailView({ ticket, selectedTicketCode, users = [], currentUser 
 export function renderTiquetera({
   tickets = [],
   users = [],
+  clients = [],
+  projects = [],
+  tasks = [],
   currentUser = null,
   filters = {},
   selectedTicketCode = null,
   attachmentUrls = {},
+  timezone = DEFAULT_TIMEZONE,
 } = {}) {
+  const resolvedTimezone = getTicketTimezone(currentUser, timezone);
   if (selectedTicketCode) {
     const normalizedCode = String(selectedTicketCode).trim().toUpperCase();
     const matched = tickets.find((item) => getTicketCode(item).toUpperCase() === normalizedCode) || null;
@@ -899,8 +1178,12 @@ export function renderTiquetera({
       ticket: matched,
       selectedTicketCode: normalizedCode,
       users,
+      clients,
+      projects,
+      tasks,
       currentUser,
       attachmentUrls,
+      timezone: resolvedTimezone,
     });
   }
 
@@ -911,6 +1194,7 @@ export function renderTiquetera({
     priority: filters?.priority || 'all',
     sector: filters?.sector || 'all',
     assignee: filters?.assignee || 'all',
+    supportOnly: Boolean(filters?.supportOnly),
   };
   const filteredTickets = filterTickets(tickets, activeFilters);
   const activeCount = tickets.filter((ticket) => OPEN_STATUSES.includes(ticket.status)).length;
@@ -956,7 +1240,14 @@ export function renderTiquetera({
             <label class="sr-only" for="ticket-search-input">Buscar por código o título</label>
             <input id="ticket-search-input" type="search" class="form-control w-full text-[13px]" value="${safe(activeFilters.search)}" placeholder="Buscar por código (TIQ-...) o título…" />
           </div>
-          ${filtersActive ? `<button id="ticket-filters-reset" type="button" class="shrink-0 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Limpiar filtros</button>` : ''}
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
+              <input id="ticket-filter-support" type="checkbox" class="task-checkbox" ${activeFilters.supportOnly ? 'checked' : ''} />
+              <span aria-hidden="true" class="material-symbols-outlined !text-[15px] text-[var(--status-info-fg)]">support_agent</span>
+              <span>Solo @Soporte</span>
+            </label>
+            ${filtersActive ? `<button id="ticket-filters-reset" type="button" class="shrink-0 rounded-full border border-[var(--border-default)] bg-[var(--vune-warm-white)] px-3.5 py-2 text-[12px] font-medium hover:bg-[var(--surface-hover)]">Limpiar filtros</button>` : ''}
+          </div>
         </div>
         <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <label class="block text-[11px] font-medium muted">Categoría
@@ -997,14 +1288,14 @@ export function renderTiquetera({
 
       <section aria-label="Listado de tickets">
         ${filteredTickets.length
-          ? `<div class="grid gap-4 md:grid-cols-2">${filteredTickets.map((ticket) => renderListCard(ticket, { users, timeFormat })).join('')}</div>`
+          ? `<div class="grid gap-4 md:grid-cols-2">${filteredTickets.map((ticket) => renderListCard(ticket, { users, clients, projects, tasks, timeFormat, timezone: resolvedTimezone })).join('')}</div>`
           : `<div class="panel py-12 text-center space-y-3">
               <span aria-hidden="true" class="material-symbols-outlined text-[32px] muted">confirmation_number</span>
               <p class="text-[13px] muted">${safe(emptyMessage)}</p>
               ${!tickets.length ? '<button type="button" id="empty-new-ticket-btn" class="rounded-full bg-[var(--action-primary-bg)] px-4 py-2 text-[12px] font-medium text-[var(--action-primary-fg)]">+ Crear primer ticket</button>' : ''}
             </div>`}
       </section>
-      ${renderTicketDialog({ users })}
+      ${renderTicketDialog({ users, clients, projects, tasks })}
     </section>
   `;
 }
@@ -1021,11 +1312,270 @@ function closeNativeDialog(dialog) {
   else dialog.removeAttribute('open');
 }
 
+let activeDetailBindings = null;
+
+function bindAttachmentInteractions(scope, getState) {
+  if (!scope) return;
+  scope.querySelectorAll('.ticket-attachment-open').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const filePath = btn.dataset.filePath;
+      if (!filePath) return;
+      const state = getState();
+      state.showError('');
+      try {
+        await state.onOpenAttachment(filePath);
+      } catch (error) {
+        state.showError(localizeError(error, 'No se pudo abrir el archivo adjunto.'));
+      }
+    });
+  });
+
+  scope.querySelectorAll('.ticket-attachment-download').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const filePath = btn.dataset.filePath;
+      const fileName = btn.dataset.fileName || 'archivo';
+      if (!filePath) return;
+      const state = getState();
+      state.showError('');
+      try {
+        await state.onDownloadAttachment(filePath, fileName);
+      } catch (error) {
+        state.showError(localizeError(error, 'No se pudo descargar el archivo adjunto.'));
+      }
+    });
+  });
+
+  scope.querySelectorAll('.ticket-attachment-delete').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const attachmentId = btn.dataset.attachmentId;
+      const ticketId = btn.dataset.ticketId;
+      const state = getState();
+      const ticket = state.getTickets().find((item) => item.id === ticketId);
+      const attachment = ticket?.attachments?.find((att) => att.id === attachmentId);
+      if (!attachment) return;
+      btn.disabled = true;
+      state.showError('');
+      try {
+        await state.onDeleteAttachment(attachment);
+      } catch (error) {
+        state.showError(localizeError(error, 'No se pudo quitar el adjunto.'));
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+function bindTimelineInteractions(scope, getState) {
+  if (!scope) return;
+  scope.querySelectorAll('.ticket-comment-reply').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const state = getState();
+      state.setReplyQuote({
+        commentId: btn.dataset.commentId || null,
+        author: btn.dataset.commentAuthor || 'Equipo',
+        excerpt: btn.dataset.commentExcerpt || '',
+      });
+    });
+  });
+
+  scope.querySelectorAll('.ticket-quote-jump').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.targetCommentId;
+      if (!targetId) return;
+      const targetEl = document.querySelector(`[data-comment-id="${targetId}"]`);
+      targetEl?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      targetEl?.focus?.();
+    });
+  });
+
+  scope.querySelectorAll('.ticket-comment-delete').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const commentId = btn.dataset.commentId;
+      const ticketId = btn.dataset.ticketId;
+      const state = getState();
+      btn.disabled = true;
+      state.showError('');
+      try {
+        await state.onDeleteComment(commentId, ticketId);
+      } catch (error) {
+        state.showError(localizeError(error, 'No se pudo eliminar el comentario.'));
+        btn.disabled = false;
+      }
+    });
+  });
+
+  bindAttachmentInteractions(scope, getState);
+}
+
+function bindDetailFileInputs(scope, getState) {
+  if (!scope) return;
+  scope.querySelectorAll('.ticket-detail-file-input').forEach((input) => {
+    input.addEventListener('change', async () => {
+      const files = Array.from(input.files || []);
+      const ticketId = input.dataset.ticketId;
+      input.value = '';
+      if (!files.length || !ticketId) return;
+      const state = getState();
+      state.showError('');
+      try {
+        await state.onUploadAttachments(ticketId, files);
+      } catch (error) {
+        state.showError(localizeError(error, 'No se pudieron subir los adjuntos.'));
+      }
+    });
+  });
+}
+
+function bindCascadeSelectors({
+  clientSelect,
+  projectSelect,
+  taskSelect,
+  clients = [],
+  projects = [],
+  tasks = [],
+  onChangeCommit = null,
+}) {
+  if (!clientSelect && !projectSelect && !taskSelect) {
+    return { reset: () => {} };
+  }
+  const activeProjects = getActiveProjectsPool(projects);
+  const selectableTasks = getSelectableTasksPool(tasks);
+
+  const syncOptions = (clientId, projectId, taskId) => {
+    if (clientSelect) {
+      clientSelect.innerHTML = buildClientOptionsHtml(clients, clientId);
+      clientSelect.value = clientId;
+    }
+    if (projectSelect) {
+      projectSelect.innerHTML = buildProjectOptionsHtml(activeProjects, clientId, projectId);
+      const hasProj = activeProjects.some((p) => p.id === projectId && (!clientId || getProjectClientId(p) === clientId));
+      projectSelect.value = hasProj ? projectId : '';
+    }
+    const effectiveProjectId = projectSelect ? projectSelect.value : projectId;
+    if (taskSelect) {
+      taskSelect.innerHTML = buildTaskOptionsHtml(selectableTasks, activeProjects, clientId, effectiveProjectId, taskId);
+      const hasTask = selectableTasks.some((t) => {
+        if (t.id !== taskId) return false;
+        const tProj = getTaskProjectId(t);
+        if (effectiveProjectId) return tProj === effectiveProjectId;
+        if (clientId) {
+          const proj = activeProjects.find((p) => p.id === tProj);
+          return proj && getProjectClientId(proj) === clientId;
+        }
+        return true;
+      });
+      taskSelect.value = hasTask ? taskId : '';
+    }
+  };
+
+  let committed = {
+    client_id: clientSelect?.value || '',
+    project_id: projectSelect?.value || '',
+    task_id: taskSelect?.value || '',
+  };
+
+  const setDisabled = (disabled) => {
+    if (clientSelect) clientSelect.disabled = disabled;
+    if (projectSelect) projectSelect.disabled = disabled;
+    if (taskSelect) taskSelect.disabled = disabled;
+  };
+
+  const handleChange = async (source) => {
+    let nextClientId = clientSelect?.value || '';
+    let nextProjectId = projectSelect?.value || '';
+    let nextTaskId = taskSelect?.value || '';
+
+    if (source === 'client') {
+      const proj = activeProjects.find((p) => p.id === nextProjectId);
+      if (nextClientId && (!proj || getProjectClientId(proj) !== nextClientId)) {
+        nextProjectId = '';
+      }
+      const task = selectableTasks.find((t) => t.id === nextTaskId);
+      if (task) {
+        const taskProjId = getTaskProjectId(task);
+        const taskProj = activeProjects.find((p) => p.id === taskProjId);
+        if (nextProjectId && taskProjId !== nextProjectId) {
+          nextTaskId = '';
+        } else if (nextClientId && (!taskProj || getProjectClientId(taskProj) !== nextClientId)) {
+          nextTaskId = '';
+        }
+      }
+      syncOptions(nextClientId, nextProjectId, nextTaskId);
+    } else if (source === 'project') {
+      const proj = activeProjects.find((p) => p.id === nextProjectId);
+      if (proj) {
+        const projClientId = getProjectClientId(proj);
+        if (projClientId) nextClientId = projClientId;
+      }
+      const task = selectableTasks.find((t) => t.id === nextTaskId);
+      if (task) {
+        const taskProjId = getTaskProjectId(task);
+        if (nextProjectId && taskProjId !== nextProjectId) {
+          nextTaskId = '';
+        } else if (!nextProjectId && nextClientId) {
+          const taskProj = activeProjects.find((p) => p.id === taskProjId);
+          if (!taskProj || getProjectClientId(taskProj) !== nextClientId) nextTaskId = '';
+        }
+      }
+      syncOptions(nextClientId, nextProjectId, nextTaskId);
+    } else if (source === 'task') {
+      const task = selectableTasks.find((t) => t.id === nextTaskId);
+      if (task) {
+        const taskProjId = getTaskProjectId(task);
+        if (taskProjId) nextProjectId = taskProjId;
+        const taskProj = activeProjects.find((p) => p.id === nextProjectId);
+        const taskClientId = (taskProj ? getProjectClientId(taskProj) : '') || task.clientId || '';
+        if (taskClientId) nextClientId = taskClientId;
+      }
+      syncOptions(nextClientId, nextProjectId, nextTaskId);
+    }
+
+    const nextValues = {
+      client_id: clientSelect?.value || '',
+      project_id: projectSelect?.value || '',
+      task_id: taskSelect?.value || '',
+    };
+
+    if (typeof onChangeCommit === 'function') {
+      setDisabled(true);
+      try {
+        await onChangeCommit({
+          client_id: nextValues.client_id || null,
+          project_id: nextValues.project_id || null,
+          task_id: nextValues.task_id || null,
+        });
+        committed = nextValues;
+      } catch {
+        syncOptions(committed.client_id, committed.project_id, committed.task_id);
+      } finally {
+        setDisabled(false);
+      }
+    } else {
+      committed = nextValues;
+    }
+  };
+
+  clientSelect?.addEventListener('change', () => handleChange('client'));
+  projectSelect?.addEventListener('change', () => handleChange('project'));
+  taskSelect?.addEventListener('change', () => handleChange('task'));
+
+  return {
+    reset: () => {
+      syncOptions('', '', '');
+      committed = { client_id: '', project_id: '', task_id: '' };
+    },
+  };
+}
+
 export function bindTiquetera({
   tickets = [],
   users = [],
+  clients = [],
+  projects = [],
+  tasks = [],
   currentUser = null,
   selectedTicketCode = null,
+  timezone = DEFAULT_TIMEZONE,
   onCreate = async () => {},
   onUpdate = async () => {},
   onDelete = async () => {},
@@ -1052,6 +1602,7 @@ export function bindTiquetera({
   const priorityFilter = document.querySelector('#ticket-filter-priority');
   const sectorFilter = document.querySelector('#ticket-filter-sector');
   const assigneeFilter = document.querySelector('#ticket-filter-assignee');
+  const supportFilter = document.querySelector('#ticket-filter-support');
   const resetFiltersBtn = document.querySelector('#ticket-filters-reset');
 
   const getCurrentFilters = () => ({
@@ -1061,10 +1612,11 @@ export function bindTiquetera({
     priority: priorityFilter?.value || 'all',
     sector: sectorFilter?.value || 'all',
     assignee: assigneeFilter?.value || 'all',
+    supportOnly: Boolean(supportFilter?.checked),
   });
 
   searchInput?.addEventListener('input', () => onFilterChange(getCurrentFilters()));
-  [categoryFilter, statusFilter, priorityFilter, sectorFilter, assigneeFilter].forEach((sel) => {
+  [categoryFilter, statusFilter, priorityFilter, sectorFilter, assigneeFilter, supportFilter].forEach((sel) => {
     sel?.addEventListener('change', () => onFilterChange(getCurrentFilters()));
   });
   resetFiltersBtn?.addEventListener('click', () => {
@@ -1075,6 +1627,7 @@ export function bindTiquetera({
       priority: 'all',
       sector: 'all',
       assignee: 'all',
+      supportOnly: false,
     });
   });
 
@@ -1082,10 +1635,25 @@ export function bindTiquetera({
   const form = document.querySelector('#new-ticket-form');
   const formError = document.querySelector('#ticket-form-error');
   const createCategorySelect = document.querySelector('#ticket-category-input');
+  const createPrioritySelect = document.querySelector('#ticket-priority-input');
+  const createRouteSelect = document.querySelector('#ticket-route-input');
+  const createClientSelect = document.querySelector('#ticket-client-input');
+  const createProjectSelect = document.querySelector('#ticket-project-input');
+  const createTaskSelect = document.querySelector('#ticket-task-input');
+  const createSupportCheckbox = document.querySelector('#ticket-support-requested-input');
   const bugFieldsGroup = document.querySelector('#ticket-bug-fields');
   const pendingFilesInput = document.querySelector('#ticket-attachments-input');
   const pendingFilesList = document.querySelector('#ticket-pending-files');
   let pendingFiles = [];
+
+  const createCascade = bindCascadeSelectors({
+    clientSelect: createClientSelect,
+    projectSelect: createProjectSelect,
+    taskSelect: createTaskSelect,
+    clients,
+    projects,
+    tasks,
+  });
 
   const syncBugFieldsVisibility = () => {
     if (!bugFieldsGroup || !createCategorySelect) return;
@@ -1135,12 +1703,22 @@ export function bindTiquetera({
     renderPendingFilesList(pendingFilesList, pendingFiles);
   });
 
-  const openCreateModal = () => {
-    if (!dialog) return;
-    if (formError) formError.textContent = '';
+  const resetCreateFormDraft = () => {
+    form?.reset();
+    if (createCategorySelect) createCategorySelect.value = 'bug';
+    if (createPrioritySelect) createPrioritySelect.value = 'medium';
+    if (createRouteSelect) createRouteSelect.value = getDefaultCreateRoute();
+    if (createSupportCheckbox) createSupportCheckbox.checked = false;
+    createCascade.reset();
     pendingFiles = [];
     renderPendingFilesList(pendingFilesList, pendingFiles);
+    if (formError) formError.textContent = '';
     syncBugFieldsVisibility();
+  };
+
+  const openCreateModal = () => {
+    if (!dialog) return;
+    resetCreateFormDraft();
     openNativeDialog(dialog);
   };
 
@@ -1158,27 +1736,35 @@ export function bindTiquetera({
 
     try {
       const data = new FormData(form);
+      const title = String(data.get('title') || '').trim();
+      const description = String(data.get('description') || '').trim();
       const category = String(data.get('category') || 'bug');
       const isBug = category === 'bug';
       const participantIds = data.getAll('participant_ids').map((id) => String(id).trim()).filter(Boolean);
+      const clientId = String(data.get('client_id') || '').trim() || null;
+      const projectId = String(data.get('project_id') || '').trim() || null;
+      const taskId = String(data.get('task_id') || '').trim() || null;
+      const supportChecked = Boolean(createSupportCheckbox?.checked || data.get('support_requested'));
+      const supportRequested = supportChecked || hasSupportMention(title) || hasSupportMention(description);
       await onCreate({
-        title: String(data.get('title') || '').trim(),
+        title,
         category,
         priority: String(data.get('priority') || 'medium'),
         route_context: String(data.get('route_context') || '').trim() || null,
         assignee_id: String(data.get('assignee_id') || '').trim() || null,
         participant_ids: [...new Set(participantIds)],
-        description: String(data.get('description') || '').trim(),
+        client_id: clientId,
+        project_id: projectId,
+        task_id: taskId,
+        support_requested: supportRequested,
+        description,
         bug_steps: isBug ? (String(data.get('bug_steps') || '').trim() || null) : null,
         bug_expected: isBug ? (String(data.get('bug_expected') || '').trim() || null) : null,
         bug_actual: isBug ? (String(data.get('bug_actual') || '').trim() || null) : null,
         bug_environment: isBug ? (String(data.get('bug_environment') || '').trim() || null) : null,
         files: [...pendingFiles],
       });
-      pendingFiles = [];
-      renderPendingFilesList(pendingFilesList, pendingFiles);
-      form.reset();
-      syncBugFieldsVisibility();
+      resetCreateFormDraft();
       closeNativeDialog(dialog);
     } catch (error) {
       if (formError) formError.textContent = localizeError(error, 'No se pudo crear el ticket.');
@@ -1401,6 +1987,41 @@ export function bindTiquetera({
   bindImmediateSelect('.ticket-detail-sector-select', (route) => ({ route_context: route || null }));
   bindImmediateSelect('.ticket-detail-assignee-select', (assigneeId) => ({ assignee_id: assigneeId || null }));
 
+  document.querySelector('.ticket-support-clear-btn')?.addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    const ticketId = btn.dataset.ticketId;
+    if (!ticketId) return;
+    showError('');
+    btn.disabled = true;
+    try {
+      await onUpdate(ticketId, { support_requested: false });
+      showAsideFeedback('Atención de @Soporte marcada como resuelta.');
+    } catch (error) {
+      showError(localizeError(error, 'No se pudo actualizar la atención de @Soporte.'));
+      btn.disabled = false;
+    }
+  });
+
+  bindCascadeSelectors({
+    clientSelect: document.querySelector('.ticket-detail-client-select'),
+    projectSelect: document.querySelector('.ticket-detail-project-select'),
+    taskSelect: document.querySelector('.ticket-detail-task-select'),
+    clients,
+    projects,
+    tasks,
+    onChangeCommit: async (linkChanges) => {
+      if (!detailTicket?.id) return;
+      showError('');
+      try {
+        await onUpdate(detailTicket.id, linkChanges);
+        showAsideFeedback('Vinculación actualizada.');
+      } catch (error) {
+        showError(localizeError(error, 'No se pudo actualizar la vinculación.'));
+        throw error;
+      }
+    },
+  });
+
   // Participant checkboxes (serialized while in-flight)
   const participantCheckboxes = Array.from(document.querySelectorAll('.ticket-detail-participant-checkbox'));
   participantCheckboxes.forEach((checkbox) => {
@@ -1443,15 +2064,43 @@ export function bindTiquetera({
     });
   });
 
-  // Comment form: mentions, autocomplete, attachments & submit (no HTML5 required)
+  // Comment form: mentions, autocomplete, reply-quote, attachments & submit (no HTML5 required)
   const commentForm = document.querySelector('.ticket-comment-form');
   const commentTextarea = commentForm?.querySelector('textarea[name="body"]');
   const commentError = commentForm?.querySelector('.ticket-comment-error');
   const commentFileInput = commentForm?.querySelector('.ticket-comment-file-input');
   const commentPendingList = commentForm?.querySelector('.ticket-comment-pending-files');
   const mentionBox = commentForm?.querySelector('.ticket-mention-autocomplete');
+  const replyPreview = commentForm?.querySelector('#ticket-reply-preview');
+  const replyAuthorEl = commentForm?.querySelector('#ticket-reply-author');
+  const replyExcerptEl = commentForm?.querySelector('#ticket-reply-excerpt');
+  const replyCancelBtn = commentForm?.querySelector('#ticket-reply-cancel');
   const normalizedUsers = users.map((u) => normalizeUserRecord(u, 'Equipo')).filter((u) => u.id);
+  const supportCandidate = {
+    id: SUPPORT_MENTION_IDENTITY.id,
+    name: SUPPORT_MENTION_IDENTITY.name,
+    initials: 'SP',
+    firstWord: SUPPORT_MENTION_IDENTITY.token,
+    isSupportBot: true,
+    roleLabel: SUPPORT_MENTION_IDENTITY.roleLabel,
+  };
+  const mentionCandidates = [supportCandidate, ...normalizedUsers];
   let pendingCommentFiles = [];
+  let replyToCommentId = null;
+
+  const setReplyQuote = ({ commentId = null, author = '', excerpt = '' } = {}) => {
+    replyToCommentId = commentId || null;
+    if (commentForm) {
+      if (replyToCommentId) commentForm.dataset.replyToCommentId = replyToCommentId;
+      else delete commentForm.dataset.replyToCommentId;
+    }
+    if (replyAuthorEl) replyAuthorEl.textContent = author || 'Equipo';
+    if (replyExcerptEl) replyExcerptEl.textContent = excerpt || '';
+    if (replyPreview) replyPreview.classList.toggle('hidden', !replyToCommentId);
+    if (replyToCommentId) commentTextarea?.focus();
+  };
+
+  replyCancelBtn?.addEventListener('click', () => setReplyQuote({ commentId: null }));
 
   const insertMentionToken = (firstWord, replaceQuery = false) => {
     if (!commentTextarea || !firstWord) return;
@@ -1491,7 +2140,7 @@ export function bindTiquetera({
   });
 
   commentTextarea?.addEventListener('input', () => {
-    if (!mentionBox || !normalizedUsers.length) return;
+    if (!mentionBox) return;
     const val = commentTextarea.value || '';
     const pos = commentTextarea.selectionStart ?? val.length;
     const before = val.slice(0, pos);
@@ -1501,14 +2150,16 @@ export function bindTiquetera({
       return;
     }
     const q = match[2].toLowerCase();
-    const matches = normalizedUsers.filter((u) => u.name.toLowerCase().includes(q) || u.firstWord.toLowerCase().startsWith(q));
+    const matches = mentionCandidates.filter((u) => u.name.toLowerCase().includes(q) || u.firstWord.toLowerCase().startsWith(q));
     if (!matches.length) {
       mentionBox.classList.add('hidden');
       return;
     }
     mentionBox.innerHTML = matches
       .map((u) => `<button type="button" role="option" class="ticket-mention-option flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--surface-hover)]" data-mention-token="${safe(u.firstWord)}">
-        ${renderAvatarChip(u, { sizeClass: 'h-5 w-5 text-[9px]' })}
+        ${u.isSupportBot
+          ? '<span class="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[var(--status-info-fg)]/30 bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"><span aria-hidden="true" class="material-symbols-outlined !text-[13px]">support_agent</span></span>'
+          : renderAvatarChip(u, { sizeClass: 'h-5 w-5 text-[9px]' })}
         <span class="font-medium">${safe(u.name)}</span>
         <span class="tabular-nums text-[11px] muted">@${safe(u.firstWord)}</span>
       </button>`)
@@ -1565,10 +2216,11 @@ export function bindTiquetera({
 
     if (submitBtn) submitBtn.disabled = true;
     try {
-      await onAddComment(ticketId, body, [...pendingCommentFiles]);
+      await onAddComment(ticketId, body, [...pendingCommentFiles], { replyToCommentId });
       if (commentTextarea) commentTextarea.value = '';
       pendingCommentFiles = [];
       renderPendingFilesList(commentPendingList, pendingCommentFiles);
+      setReplyQuote({ commentId: null });
     } catch (error) {
       if (commentError) commentError.textContent = localizeError(error, 'No se pudo publicar el comentario.');
     } finally {
@@ -1576,63 +2228,118 @@ export function bindTiquetera({
     }
   });
 
-  document.querySelectorAll('.ticket-comment-delete').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const commentId = btn.dataset.commentId;
-      const ticketId = btn.dataset.ticketId;
-      btn.disabled = true;
-      showError('');
-      try {
-        await onDeleteComment(commentId, ticketId);
-      } catch (error) {
-        showError(localizeError(error, 'No se pudo eliminar el comentario.'));
-        btn.disabled = false;
-      }
-    });
-  });
+  let liveTickets = [...tickets];
+  activeDetailBindings = {
+    getTickets: () => liveTickets,
+    setTicket: (nextTicket) => {
+      if (!nextTicket?.id) return;
+      const idx = liveTickets.findIndex((item) => item?.id === nextTicket.id);
+      if (idx >= 0) liveTickets[idx] = nextTicket;
+      else liveTickets.push(nextTicket);
+    },
+    users,
+    clients,
+    projects,
+    tasks,
+    currentUser,
+    timezone: getTicketTimezone(currentUser, timezone),
+    onDeleteComment,
+    onOpenAttachment,
+    onDownloadAttachment,
+    onDeleteAttachment,
+    onUploadAttachments,
+    onResolveAttachmentUrls,
+    showError,
+    setReplyQuote,
+  };
 
-  document.querySelectorAll('.ticket-attachment-open').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const filePath = btn.dataset.filePath;
-      if (!filePath) return;
-      showError('');
-      try {
-        await onOpenAttachment(filePath);
-      } catch (error) {
-        showError(localizeError(error, 'No se pudo abrir el archivo adjunto.'));
-      }
-    });
-  });
+  const timelineSection = document.querySelector('#ticket-timeline-section');
+  const attachmentsSection = document.querySelector('#ticket-attachments-section');
+  if (timelineSection) {
+    bindTimelineInteractions(timelineSection, () => activeDetailBindings);
+  } else {
+    bindTimelineInteractions(document, () => activeDetailBindings);
+  }
+  if (attachmentsSection) {
+    bindAttachmentInteractions(attachmentsSection, () => activeDetailBindings);
+  } else if (!timelineSection) {
+    bindAttachmentInteractions(document, () => activeDetailBindings);
+  }
+}
 
-  document.querySelectorAll('.ticket-attachment-download').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const filePath = btn.dataset.filePath;
-      const fileName = btn.dataset.fileName || 'archivo';
-      if (!filePath) return;
-      showError('');
-      try {
-        await onDownloadAttachment(filePath, fileName);
-      } catch (error) {
-        showError(localizeError(error, 'No se pudo descargar el archivo adjunto.'));
-      }
-    });
-  });
+export function updateTiqueteraDetailLive(ticket, options = {}) {
+  const resolvedTicket = ticket || options?.ticket || null;
+  if (!resolvedTicket || typeof document === 'undefined') return;
+  const detailRoot = document.querySelector('.ticket-detail-view');
+  if (!detailRoot || detailRoot.dataset.ticketId !== resolvedTicket.id) return;
 
-  document.querySelectorAll('.ticket-attachment-delete').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const attachmentId = btn.dataset.attachmentId;
-      const ticketId = btn.dataset.ticketId;
-      const ticket = tickets.find((item) => item.id === ticketId);
-      const attachment = ticket?.attachments?.find((att) => att.id === attachmentId);
-      if (!attachment) return;
-      btn.disabled = true;
-      showError('');
-      try {
-        await onDeleteAttachment(attachment);
-      } catch (error) {
-        showError(localizeError(error, 'No se pudo quitar el adjunto.'));
-        btn.disabled = false;
-      }
+  const users = options.users ?? activeDetailBindings?.users ?? [];
+  const clients = options.clients ?? activeDetailBindings?.clients ?? [];
+  const projects = options.projects ?? activeDetailBindings?.projects ?? [];
+  const tasks = options.tasks ?? activeDetailBindings?.tasks ?? [];
+  const currentUser = options.currentUser ?? activeDetailBindings?.currentUser ?? null;
+  const attachmentUrls = options.attachmentUrls ?? {};
+  const resolvedTimezone = getTicketTimezone(currentUser, options.timezone ?? activeDetailBindings?.timezone);
+  const timeFormat = currentUser?.time_format === '12h' ? '12h' : '24h';
+
+  if (activeDetailBindings) {
+    activeDetailBindings.setTicket(resolvedTicket);
+    activeDetailBindings.users = users;
+    activeDetailBindings.clients = clients;
+    activeDetailBindings.projects = projects;
+    activeDetailBindings.tasks = tasks;
+    activeDetailBindings.currentUser = currentUser;
+    activeDetailBindings.timezone = resolvedTimezone;
+  }
+
+  const getState = () => activeDetailBindings || {
+    getTickets: () => [resolvedTicket],
+    showError: () => {},
+    setReplyQuote: () => {},
+    onDeleteComment: async () => {},
+    onOpenAttachment: async () => {},
+    onDownloadAttachment: async () => {},
+    onDeleteAttachment: async () => {},
+    onUploadAttachments: async () => {},
+  };
+
+  const badgesEl = document.querySelector('#ticket-detail-header-badges');
+  if (badgesEl) {
+    badgesEl.innerHTML = renderDetailHeaderBadges(resolvedTicket, { clients, projects, tasks });
+  }
+  const titleEl = document.querySelector('#ticket-detail-title');
+  if (titleEl) {
+    titleEl.textContent = resolvedTicket.title || '';
+  }
+  const resolutionEl = document.querySelector('#ticket-resolution-section');
+  if (resolutionEl) {
+    resolutionEl.innerHTML = renderResolutionBanner(resolvedTicket, timeFormat, resolvedTimezone);
+  }
+  const attachmentsEl = document.querySelector('#ticket-attachments-section');
+  if (attachmentsEl) {
+    attachmentsEl.innerHTML = renderAttachmentsContent(resolvedTicket, { currentUser, attachmentUrls });
+    bindDetailFileInputs(attachmentsEl, getState);
+    bindAttachmentInteractions(attachmentsEl, getState);
+  }
+  const timelineEl = document.querySelector('#ticket-timeline-section');
+  if (timelineEl) {
+    timelineEl.innerHTML = renderTimelineSectionContent(resolvedTicket, {
+      users,
+      clients,
+      projects,
+      tasks,
+      currentUser,
+      timeFormat,
+      timezone: resolvedTimezone,
+      attachmentUrls,
     });
-  });
+    bindTimelineInteractions(timelineEl, getState);
+  }
+  const updatedEl = document.querySelector('#ticket-aside-updated-at');
+  if (updatedEl) {
+    updatedEl.textContent = formatDateTime(resolvedTicket.updated_at || resolvedTicket.created_at, timeFormat, resolvedTimezone);
+  }
+  if (Array.isArray(resolvedTicket.attachments) && resolvedTicket.attachments.length && activeDetailBindings?.onResolveAttachmentUrls) {
+    Promise.resolve(activeDetailBindings.onResolveAttachmentUrls(resolvedTicket.attachments)).catch(() => {});
+  }
 }

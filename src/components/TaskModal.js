@@ -2,8 +2,17 @@ import {
   projects as runtimeProjects,
   tasks as runtimeTasks,
   timeEntries as runtimeTimeEntries,
+  users as runtimeUsers,
 } from '../data/mock-data.js';
-import { formatClockTime, formatDurationHM, localDateKey } from '../utils/formatters.js';
+import {
+  DEFAULT_TIMEZONE,
+  formatClockTime,
+  formatDurationHM,
+  formatTimeInputInTimezone,
+  localDateKey,
+  parseLocalDate,
+  parseZonedDateTime,
+} from '../utils/formatters.js';
 import { escapeHtml } from '../utils/html.js';
 import { bindColorPicker, renderColorPicker } from './ColorPicker.js';
 
@@ -26,16 +35,24 @@ function computeEntrySeconds(entry) {
   return Math.max(0, Math.floor((endMs - startMs) / 1000));
 }
 
-function toLocalTimeInput(isoString) {
-  if (!isoString) return '';
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
 function normalizeTaskStatus(status) {
   if (status === 'in_review') return 'review';
   return STATUS_LABELS[status] ? status : 'todo';
+}
+
+function renderProjectOptionsMarkup(projects = []) {
+  return projects
+    .map((p) => {
+      const clientName = typeof p.client === 'string' ? p.client : p.client?.name ?? '';
+      return `<option value="${escapeHtml(p.id)}" data-client="${escapeHtml(p.clientId ?? p.client_id ?? '')}" data-default-billable="${p.default_billable !== false ? 'true' : 'false'}">${escapeHtml(p.title ?? p.name)}${clientName ? ` · ${escapeHtml(clientName)}` : ''}</option>`;
+    })
+    .join('');
+}
+
+function renderProfileOptionsMarkup(profiles = []) {
+  return profiles
+    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name ?? p.name)}</option>`)
+    .join('');
 }
 
 export function renderNewTaskModal({
@@ -44,17 +61,10 @@ export function renderNewTaskModal({
   tasks: _tasks = [],
   timeEntries: _timeEntries = [],
   timeFormat: _timeFormat = '24h',
+  timezone: _timezone = DEFAULT_TIMEZONE,
 } = {}) {
-  const projectOptions = projects
-    .map((p) => {
-      const clientName = typeof p.client === 'string' ? p.client : p.client?.name ?? '';
-      return `<option value="${escapeHtml(p.id)}" data-client="${escapeHtml(p.clientId ?? p.client_id ?? '')}" data-default-billable="${p.default_billable !== false ? 'true' : 'false'}">${escapeHtml(p.title ?? p.name)}${clientName ? ` · ${escapeHtml(clientName)}` : ''}</option>`;
-    })
-    .join('');
-
-  const people = profiles
-    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.full_name ?? p.name)}</option>`)
-    .join('');
+  const projectOptions = renderProjectOptionsMarkup(projects);
+  const people = renderProfileOptionsMarkup(profiles);
 
   return `<dialog id="new-task-dialog" closedby="closerequest" aria-labelledby="task-dialog-title" class="manual-dialog w-[min(760px,calc(100vw-32px))] rounded-2xl border border-[var(--border-default)] bg-white p-0 text-[var(--text-primary)]">
     <div class="p-5 sm:p-7 space-y-4">
@@ -210,7 +220,7 @@ export function renderNewTaskModal({
 
       <div id="task-panel-entries" role="tabpanel" aria-labelledby="task-tab-entries" class="hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-[12px] muted">Bloques registrados en esta tarea y sus subtareas (formato ${escapeHtml(_timeFormat)}).</p>
+          <p id="task-entries-format-hint" class="text-[12px] muted">Bloques registrados en esta tarea y sus subtareas (formato ${escapeHtml(_timeFormat)}).</p>
           <button id="task-entries-start-timer" type="button" class="rounded-full border border-[var(--border-default)] px-3.5 py-1.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]">+ Iniciar cronómetro</button>
         </div>
         <p id="task-entries-error" class="min-h-4 text-[12px] text-[var(--status-danger-fg)]" role="alert"></p>
@@ -222,9 +232,11 @@ export function renderNewTaskModal({
 
 export function bindNewTaskModal({
   projects = [],
+  profiles = [],
   tasks = [],
   timeEntries = [],
   timeFormat = '24h',
+  timezone = DEFAULT_TIMEZONE,
   onSubmit = async () => {},
   onUpdate = async () => {},
   onDelete = async () => {},
@@ -233,14 +245,18 @@ export function bindNewTaskModal({
   onSubtaskToggle = async () => {},
   onEntryUpdate = async () => {},
   onEntryDelete = async () => {},
+  onRemoteDelete = () => {},
 } = {}) {
   const dialog = document.querySelector('#new-task-dialog');
   const form = document.querySelector('#new-task-form');
-  if (!dialog || !form) return { open() {} };
+  if (!dialog || !form) return { open() {}, syncData() {} };
 
-  const projectsList = projects.length ? projects : runtimeProjects;
+  let projectsList = [...(projects.length ? projects : runtimeProjects)];
+  let profilesList = [...(profiles.length ? profiles : runtimeUsers)];
   let localTasks = [...(tasks.length ? tasks : runtimeTasks)];
   let localEntries = [...(timeEntries.length ? timeEntries : runtimeTimeEntries)];
+  let activeTimeFormat = timeFormat === '12h' ? '12h' : '24h';
+  let activeTimezone = timezone || DEFAULT_TIMEZONE;
 
   let currentMode = 'create';
   let editingTask = null;
@@ -265,7 +281,9 @@ export function bindNewTaskModal({
   const editActions = dialog.querySelector('#task-edit-actions');
   const projectSelect = dialog.querySelector('#task-project-select');
   const parentSelect = dialog.querySelector('#task-parent-select');
+  const assigneeSelect = form.elements.assignee_id;
   const parentHint = dialog.querySelector('#task-parent-hint');
+  const entriesFormatHint = dialog.querySelector('#task-entries-format-hint');
   const billableInput = form.elements.is_billable;
   const formError = dialog.querySelector('#new-task-error');
   const subtaskCreateWrap = dialog.querySelector('#task-subtask-create-wrap');
@@ -314,22 +332,6 @@ export function bindNewTaskModal({
   dialog.querySelectorAll('.close-task-dialog').forEach((button) => {
     button.addEventListener('click', () => dialog.close());
   });
-
-  // Fallback de light dismiss para navegadores sin closedBy
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    const isOutside = (event) => {
-      const r = dialog.getBoundingClientRect();
-      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    dialog.addEventListener('pointerdown', (event) => {
-      pressedOutside = isOutside(event);
-    });
-    dialog.addEventListener('pointerup', (event) => {
-      if (pressedOutside && isOutside(event)) dialog.close();
-      pressedOutside = false;
-    });
-  }
 
   function populateParentOptions(selectedProjectId, selectedParentId = '') {
     if (!parentSelect) return;
@@ -396,7 +398,7 @@ export function bindNewTaskModal({
       .sort((a, b) => new Date(b.started_at || 0).getTime() - new Date(a.started_at || 0).getTime());
   }
 
-  function refreshEditMetricsAndLists() {
+  function refreshEditMetricsAndLists({ skipEntries = false } = {}) {
     if (currentMode !== 'edit' || !editingTask) return;
     const subtasks = getSubtasksForCurrent();
     const entries = getEntriesForCurrent();
@@ -420,7 +422,9 @@ export function bindNewTaskModal({
 
     populateParentOptions(projectSelect?.value || editingTask.project_id, parentSelect?.value || editingTask.parent_task_id || '');
     renderSubtasks(subtasks);
-    renderEntries(entries, subtasks);
+    if (!skipEntries) {
+      renderEntries(entries, subtasks);
+    }
   }
 
   function renderSubtasks(subtasks) {
@@ -482,17 +486,17 @@ export function bindNewTaskModal({
     const subMap = new Map(subtasks.map((s) => [s.id, s.name ?? s.title ?? 'Subtarea']));
 
     entriesList.innerHTML = entries.map((entry) => {
-      const dateIso = entry.started_at ? localDateKey(new Date(entry.started_at)) : '';
-      const startLabel = entry.started_at ? formatClockTime(entry.started_at, timeFormat) : '—';
-      const endLabel = entry.ended_at ? formatClockTime(entry.ended_at, timeFormat) : 'En curso';
+      const dateIso = entry.started_at ? localDateKey(new Date(entry.started_at), activeTimezone) : '';
+      const startLabel = entry.started_at ? formatClockTime(entry.started_at, activeTimeFormat, activeTimezone) : '—';
+      const endLabel = entry.ended_at ? formatClockTime(entry.ended_at, activeTimeFormat, activeTimezone) : 'En curso';
       const durationLabel = formatDurationHM(computeEntrySeconds(entry));
       const subName = entry.task_id !== editingTask?.id ? subMap.get(entry.task_id) : null;
       const isEditing = editingEntryId === entry.id;
       const isDeleting = deletingEntryId === entry.id;
 
       if (isEditing) {
-        const startVal = toLocalTimeInput(entry.started_at);
-        const endVal = toLocalTimeInput(entry.ended_at);
+        const startVal = formatTimeInputInTimezone(entry.started_at, activeTimezone);
+        const endVal = formatTimeInputInTimezone(entry.ended_at, activeTimezone);
         return `<div class="time-log-row space-y-2.5 bg-white" data-entry-id="${escapeHtml(entry.id)}">
           <div class="grid gap-2 sm:grid-cols-2">
             <label class="block text-[11px] font-medium">Descripción
@@ -580,12 +584,12 @@ export function bindNewTaskModal({
         const endVal = row.querySelector('[data-edit-field="end_time"]')?.value ?? '';
         const isBillable = Boolean(row.querySelector('[data-edit-field="is_billable"]')?.checked);
 
-        if (!dateVal || !startVal) {
+        if (!dateVal || !startVal || Number.isNaN(parseLocalDate(dateVal).getTime())) {
           if (entriesError) entriesError.textContent = 'Indicá fecha y hora de inicio válidas.';
           return;
         }
-        const startedAt = new Date(`${dateVal}T${startVal}:00`);
-        const endedAt = endVal ? new Date(`${dateVal}T${endVal}:00`) : null;
+        const startedAt = parseZonedDateTime(dateVal, startVal, activeTimezone);
+        const endedAt = endVal ? parseZonedDateTime(dateVal, endVal, activeTimezone) : null;
         if (Number.isNaN(startedAt.getTime()) || (endedAt && Number.isNaN(endedAt.getTime()))) {
           if (entriesError) entriesError.textContent = 'El formato de fecha u hora no es válido.';
           return;
@@ -823,20 +827,82 @@ export function bindNewTaskModal({
         if (!targetProjectId && clientId && projectSelect) {
           targetProjectId = projectSelect.querySelector(`option[data-client="${CSS.escape(clientId)}"]`)?.value ?? '';
         }
-        if (projectSelect && targetProjectId) {
-          projectSelect.value = targetProjectId;
-        }
+        if (form.elements.name) form.elements.name.value = '';
+        if (projectSelect) projectSelect.value = targetProjectId || '';
+        if (parentSelect) parentSelect.value = '';
         populateParentOptions(projectSelect?.value || '', parentTaskId || '');
+        if (assigneeSelect) assigneeSelect.value = '';
+        if (form.elements.start_date) form.elements.start_date.value = selectedDate || '';
+        if (form.elements.due_date) form.elements.due_date.value = selectedDate || '';
+        if (form.elements.status) form.elements.status.value = 'todo';
+        if (form.elements.tag) form.elements.tag.value = '';
         inheritProjectBillable(projectSelect?.value || '');
         colorPicker.setValue('');
-        if (selectedDate) {
-          form.elements.start_date.value = selectedDate;
-          form.elements.due_date.value = selectedDate;
-        }
+        if (form.elements.dependency_type) form.elements.dependency_type.value = 'none';
+        if (form.elements.dependency_note) form.elements.dependency_note.value = '';
+        if (form.elements.links) form.elements.links.value = '';
+        if (form.elements.description) form.elements.description.value = '';
+        if (subtaskInput) subtaskInput.value = '';
       }
 
       dialog.showModal();
       form.elements.name?.focus();
+    },
+    syncData({
+      projects: nextProjects,
+      profiles: nextProfiles,
+      tasks: nextTasks,
+      timeEntries: nextEntries,
+      timeFormat: nextTimeFormat,
+      timezone: nextTimezone,
+    } = {}) {
+      if (nextProjects !== undefined) projectsList = Array.isArray(nextProjects) ? [...nextProjects] : [];
+      if (nextProfiles !== undefined) profilesList = Array.isArray(nextProfiles) ? [...nextProfiles] : [];
+      if (nextTasks !== undefined) localTasks = Array.isArray(nextTasks) ? [...nextTasks] : [];
+      if (nextEntries !== undefined) localEntries = Array.isArray(nextEntries) ? [...nextEntries] : [];
+      if (nextTimeFormat !== undefined) {
+        activeTimeFormat = nextTimeFormat === '12h' ? '12h' : '24h';
+        if (entriesFormatHint) {
+          entriesFormatHint.textContent = `Bloques registrados en esta tarea y sus subtareas (formato ${activeTimeFormat}).`;
+        }
+      }
+      if (nextTimezone !== undefined) activeTimezone = nextTimezone || DEFAULT_TIMEZONE;
+
+      if (nextProjects !== undefined && projectSelect) {
+        const prevProject = projectSelect.value;
+        const nextProjectHtml = `<option value="">Seleccionar proyecto</option>${renderProjectOptionsMarkup(projectsList)}`;
+        if (projectSelect.innerHTML !== nextProjectHtml) {
+          projectSelect.innerHTML = nextProjectHtml;
+          if (dialog.open && prevProject) projectSelect.value = prevProject;
+        }
+      }
+
+      if (nextProfiles !== undefined && assigneeSelect) {
+        const prevAssignee = assigneeSelect.value;
+        const nextAssigneeHtml = `<option value="">Sin asignar</option>${renderProfileOptionsMarkup(profilesList)}`;
+        if (assigneeSelect.innerHTML !== nextAssigneeHtml) {
+          assigneeSelect.innerHTML = nextAssigneeHtml;
+          if (dialog.open && prevAssignee) assigneeSelect.value = prevAssignee;
+        }
+      }
+
+      if (!dialog.open) return;
+
+      if (currentMode === 'edit' && editingTask) {
+        const latestTask = localTasks.find((t) => t.id === editingTask.id) || null;
+        if (!latestTask) {
+          editingTask = null;
+          editingEntryId = null;
+          deletingEntryId = null;
+          if (typeof dialog.close === 'function') dialog.close();
+          onRemoteDelete();
+          return;
+        }
+        editingTask = latestTask;
+        refreshEditMetricsAndLists({ skipEntries: editingEntryId !== null });
+      } else {
+        populateParentOptions(projectSelect?.value || '', parentSelect?.value || '');
+      }
     },
   };
 }
